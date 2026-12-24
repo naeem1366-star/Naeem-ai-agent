@@ -269,8 +269,9 @@ private fun LiveFaceScan(title: String, onComplete: () -> Unit) {
                                                     stableFrames = 0
                                                     instruction = "صورتت را داخل حلقه قرار بده"
                                                 } else {
-                                                    val widthRatio = face.boundingBox.width().toFloat() / imageProxy.width.coerceAtLeast(1)
-                                                    val centerX = face.boundingBox.centerX().toFloat() / imageProxy.width.coerceAtLeast(1)
+                                                    val frameWidth = if (imageProxy.imageInfo.rotationDegrees == 90 || imageProxy.imageInfo.rotationDegrees == 270) imageProxy.height else imageProxy.width
+                                                    val widthRatio = face.boundingBox.width().toFloat() / frameWidth.coerceAtLeast(1)
+                                                    val centerX = face.boundingBox.centerX().toFloat() / frameWidth.coerceAtLeast(1)
                                                     when {
                                                         widthRatio < .19f -> {
                                                             faceSeen = false; stableFrames = 0
