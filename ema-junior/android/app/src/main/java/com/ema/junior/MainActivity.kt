@@ -111,6 +111,7 @@ private fun SharedBackdrop() {
 private fun JuniorApp(auth: AuthRepository) {
     var profileReturnPage by remember { mutableStateOf("mentor") }
     var email by remember { mutableStateOf(auth.userEmail) }
+    var managerMode by remember { mutableStateOf(auth.managerModeEnabled) }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
@@ -145,9 +146,9 @@ private fun JuniorApp(auth: AuthRepository) {
     var safetyLoading by remember { mutableStateOf(false) }
     var safetyMessage by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(auth.accessToken) {
+    LaunchedEffect(auth.accessToken, managerMode) {
         if (auth.hasSession) {
-            val status = runCatching { juniorApi.accountStatus() }.getOrNull()
+            val status = runCatching { juniorApi.accountStatus(managerMode) }.getOrNull()
             val accountState = status?.data?.optString("status")
             when {
                 accountState == "profile_setup_required" -> page = "profileSetup"
@@ -271,6 +272,7 @@ private fun JuniorApp(auth: AuthRepository) {
                     "login-choice" -> JuniorLoginChoiceScreen(onLogin = { page = "login" }, onSignup = { page = "signup" })
                     "login", "signup", "recover" -> AuthScreen(
                         page = page, email = email, password = password, busy = busy, notice = notice,
+                        managerMode = managerMode, onManagerMode = { managerMode = it; auth.setManagerModeEnabled(it) },
                         onEmail = { email = it }, onPassword = { password = it },
                         onBack = { page = "login-choice"; notice = "" },
                         onSwitch = { page = it; notice = "" },
@@ -638,6 +640,7 @@ private fun JuniorLoginChoiceScreen(onLogin: () -> Unit, onSignup: () -> Unit) {
 @Composable
 private fun AuthScreen(
     page: String, email: String, password: String, busy: Boolean, notice: String,
+    managerMode: Boolean, onManagerMode: (Boolean) -> Unit,
     onEmail: (String) -> Unit, onPassword: (String) -> Unit,
     onBack: () -> Unit, onSwitch: (String) -> Unit, onResend: () -> Unit, onSubmit: () -> Unit
 ) {
@@ -688,6 +691,19 @@ private fun AuthScreen(
         }
         Spacer(Modifier.height(8.dp))
         if (page == "login") {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = managerMode, onCheckedChange = onManagerMode, colors = CheckboxDefaults.colors(checkedColor = Cyan))
+                Column(Modifier.weight(1f)) {
+                    Text("من مدیر هستم", color = TextSoft, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("فقط حساب مدیر ثبت‌شده می‌تواند از مراحل راه‌اندازی عبور کند.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                }
+                Icon(Icons.Rounded.AdminPanelSettings, null, tint = if (managerMode) Cyan else Muted)
+            }
+            if (managerMode && email.trim().equals("naeem1366@gmail.com", ignoreCase = true)) {
+                Text("ایمیل مدیر وارد شده؛ پس از ورود، سرور دسترسی مدیر را بررسی می‌کند.", color = Cyan, fontSize = 11.sp, textAlign = TextAlign.Center)
+            } else if (managerMode) {
+                Text("این ایمیل با حساب مدیر ثبت‌شده مطابقت ندارد.", color = Gold, fontSize = 11.sp, textAlign = TextAlign.Center)
+            }
             TextButton(onClick = onResend, enabled = !busy && email.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
                 Text("ارسال دوباره ایمیل تأیید", color = Cyan)
             }
