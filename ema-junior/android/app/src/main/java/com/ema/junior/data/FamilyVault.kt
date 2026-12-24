@@ -47,7 +47,7 @@ class FamilyVault(context: Context) {
     }
 
     fun setParentPin(pin: String): Boolean {
-        if (!consentAccepted || !pin.matches(Regex("\\d{6}"))) return false
+        if (!consentAccepted || !pin.matches(Regex("\\d{4,6}"))) return false
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val hash = derive(pin, salt) ?: return false
         val store = prefs ?: return false
