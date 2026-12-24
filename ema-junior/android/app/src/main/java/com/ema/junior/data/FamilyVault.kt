@@ -29,6 +29,16 @@ class FamilyVault(context: Context) {
     }
 
     val consentAccepted: Boolean get() = runCatching { prefs?.getBoolean("consent_accepted", false) ?: false }.getOrDefault(false)
+    val childFacePresenceScanned: Boolean get() = runCatching { prefs?.getBoolean("child_face_presence_scanned", false) ?: false }.getOrDefault(false)
+    val guardianFacePresenceScanned: Boolean get() = runCatching { prefs?.getBoolean("guardian_face_presence_scanned", false) ?: false }.getOrDefault(false)
+
+    fun markChildFacePresenceScanned() {
+        runCatching { prefs?.edit()?.putBoolean("child_face_presence_scanned", true)?.apply() }
+    }
+
+    fun markGuardianFacePresenceScanned() {
+        runCatching { prefs?.edit()?.putBoolean("guardian_face_presence_scanned", true)?.apply() }
+    }
     val hasParentPin: Boolean get() = runCatching { prefs?.getString("pin_hash", null) != null }.getOrDefault(false)
 
     fun acceptFamilyConsent() {
