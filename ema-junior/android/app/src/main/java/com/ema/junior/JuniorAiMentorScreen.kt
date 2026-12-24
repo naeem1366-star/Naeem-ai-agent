@@ -94,7 +94,7 @@ fun JuniorAiMentorScreen(
 
         // Nik's own speech bubble stays attached to the character area.
         Surface(
-            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp).widthIn(max = 174.dp),
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 34.dp, end = 12.dp).widthIn(max = 178.dp),
             color = Color(0xEAF0F5FA),
             shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 22.dp, bottomEnd = 5.dp),
             shadowElevation = 12.dp
@@ -111,14 +111,14 @@ fun JuniorAiMentorScreen(
 
         Surface(
             onClick = { chatOpen = true },
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).height(58.dp),
             color = Color(0xF01A2633),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(19.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x884A9DFF)),
             shadowElevation = 18.dp
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+                Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(Icons.Rounded.Chat, contentDescription = null, tint = Color(0xFF77C5FF))
