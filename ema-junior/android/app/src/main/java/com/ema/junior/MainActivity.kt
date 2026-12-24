@@ -132,7 +132,6 @@ private fun JuniorApp(auth: AuthRepository) {
     var lessonBusy by remember { mutableStateOf(false) }
     var lessonResult by remember { mutableStateOf("") }
     var missionSubmitting by remember { mutableStateOf(false) }
-    var guardianRequesting by remember { mutableStateOf(false) }
     var posts by remember { mutableStateOf<List<JuniorPost>>(emptyList()) }
     var socialLoading by remember { mutableStateOf(false) }
     var socialError by remember { mutableStateOf<String?>(null) }
@@ -222,7 +221,6 @@ private fun JuniorApp(auth: AuthRepository) {
         "profile" -> profileReturnPage
         "academy", "nature", "missions", "community", "rewards", "maker", "skills", "home", "chat" -> "mentor"
         "wallet" -> "home"
-        "familyConsent" -> "familyConsent"
         "profileSetup" -> "profileSetup"
         "login", "signup", "recover" -> "login-choice"
         else -> "login-choice"
@@ -351,41 +349,6 @@ private fun JuniorApp(auth: AuthRepository) {
                                     "handle_unavailable" -> "این شناسه قبلاً انتخاب شده؛ یکی دیگر امتحان کن."
                                     else -> result.error ?: "ساخت پروفایل انجام نشد؛ دوباره تلاش کن."
                                 }
-                            }
-                        }
-                    )
-                    "familyConsent" -> JuniorFamilyConsentScreen(
-                        vault = familyVault,
-                        busy = guardianRequesting,
-                        error = safetyMessage,
-                        onAccept = { parentPin ->
-                            familyVault.acceptFamilyConsent()
-                            if (familyVault.setParentPin(parentPin)) {
-                                if (auth.hasSession) {
-                                    guardianRequesting = true
-                                    safetyMessage = null
-                                    scope.launch {
-                                        val result = juniorApi.acceptFamilyConsent()
-                                        guardianRequesting = false
-                                        if (result.data != null) {
-                                            familyVault.clearPendingFamilyConsent()
-                                            page = "mentor"
-                                            notice = "تأیید خانواده ثبت شد؛ خوش آمدید."
-                                        } else safetyMessage = result.error ?: "ثبت تأیید خانواده روی سرور انجام نشد؛ دوباره تلاش کن."
-                                    }
-                                } else {
-                                    page = "login-choice"
-                                    notice = "تأیید خانواده ذخیره شد؛ حالا وارد حساب شوید یا حساب تازه بسازید."
-                                }
-                            } else {
-                                safetyMessage = "ذخیره رمز خانواده روی این دستگاه انجام نشد؛ دوباره تلاش کن."
-                            }
-                        },
-                        onDecline = {
-                            scope.launch {
-                                auth.signOut()
-                                page = "login-choice"
-                                notice = "بدون رضایت خانواده، ورود به ایما جونیور انجام نمی‌شود."
                             }
                         }
                     )
