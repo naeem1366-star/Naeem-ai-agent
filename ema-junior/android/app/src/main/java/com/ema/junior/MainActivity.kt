@@ -280,7 +280,7 @@ private fun JuniorApp(auth: AuthRepository) {
                     "intro" -> JuniorIntroScreen(
                         managerMode = managerMode,
                         onManagerMode = { managerMode = it; auth.setManagerModeEnabled(it) },
-                        onContinue = { page = if (managerMode) "login-choice" else "familyConsent" }
+                        onContinue = { page = if (managerMode || familyVault.consentAccepted) "login-choice" else "familyConsent" }
                     )
                     "login-choice" -> JuniorLoginChoiceScreen(onLogin = { page = "login" }, onSignup = { page = "signup" })
                     "login", "signup", "recover" -> AuthScreen(
