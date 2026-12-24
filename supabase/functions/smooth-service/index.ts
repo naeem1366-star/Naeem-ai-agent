@@ -3588,9 +3588,25 @@ Deno.serve(async (request: Request) => {
     if (request.method === "POST" && route === "/v1/ai/paid/chat/completions") {
       const body = await jsonBody(request);
       const feature = String(body?.feature || "");
-      const allowedFeatures = new Set(["think_room", "future_gateway", "social_analytics"]);
+      const allowedFeatures = new Set(["think_room", "future_gateway", "social_analytics", "agent_task"]);
       if (!allowedFeatures.has(feature)) {
         return reply({ error: { code: "PAID_FEATURE_NOT_ALLOWED", message: "این قابلیت در فهرست ابزارهای هوش مصنوعی پولی تعریف نشده است." } }, 403);
+      }
+      let agentQuote: any = null;
+      if (feature === "agent_task") {
+        const quoteId = String(body?.quote_id || "");
+        const agentKey = String(body?.agent_key || "");
+        if (!quoteId || !agentKey || agentKey.length > 64) {
+          return reply({ error: { code: "AGENT_QUOTE_REQUIRED", message: "تأیید پیش‌فاکتور ایجنت الزامی است." } }, 403);
+        }
+        const quoteRows = await serviceFetch("agent_paid_quotes?select=id,status,expires_at,quote_payload&id=eq." +
+          encodeURIComponent(quoteId) + "&user_id=eq." + encodeURIComponent(userId) +
+          "&status=eq.approved&expires_at=gt." + encodeURIComponent(new Date().toISOString()) + "&limit=1").catch(() => []);
+        agentQuote = quoteRows?.[0];
+        const allowedKeys = Array.isArray(agentQuote?.quote_payload?.agent_keys) ? agentQuote.quote_payload.agent_keys : [];
+        if (!agentQuote || !allowedKeys.includes(agentKey)) {
+          return reply({ error: { code: "AGENT_QUOTE_INVALID", message: "تأیید معتبر برای این مرحله وجود ندارد؛ هیچ هزینه‌ای کسر نشد." } }, 403);
+        }
       }
       if (!Array.isArray(body?.messages) || body.messages.length < 1 || body.messages.length > 30) {
         return reply({ error: { code: "INVALID_REQUEST", message: "ساختار گفتگو معتبر نیست." } }, 400);
@@ -3665,6 +3681,16 @@ Deno.serve(async (request: Request) => {
       const fallbackReserveCredits = fallbackPricingReady ? estimateCredits(fallbackInputRate, fallbackOutputRate) : 0;
       // Reserve enough for either provider before the request; fallback is disabled when its price is unknown.
       const reserveCredits = Math.max(primaryReserveCredits, fallbackReserveCredits, 1);
+      if (feature === "agent_task" && agentQuote) {
+        try {
+          await serviceFetch("agent_paid_quote_uses", {
+            method: "POST", headers: { Prefer: "return=minimal" },
+            body: JSON.stringify({ quote_id: agentQuote.id, user_id: userId, agent_key: String(body.agent_key) }),
+          });
+        } catch {
+          return reply({ error: { code: "AGENT_QUOTE_STEP_ALREADY_USED", message: "مجوز این مرحله قبلاً استفاده شده است." } }, 409);
+        }
+      }
       const reservationKey = crypto.randomUUID();
       let reservationId: string | null = null;
       if (walletBalance > 0 && !walletBillingReady) {
@@ -4062,7 +4088,7 @@ Deno.serve(async (request: Request) => {
       if (request.method === "POST" && route === "/v1/billing/estimate-paid-chat") {
         const body = await jsonBody(request);
         const feature = String(body?.feature || "");
-        if (!new Set(["think_room", "future_gateway", "social_analytics"]).has(feature)) {
+        if (!new Set(["think_room", "future_gateway", "social_analytics", "agent_task"]).has(feature)) {
           return reply({ error: { code: "PAID_FEATURE_NOT_ALLOWED", message: "این قابلیت در فهرست خدمات پولی ایما تعریف نشده است." } }, 403);
         }
         if (!Array.isArray(body?.messages) || body.messages.length < 1 || body.messages.length > 30) {
