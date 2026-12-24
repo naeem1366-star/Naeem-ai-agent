@@ -649,17 +649,17 @@ fun BrandHeader(compact: Boolean = false) {
         Text(
             "ایما",
             color = Color(0xFFE7EEF2),
-            fontSize = if (compact) 27.sp else 54.sp,
+            fontSize = if (compact) 33.sp else 62.sp,
             fontWeight = FontWeight.Black,
-            letterSpacing = if (compact) 1.2.sp else 2.4.sp,
-            lineHeight = if (compact) 31.sp else 60.sp
+            letterSpacing = if (compact) 1.4.sp else 2.8.sp,
+            lineHeight = if (compact) 38.sp else 69.sp
         )
         Text(
             "جونیور",
             color = Color(0xFFAAB8C1),
-            fontSize = if (compact) 10.sp else 15.sp,
+            fontSize = if (compact) 11.sp else 17.sp,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = if (compact) 2.sp else 4.sp
+            letterSpacing = if (compact) 2.2.sp else 4.5.sp
         )
     }
 }
