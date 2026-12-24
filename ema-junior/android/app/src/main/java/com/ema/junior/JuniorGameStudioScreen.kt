@@ -172,6 +172,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text("بازی‌ساز ایما", color = StudioText, fontSize = 21.sp, fontWeight = FontWeight.Black)
                 Text("ایده‌ات را به یک بازی واقعی تبدیل کن", color = StudioMuted, fontSize = 11.sp)
+                Text("هزینه ساخت هر بازی: ۷۰ کردیت  ·  هر اصلاح: ۳۰ کردیت", color = StudioGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             Icon(Icons.Rounded.SportsEsports, null, tint = StudioGold, modifier = Modifier.size(28.dp))
         }
