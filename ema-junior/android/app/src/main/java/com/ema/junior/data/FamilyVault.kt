@@ -46,6 +46,10 @@ class FamilyVault(context: Context) {
             ?.putLong("consent_at", System.currentTimeMillis())?.apply() }
     }
 
+    fun clearPendingFamilyConsent() {
+        runCatching { prefs?.edit()?.remove("consent_accepted")?.remove("consent_at")?.apply() }
+    }
+
     fun setParentPin(pin: String): Boolean {
         if (!consentAccepted || !pin.matches(Regex("\\d{4,6}"))) return false
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
