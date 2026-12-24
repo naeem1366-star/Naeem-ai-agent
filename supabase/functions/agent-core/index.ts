@@ -858,7 +858,7 @@ Deno.serve(async (request: Request) => {
           });
           const quote = quotes?.[0];
           if (!quote?.id) throw new Error("AGENT_PAID_QUOTE_CREATE_FAILED");
-          const message = "مسیرهای رایگان برای ادامه این مأموریت کافی نبودند. برآورد کل مراحل باقی‌مانده " +
+          const message = "مسیرهای رایگان برای ادامه این مأموریت کافی نبودند. برآورد کل تیم در صورت نیاز به مسیر پولی " +
             totalCredits.toLocaleString("en-US") + " کردیت است. تا تأیید تو هیچ کردیتی مصرف نمی‌شود.";
           await updateTask(taskId, { status: "awaiting_paid_quote", error_code: "FREE_MODELS_EXHAUSTED", error_message: message, completed_at: null });
           await event(taskId, "paid_quote_required", message, { quote_id: quote.id, estimated_credits: totalCredits,
