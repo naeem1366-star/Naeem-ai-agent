@@ -114,6 +114,7 @@ private fun JuniorApp(auth: AuthRepository) {
     var managerMode by remember { mutableStateOf(auth.managerModeEnabled) }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var accountCheckNonce by remember { mutableIntStateOf(0) }
     var notice by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -146,8 +147,9 @@ private fun JuniorApp(auth: AuthRepository) {
     var safetyLoading by remember { mutableStateOf(false) }
     var safetyMessage by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(auth.accessToken, managerMode) {
+    LaunchedEffect(auth.accessToken, managerMode, accountCheckNonce) {
         if (auth.hasSession) {
+            page = "checkingAccount"
             val status = runCatching { juniorApi.accountStatus(managerMode) }.getOrNull()
             val accountState = status?.data?.optString("status")
             when {
@@ -165,7 +167,7 @@ private fun JuniorApp(auth: AuthRepository) {
                 accountState == "active" -> page = "mentor"
                 status?.data == null -> {
                     safetyMessage = status?.error ?: "اتصال به سرور کامل نشد؛ برای ادامه دوباره تلاش کن."
-                    page = "familyConsent"
+                    page = "accountCheckError"
                 }
                 else -> {
                     safetyMessage = "وضعیت حساب قابل تأیید نیست؛ لطفاً با پشتیبانی تماس بگیر."
@@ -285,6 +287,29 @@ private fun JuniorApp(auth: AuthRepository) {
                         onLogin = { page = "login" },
                         onSignup = { page = "signup" }
                     )
+                    "checkingAccount" -> Column(
+                        Modifier.fillMaxSize().padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        CircularProgressIndicator(color = Cyan)
+                        Spacer(Modifier.height(18.dp))
+                        Text("ورود انجام شد؛ در حال بررسی وضعیت حساب…", color = TextSoft, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
+                        Text("این مرحله معمولاً چند ثانیه طول می‌کشد.", color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+                    }
+                    "accountCheckError" -> Column(
+                        Modifier.fillMaxSize().padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(Icons.Rounded.CloudOff, null, tint = Gold, modifier = Modifier.size(42.dp))
+                        Spacer(Modifier.height(14.dp))
+                        Text("بررسی حساب کامل نشد", color = TextSoft, fontWeight = FontWeight.Bold)
+                        Text(safetyMessage ?: "اتصال به سرور برقرار نشد.", color = Muted, textAlign = TextAlign.Center, fontSize = 13.sp)
+                        Spacer(Modifier.height(18.dp))
+                        GradientButton("تلاش دوباره", { accountCheckNonce++ })
+                        TextButton(onClick = { page = "login" }) { Text("بازگشت به ورود", color = Cyan) }
+                    }
                     "login", "signup", "recover" -> AuthScreen(
                         page = page, email = email, password = password, busy = busy, notice = notice,
                         managerMode = managerMode, onManagerMode = { managerMode = it; auth.setManagerModeEnabled(it) },
@@ -319,7 +344,8 @@ private fun JuniorApp(auth: AuthRepository) {
                                     // Session routing is handled once by LaunchedEffect(auth.accessToken).
                                     // Avoid a second accountStatus request racing the startup route.
                                     if (result.ok && page == "login" && auth.hasSession) {
-                                        notice = "ورود موفق بود؛ در حال دریافت اطلاعات حساب…"
+                                        notice = "ورود موفق بود؛ در حال بررسی حساب…"
+                                        page = "checkingAccount"
                                     }
                                     if (result.ok && page == "signup") page = "login"
                                 }
