@@ -19,6 +19,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import android.graphics.Color as AndroidColor
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,17 +85,35 @@ fun JuniorAiMentorScreen(
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             AndroidView(
-                factory = { ctx -> Nick3DView(ctx) },
-                update = { view ->
-                    view.setNickState(
-                        when {
-                            busy -> "thinking"
-                            answerIsAnimating -> "speaking"
-                            else -> "idle"
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        setBackgroundColor(AndroidColor.TRANSPARENT)
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.allowFileAccess = true
+                        settings.allowContentAccess = true
+                        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                        webChromeClient = WebChromeClient()
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView, url: String) {
+                                view.evaluateJavascript(
+                                    "setTimeout(function(){if(window.naeemRobot){window.naeemRobot.transparent();window.naeemRobot.greet(4);}},1200);",
+                                    null
+                                )
+                            }
                         }
-                    )
+                        loadUrl("file:///android_asset/naeem-robot-v2.html")
+                    }
                 },
-                modifier = Modifier.size(width = 124.dp, height = 164.dp)
+                update = { view ->
+                    val stateCall = when {
+                        busy -> "window.naeemRobot && window.naeemRobot.think();"
+                        answerIsAnimating -> "window.naeemRobot && window.naeemRobot.talk(2);"
+                        else -> "window.naeemRobot && window.naeemRobot.idle();"
+                    }
+                    view.evaluateJavascript(stateCall, null)
+                },
+                modifier = Modifier.size(width = 148.dp, height = 184.dp)
             )
             Box(Modifier.weight(1f)) {
                 Surface(
