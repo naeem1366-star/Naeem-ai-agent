@@ -55,7 +55,7 @@ private val Amber = Color(0xFFE8B95D)
 fun JuniorBackdrop() {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF090C10), Color(0xFF171D23), Color(0xFF0B0E12))))) {
         Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0x774A9DFF), Color(0x332B70C9), Color.Transparent), radius = 1350f)))
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0x222B70C9), Color.Transparent, Color(0x2855DAD2)))))
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0x222B70C9), Color.Transparent, Color(0x284A9DFF)))))
         // Faint original character motifs: decorative only, never compete with page content.
         val motifs = listOf("🤖", "🎮", "👾", "🧱", "🌸", "⚔️", "🐱", "✨", "🚀", "🦄", "🎧", "💎")
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -345,7 +345,7 @@ fun JuniorEnglishLessonScreen(onBack:()->Unit) {
         Box(Modifier.fillMaxWidth().height(165.dp).clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0xFF234A78),Color(0xFF4A9DFF))))) {
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                 drawCircle(Color.White.copy(alpha=.12f),radius=size.height*.72f,center=androidx.compose.ui.geometry.Offset(size.width*.83f,size.height*.2f))
-                drawCircle(Color(0x5555DAD2),radius=size.height*.40f,center=androidx.compose.ui.geometry.Offset(size.width*.18f,size.height*.85f))
+                drawCircle(Color(0x554A9DFF),radius=size.height*.40f,center=androidx.compose.ui.geometry.Offset(size.width*.18f,size.height*.85f))
             }
             Icon(if(step==0) Icons.Rounded.Explore else if(step==1) Icons.Rounded.Explore else Icons.Rounded.Park,null,tint=Color.White,modifier=Modifier.align(Alignment.Center).size(66.dp))
             Text(if(step==0)"یک کاوشگر کنجکاو" else if(step==1)"با دقت نگاه کن" else "خانه‌ی هر موجود",color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Bold,modifier=Modifier.align(Alignment.BottomStart).padding(14.dp))
@@ -439,7 +439,7 @@ fun JuniorServerLessonScreen(
                 }
             }
         }
-        if(practice.isNotBlank()) Card(colors=CardDefaults.cardColors(containerColor=Color(0xCC27383D)),shape=RoundedCornerShape(20.dp)) {
+        if(practice.isNotBlank()) Card(colors=CardDefaults.cardColors(containerColor=Color(0xCC23364F)),shape=RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text("تمرین کن · نوشتن",color=Amber,fontWeight=FontWeight.Bold)
                 Text(practice,color=SoftWhite,fontSize=13.sp,lineHeight=21.sp)
@@ -487,7 +487,7 @@ fun JuniorNatureScreen(onBack:()->Unit,onMission:()->Unit) {
     )
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(Color(0xFF20272E)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically){IconButton(onClick=onBack){Icon(Icons.Rounded.ArrowBack,null,tint=Color.White)};Column{Text("اطلس طبیعت",color=Color(0xFFE7EEF2),fontSize=23.sp,fontWeight=FontWeight.Black);Text("کاتالوگ تصویری کشف‌های جهان زنده",color=Color(0xFFA5B2BC),fontSize=11.sp)}}
-        val palettes=listOf(listOf(Color(0xFF233F63),Color(0xFF8AAE9C)),listOf(Color(0xFF4A9DFF),Color(0xFFE8B95D)),listOf(Color(0xFF34414A),Color(0xFFA5B2BC)),listOf(Color(0xFF234A78),Color(0xFF8AAE9C)))
+        val palettes=listOf(listOf(Color(0xFF233F63),Color(0xFF6D8FB7)),listOf(Color(0xFF4A9DFF),Color(0xFFE8B95D)),listOf(Color(0xFF34414A),Color(0xFFA5B2BC)),listOf(Color(0xFF234A78),Color(0xFF6D8FB7)))
         topics.forEachIndexed { i,t ->
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(Color.White).clickable{selected=i}.padding(12.dp)) {
                 Box(Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(palettes[i])),contentAlignment=Alignment.Center) {
