@@ -140,6 +140,26 @@ private class NickRenderer : GLSurfaceView.Renderer {
         } else {
             ball(0f,.425f,.91f,.105f,.014f,.012f,cyan)
         }
+        // Compact white-and-blue torso, chest emblem and articulated arms.
+        ball(0f,-.58f,-.04f,.62f,.76f,.43f,white)
+        ball(0f,-.55f,.365f,.46f,.53f,.13f,blue)
+        ball(0f,-.55f,.475f,.35f,.40f,.065f,dark)
+        ball(0f,-.54f,.535f,.19f,.23f,.035f,cyan)
+        ball(0f,-1.34f,-.02f,.43f,.28f,.36f,silver)
+        ball(0f,-1.34f,.30f,.29f,.19f,.10f,gold)
+        for (side in listOf(-1f,1f)) {
+            ball(side*.62f,-.38f,0f,.25f,.28f,.28f,blue)
+            stick(side*.67f,-.42f,0f,side*.93f,-1.03f,.02f,.19f,white)
+            ball(side*.93f,-1.03f,.02f,.20f,.21f,.20f,cyan)
+            stick(side*.93f,-1.08f,.02f,side*1.08f,-1.55f,.10f,.15f,white)
+            ball(side*1.08f,-1.62f,.13f,.19f,.22f,.17f,blue)
+            ball(side*1.08f,-1.66f,.25f,.13f,.15f,.08f,gold)
+            stick(side*.22f,-1.47f,0f,side*.25f,-2.16f,0f,.22f,white)
+            ball(side*.25f,-2.18f,.02f,.24f,.22f,.25f,blue)
+            stick(side*.25f,-2.20f,.02f,side*.27f,-2.62f,.03f,.17f,white)
+            ball(side*.28f,-2.73f,.16f,.31f,.16f,.43f,dark)
+            ball(side*.28f,-2.70f,.40f,.25f,.07f,.13f,cyan)
+        }
         // Small floating antenna, fixed in place.
         stick(0f,1.48f,0f,-.10f,.42f,0f,.045f,gold)
         ball(0f,1.94f,0f,.11f,.11f,.11f,cyan)
