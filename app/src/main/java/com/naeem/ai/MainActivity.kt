@@ -3446,17 +3446,16 @@ fun NaeemApp(
             },
             bottomBar = {
                 Surface(
-                    color = Color(0xE0181C21),
+                    color = Color.Transparent,
                     tonalElevation = 0.dp,
                     shape = RoundedCornerShape(23.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x557F8994)),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp)
                         .onGloballyPositioned { chatToolbarHeightPx = it.size.height }
                 ) {
                     Column(
                         Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
-                            .padding(horizontal = 7.dp, vertical = 5.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         if (selectedImage != null || selectedFileName != null) {
                             Row(
@@ -4934,10 +4933,29 @@ fun NaeemApp(
                     }
                     items(messages) { msg ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = if (msg.fromUser) Arrangement.End else Arrangement.Start) {
+                            val bubbleShape = RoundedCornerShape(
+                                topStart = 18.dp,
+                                topEnd = 18.dp,
+                                bottomStart = if (msg.fromUser) 18.dp else 5.dp,
+                                bottomEnd = if (msg.fromUser) 5.dp else 18.dp
+                            )
+                            val bubbleColor = if (msg.fromUser) Color(0xFF111519) else Color(0xFF292E35)
                             Column(
-                                Modifier.fillMaxWidth(0.90f).padding(horizontal = 8.dp, vertical = 5.dp)
+                                Modifier.fillMaxWidth(0.90f)
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    .background(bubbleColor, bubbleShape)
+                                    .then(
+                                        if (msg.fromUser) Modifier
+                                        else Modifier.border(1.dp, Color(0x334D5966), bubbleShape)
+                                    )
+                                    .padding(horizontal = 13.dp, vertical = 10.dp)
                             ) {
-                                    Text(if (msg.fromUser) "شما" else "ایما", color = Gold, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        if (msg.fromUser) (if (isEnglish) "You" else "شما") else "ایما",
+                                        color = if (msg.fromUser) Color(0xFF9BA8B5) else Color(0xFFC3CCD5),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
                                     Spacer(Modifier.height(5.dp))
                                     if (!msg.fromUser && msg.text == "…" && busy) {
                                         Column(
