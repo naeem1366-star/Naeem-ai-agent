@@ -150,8 +150,8 @@ private fun JuniorApp(auth: AuthRepository) {
             runCatching { juniorApi.accountStatus() }.getOrNull()?.let { status ->
                 when (status.data?.optString("status")) {
                     "profile_setup_required" -> page = "profileSetup"
-                    // Parent approval and PIN are intentionally not part of Junior onboarding.
-                    "family_consent_required", "active" -> page = "mentor"
+                    "family_consent_required" -> page = "familyConsent"
+                    "active" -> page = "mentor"
                     else -> {
                         notice = status.error ?: "اطلاعات حساب دریافت نشد؛ صفحه اصلی باز شد."
                         page = "mentor"
@@ -167,13 +167,6 @@ private fun JuniorApp(auth: AuthRepository) {
 
     LaunchedEffect(page, auth.accessToken) {
         when (page) {
-            "home", "mentor" -> {
-                socialLoading = true
-                val socialResult = juniorApi.socialFeed()
-                posts = socialResult.data ?: emptyList()
-                socialError = socialResult.error
-                socialLoading = false
-            }
             "academy" -> {
                 dataLoading = true; dataError = null
                 val result = juniorApi.academy()
@@ -213,21 +206,11 @@ private fun JuniorApp(auth: AuthRepository) {
         }
     }
 
-    LaunchedEffect(page, auth.accessToken) {
-        if (page == "home" || page == "mentor") {
-            while (true) {
-                delay(120_000L)
-                val social = juniorApi.socialFeed()
-                if (social.data != null) { posts = social.data; socialError = null }
-                else socialError = social.error
-            }
-        }
-    }
     val backTarget = when (page) {
         "lesson" -> "academy"
         "profile" -> profileReturnPage
         "academy", "nature", "missions", "community", "rewards", "maker", "skills", "home" -> "mentor"
-        "login", "signup", "recover", "profileSetup" -> "login-choice"
+        "login", "signup", "recover", "profileSetup", "familyConsent" -> "login-choice"
         else -> "intro"
     }
     BackHandler(enabled = page != "intro" && page != "mentor") {
@@ -248,11 +231,10 @@ private fun JuniorApp(auth: AuthRepository) {
             containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
-                if (page in listOf("home", "mentor", "community", "maker", "academy", "missions", "rewards", "profile")) {
+                if (page in listOf("home", "mentor", "maker", "academy", "missions", "rewards", "profile")) {
                     NavigationBar(containerColor = Color(0xE6171D23), tonalElevation = 0.dp) {
                         val tabs = listOf(
                             Triple("mentor", "چت", Icons.Rounded.Forum),
-                            Triple("community", "دوستان", Icons.Rounded.Groups),
                             Triple("maker", "بازی‌ساز", Icons.Rounded.SportsEsports),
                             Triple("academy", "آموزش", Icons.Rounded.School)
                         )
@@ -325,13 +307,43 @@ private fun JuniorApp(auth: AuthRepository) {
                             scope.launch {
                                 val result = juniorApi.bootstrapProfile(handle, displayName, birthYear)
                                 profileBusy = false
-                                if (result.data != null) page = "mentor"
+                                if (result.data != null) page = "familyConsent"
                                 else profileError = when (result.error) {
                                     "age_range_not_supported" -> "سال تولد باید بین ۲۰۱۱ تا ۲۰۱۶ باشد."
                                     "handle_unavailable" -> "این شناسه قبلاً انتخاب شده؛ یکی دیگر امتحان کن."
-                                    "verified_email_required" -> "اول ایمیلت را تأیید کن و دوباره وارد شو."
                                     else -> result.error ?: "ساخت پروفایل انجام نشد؛ دوباره تلاش کن."
                                 }
+                            }
+                        }
+                    )
+                    "familyConsent" -> JuniorFamilyConsentScreen(
+                        vault = familyVault,
+                        busy = guardianRequesting,
+                        error = safetyMessage,
+                        onAccept = { parentPin ->
+                            guardianRequesting = true
+                            safetyMessage = null
+                            scope.launch {
+                                val result = juniorApi.acceptFamilyConsent()
+                                guardianRequesting = false
+                                if (result.data != null) {
+                                    familyVault.acceptFamilyConsent()
+                                    if (familyVault.setParentPin(parentPin)) {
+                                        page = "mentor"
+                                        notice = "رضایت خانواده ثبت شد؛ خوش آمدید."
+                                    } else {
+                                        safetyMessage = "ذخیره رمز والد روی این دستگاه انجام نشد؛ دوباره تلاش کن."
+                                    }
+                                } else {
+                                    safetyMessage = result.error ?: "ثبت رضایت خانواده انجام نشد؛ دوباره تلاش کن."
+                                }
+                            }
+                        },
+                        onDecline = {
+                            scope.launch {
+                                auth.signOut()
+                                page = "intro"
+                                notice = "بدون رضایت خانواده، ورود به ایما جونیور انجام نمی‌شود."
                             }
                         }
                     )
