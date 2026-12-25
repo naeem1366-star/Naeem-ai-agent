@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,13 +26,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
 
 private val JuniorSky = Color(0xFF76DFFF)
 private val JuniorLilac = Color(0xFFB89BFF)
@@ -51,10 +51,8 @@ fun JuniorAiMentorScreen(
     onSend: (String) -> Unit,
     onRetry: () -> Unit
 ) {
-    val context = LocalContext.current
     var draft by remember { mutableStateOf("") }
     var toolsOpen by remember { mutableStateOf(false) }
-    var menuOpen by remember { mutableStateOf(false) }
 
     val speechLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -74,14 +72,9 @@ fun JuniorAiMentorScreen(
     )
 
     Box(Modifier.fillMaxSize()) {
-        // Reuse the artwork already selected for Junior login; the whole mentor scene
-        // is image-led rather than the old gradient/emoji placeholder.
-        AsyncImage(
-            model = ImageRequest.Builder(context)
-                .data("https://lh3.googleusercontent.com/d/1ZnAdXgsmkbTGzBdWH3rwsvKfxUm1b2pJ=w1600")
-                .crossfade(true)
-                .build(),
-            contentDescription = "پس‌زمینهٔ نیک در اتاق فضایی ایما جونیور",
+        Image(
+            painter = painterResource(id = R.drawable.junior_background),
+            contentDescription = "پس‌زمینه اصلی نیک در اتاق فضایی ایما جونیور",
             modifier = Modifier.fillMaxSize(),
             contentScale = androidx.compose.ui.layout.ContentScale.Crop
         )
@@ -97,50 +90,33 @@ fun JuniorAiMentorScreen(
             )
         )
 
-        // Main menu button follows the reference artwork's upper corner placement.
-        Surface(
-            onClick = { menuOpen = !menuOpen },
-            modifier = Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 14.dp).size(48.dp),
-            shape = CircleShape,
-            color = Color(0xB52B3674),
-            border = BorderStroke(1.dp, Color(0x99D7D8FF)),
-            shadowElevation = 12.dp
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    if (menuOpen) Icons.Rounded.Close else Icons.Rounded.Menu,
-                    contentDescription = "منوی اصلی",
-                    tint = Color.White,
-                    modifier = Modifier.size(25.dp)
-                )
-            }
-        }
-
-        // A separate colorful tools handle sits on the opposite edge.
+        // One unified colorful toolbar on the left replaces the old gray rail and duplicate handles.
         Surface(
             onClick = { toolsOpen = !toolsOpen },
-            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 9.dp).size(width = 48.dp, height = 154.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = Color(0xC52D326D),
-            border = BorderStroke(1.dp, Color(0x88E4C7FF)),
-            shadowElevation = 14.dp
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp).size(width = 52.dp, height = 218.dp),
+            shape = RoundedCornerShape(27.dp),
+            color = Color(0xE83B3478),
+            border = BorderStroke(1.dp, Color(0xB8E7D7FF)),
+            shadowElevation = 18.dp
         ) {
             Column(
-                Modifier.fillMaxSize().padding(vertical = 9.dp),
+                Modifier.fillMaxSize().padding(vertical = 11.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceEvenly
             ) {
-                Icon(Icons.Rounded.AutoAwesome, null, tint = JuniorGold, modifier = Modifier.size(21.dp))
-                Icon(Icons.Rounded.Extension, null, tint = JuniorSky, modifier = Modifier.size(21.dp))
-                Icon(Icons.Rounded.Palette, null, tint = JuniorPink, modifier = Modifier.size(21.dp))
+                Icon(Icons.Rounded.Menu, "باز کردن منوی ایما", tint = Color.White, modifier = Modifier.size(24.dp))
+                HorizontalDivider(color = Color(0x88E7D7FF), modifier = Modifier.padding(horizontal = 9.dp))
+                Icon(Icons.Rounded.AutoAwesome, null, tint = JuniorGold, modifier = Modifier.size(23.dp))
+                Icon(Icons.Rounded.Extension, null, tint = JuniorSky, modifier = Modifier.size(23.dp))
+                Icon(Icons.Rounded.Palette, null, tint = JuniorPink, modifier = Modifier.size(23.dp))
             }
         }
 
         AnimatedVisibility(
-            visible = toolsOpen || menuOpen,
+            visible = toolsOpen,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.CenterStart).padding(start = 12.dp, end = 68.dp)
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 68.dp, end = 8.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(26.dp),
