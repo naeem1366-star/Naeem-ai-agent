@@ -288,7 +288,7 @@ fun JuniorAiMentorScreen(
                         }
                     },
                     shape = CircleShape,
-                    color = Brush.linearGradient(listOf(Color(0xFF4F77F7), Color(0xFF925CF5))),
+                    color = Color(0xFF675EF0),
                     modifier = Modifier.size(45.dp),
                     shadowElevation = 8.dp
                 ) {
