@@ -122,6 +122,38 @@
     flex:0 0 auto;min-width:48px;height:30px;padding:5px 7px;border-radius:9px;font-size:9px;
   }
 }
+
+/* Prevent flex shrink-to-fit from collapsing Persian message bubbles into character columns. */
+@media(max-width:700px){
+  body.chat-active #view-chat.active .messages{align-items:stretch;}
+  body.chat-active #view-chat.active .msg{
+    box-sizing:border-box;
+    width:max-content;
+    min-width:min(58%,210px);
+    max-width:min(92%,680px);
+    flex:0 1 auto;
+  }
+  body.chat-active #view-chat.active .msg-text{
+    display:block;
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    box-sizing:border-box;
+    white-space:pre-wrap;
+    overflow-wrap:anywhere;
+    word-break:normal;
+    direction:rtl;
+    text-align:right;
+  }
+  body.chat-active #view-chat.active .msg-actions{
+    display:flex;
+    flex-direction:row;
+    align-items:center;
+    justify-content:flex-start;
+    flex-wrap:wrap;
+    width:100%;
+  }
+}
 @media(max-width:370px){
   body.chat-active #view-chat.active .chatbox{padding:5px}
   body.chat-active #view-chat.active .compose{padding:5px}
