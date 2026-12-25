@@ -136,7 +136,6 @@ fun JuniorAiMentorScreen(
                         Surface(
                             onClick = {
                                 toolsOpen = false
-                                menuOpen = false
                                 onNavigate(item.first)
                             },
                             shape = RoundedCornerShape(17.dp),
