@@ -158,6 +158,49 @@ fun JuniorAiMentorScreen(
             }
         }
 
+        // Nik's live speech appears at the top beside his small friendly avatar.
+        val nikSpeech = messages.lastOrNull { it.role != "user" }?.text
+        if (!nikSpeech.isNullOrBlank() || busy) {
+            Row(
+                modifier = Modifier.align(Alignment.TopCenter)
+                    .padding(top = 22.dp, start = 14.dp, end = 68.dp)
+                    .fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Surface(
+                    modifier = Modifier.size(54.dp),
+                    shape = CircleShape,
+                    color = Color(0xFFEAF7FF),
+                    border = BorderStroke(2.dp, Color(0xFF9DEBFF)),
+                    shadowElevation = 12.dp
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("🤖", fontSize = 31.sp)
+                    }
+                }
+                Spacer(Modifier.width(9.dp))
+                Surface(
+                    modifier = Modifier.weight(1f).widthIn(max = 270.dp),
+                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 8.dp, bottomEnd = 22.dp, bottomStart = 22.dp),
+                    color = Color(0xFFF9F7FF),
+                    border = BorderStroke(1.dp, Color(0xFFD8CCFF)),
+                    shadowElevation = 14.dp
+                ) {
+                    Text(
+                        text = if (busy && nikSpeech.isNullOrBlank()) "دارم به حرفت فکر می‌کنم…" else nikSpeech.orEmpty(),
+                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
+                        color = Color(0xFF242044),
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Start,
+                        maxLines = 4
+                    )
+                }
+            }
+        }
+
         if (messages.isNotEmpty()) {
             Surface(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
