@@ -215,7 +215,7 @@ body.tools-collapsed .side{width:0;padding-left:0;padding-right:0;border:0;overf
 /* Full-featured chat media toolbar and cinematic entry */
 .chat-media-toolbar{display:flex;align-items:end;gap:10px;flex-wrap:wrap;padding:10px 0 12px;border-top:1px solid var(--line);margin-top:8px}.chat-media-toolbar .chat-control{min-width:145px;max-width:230px}.chat-task-hint{font-size:10px;color:var(--muted);line-height:1.7;flex:1 1 180px;padding-bottom:8px}.auth-gate-form{width:min(100%,390px);display:grid;gap:10px;margin-top:8px;text-align:right}.auth-gate-form .field{width:100%;min-height:48px;background:#0b1222;border:1px solid #ffffff24;border-radius:13px;color:#f4f8ff;padding:12px 14px;outline:none}.auth-gate-form .field:focus{border-color:#76eadc}.auth-gate-form .auth-normal-actions,.auth-gate-form .auth-reset-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.auth-gate-form .auth-reset-actions{grid-template-columns:1fr 1fr}.auth-gate-form .auth-link{border:0;background:transparent;color:#9eece3;font-size:12px;padding:6px}.auth-gate-form .auth-divider{display:flex;align-items:center;gap:12px;color:#8292ae;font-size:11px;margin:2px 0}.auth-gate-form .auth-divider:before,.auth-gate-form .auth-divider:after{content:"";height:1px;flex:1;background:#ffffff20}.auth-gate-form .auth-error{min-height:18px;color:#ffb6b6;font-size:11px;line-height:1.8}.auth-gate-form .auth-error:empty{display:none}
 @media(max-width:700px){.chat-media-toolbar{gap:7px}.chat-media-toolbar .chat-control{flex:1 1 42%;min-width:0}.chat-task-hint{flex-basis:100%;padding:0}}
-</style><style id="ema-chat-entry-fix">body.authenticated #authBtn{display:none!important}#view-chat.active{display:block!important;visibility:visible!important;opacity:1!important}#view-chat.active .chatbox,#view-chat.active .messages,#view-chat.active .compose{visibility:visible!important;opacity:1!important}#view-chat.active .compose{display:flex!important}</style><link rel="stylesheet" href="ema-modules.css"><link rel="stylesheet" href="ema-account.css"><link rel="stylesheet" href="ema-social.css"><link rel="stylesheet" href="ema-core-spaces.css"><link rel="stylesheet" href="ema-floating-toolbar.css"></head>
+</style><style id="ema-chat-entry-fix">body.authenticated #authBtn{display:none!important}#view-chat.active{display:block!important;visibility:visible!important;opacity:1!important}#view-chat.active .chatbox,#view-chat.active .messages,#view-chat.active .compose{visibility:visible!important;opacity:1!important}#view-chat.active .compose{display:flex!important}</style><link rel="stylesheet" href="ema-modules.css"><link rel="stylesheet" href="ema-account.css"><link rel="stylesheet" href="ema-social.css"><link rel="stylesheet" href="ema-core-spaces.css"><link rel="stylesheet" href="ema-floating-toolbar.css"><link rel="stylesheet" href="ema-chat-mobile-polish.css"></head>
 <body class="chat-active">
 <section class="auth-gate" id="authGate" aria-label="ورود به ایما">
  <div class="auth-gate-inner">
@@ -273,14 +273,27 @@ body.tools-collapsed .side{width:0;padding-left:0;padding-right:0;border:0;overf
 <header class="top"><button class="btn secondary small mobile-menu-btn" type="button" onclick="toggleMobileDrawer()" aria-label="باز کردن منوی ابزارها">☰ <span>ابزارها</span></button><div class="top-heading"><h1 id="pageTitle">گفت‌وگوی ایما</h1><p id="pageSub">از همین‌جا با ایما صحبت کن؛ برای ارسال پیام وارد حساب شو.</p></div><div class="topright"><button class="pill credit-pill" id="creditBadge" type="button" onclick="refreshCreditBadge();emaOpenTool('wallet')" title="مشاهده کیف پول و اعتبار">کردیت: —</button><button class="btn secondary small" id="adminEntry" type="button" style="display:none" onclick="emaOpenTool('adminbilling')">مدیریت حساب</button><span class="pill" id="connection">● حالت محلی</span><button class="btn secondary small" id="installBtn" style="display:none" onclick="installEMA()">نصب اپ وب</button><button class="btn small" id="authBtn">ورود / ثبت‌نام</button></div></header>
 <section class="view active" id="view-chat">
 <div class="chatlayout chatlayout-single"><div class="card chatbox">
-<div class="chat-controls">
-<label class="chat-control"><span>نوع گفتگو</span><select id="chatModeSelect" class="field"><option value="text">گفتگوی متنی</option><option value="live">مکالمه صوتی</option></select></label>
-<span class="chat-control chat-service-note" id="chatServiceNote">تنظیمات مدل و صدا از بخش تنظیمات</span>
-<button class="btn secondary small" type="button" onclick="newChat()">＋ گفتگوی تازه</button>
+<div class="chat-controls chat-topbar">
+  <button class="btn secondary small" type="button" onclick="newChat()" aria-label="گفتگوی تازه" title="گفتگوی تازه">＋ گفتگوی تازه</button>
+  <details class="chat-settings">
+    <summary aria-label="تنظیمات گفتگو">⚙ تنظیمات و مدل</summary>
+    <div class="chat-settings-panel">
+      <label class="chat-control"><span>نوع گفتگو</span><select id="chatModeSelect" class="field"><option value="text">گفتگوی متنی</option><option value="live">مکالمه صوتی</option></select></label>
+      <label class="chat-control"><span>نوع درخواست</span><select id="chatTaskMode" class="field"><option value="auto">تشخیص خودکار</option><option value="chat">گفت‌وگو</option><option value="image">ساخت تصویر</option><option value="video">ساخت ویدئو</option><option value="music">ساخت موسیقی</option></select></label>
+      <label class="chat-control"><span>مدل</span><select id="chatTaskModel" class="field" disabled><option value="">ابتدا نوع درخواست را انتخاب کن</option></select></label>
+      <span class="chat-task-hint" id="chatTaskHint">مدل سازگار با درخواست از فهرست زنده ایما انتخاب می‌شود.</span>
+      <span class="chat-control chat-service-note" id="chatServiceNote">تنظیمات مدل و صدا از بخش تنظیمات</span>
+    </div>
+  </details>
 </div>
 <div class="messages" id="messages"><div class="msg ai">سلام! خوش اومدی. امروز چه کمکی از دستم برمیاد؟</div></div>
-<div class="chat-media-toolbar"><label class="chat-control"><span>نوع درخواست</span><select id="chatTaskMode" class="field"><option value="auto">تشخیص خودکار</option><option value="chat">گفت‌وگو</option><option value="image">ساخت تصویر</option><option value="video">ساخت ویدئو</option><option value="music">ساخت موسیقی</option></select></label><label class="chat-control"><span>مدل</span><select id="chatTaskModel" class="field" disabled><option value="">ابتدا نوع درخواست را انتخاب کن</option></select></label><span class="chat-task-hint" id="chatTaskHint">مدل سازگار با درخواست از فهرست زنده ایما انتخاب می‌شود.</span></div>
-<div class="compose"><input id="chatImage" type="file" accept="image/*" hidden><button class="btn secondary" title="پیوست تصویر" onclick="document.getElementById('chatImage').click()">＋</button><button class="btn secondary" id="chatMicBtn" title="برای ضبط صدا بزن؛ برای پایان دوباره بزن" aria-label="ضبط صدای فارسی" aria-pressed="false" onclick="voiceInput()">🎙</button><textarea id="prompt" placeholder="پیامت را برای ایما بنویس… (Enter برای ارسال)" rows="1"></textarea><button class="btn" id="sendBtn">ارسال ↗</button></div>
+<div class="compose">
+  <input id="chatImage" type="file" accept="image/*" hidden>
+  <button class="btn secondary compose-icon" type="button" title="پیوست تصویر" aria-label="پیوست تصویر" onclick="document.getElementById('chatImage').click()">⌁</button>
+  <button class="btn secondary compose-icon" id="chatMicBtn" type="button" title="ضبط صدا" aria-label="ضبط صدای فارسی" aria-pressed="false" onclick="voiceInput()">🎙</button>
+  <textarea id="prompt" placeholder="پیامت را برای ایما بنویس…" rows="1"></textarea>
+  <button class="btn" id="sendBtn">ارسال ↗</button>
+</div>
 </div></div></section>
 <section class="view" id="view-hub">
 <div class="sectiontitle"><h3>همه ابزارهای ایما</h3><span>فهرست مرجع قابلیت‌های اندروید نسخه ۸۳</span></div>
