@@ -45,7 +45,7 @@ jobs:
           if (landing.includes('id="ema-welcome-enter"') || !landing.includes('data-ema-particle-orb') || !landing.includes('ema-particle-orb.js') || !landing.includes('ema-entry-flow.js')) throw new Error('Missing animated EMA landing intro');
           const entryFlow = fs.readFileSync('website/ema-entry-flow.js', 'utf8');
           if (!entryFlow.includes('ema_home_intro_seen_v3') || entryFlow.includes('ema-app-intro') || entryFlow.includes('addEventListener(\'ended\'')) throw new Error('Landing intro must not block the app login route');
-          if (html.includes('ورود با ایمیل') || html.includes('id="authEmail"') || html.includes('id="authPassword"')) throw new Error('Web app login must be Google-only');
+          if (!html.includes('id="authEmail"') || !html.includes('id="authPassword"') || !html.includes('id="signInBtn"') || !html.includes('id="signUpBtn"')) throw new Error('Missing email/password sign-in and account creation controls');
           if (!html.includes('ema-floating-toolbar.css') || !html.includes('ema-floating-toolbar.js')) throw new Error('Missing unified EMA floating toolbar assets');
           if (!html.includes('id="view-tool-workspace"')) throw new Error('Missing module workspace view');
           for (const id of ['view-plus', 'view-plugins', 'agentsNav']) if (!html.includes('id="' + id + '"')) throw new Error('Missing core web space: ' + id);
