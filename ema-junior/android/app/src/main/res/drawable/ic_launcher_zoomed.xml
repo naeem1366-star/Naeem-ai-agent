@@ -3,8 +3,8 @@
     <item>
         <scale
             android:drawable="@mipmap/ic_launcher"
-            android:scaleWidth="1.0"
-            android:scaleHeight="1.0"
-            android:scaleGravity="center" />
+            android:scaleWidth="1.08"
+            android:scaleHeight="1.08"
+            android:scaleGravity="top|center_horizontal" />
     </item>
 </layer-list>
