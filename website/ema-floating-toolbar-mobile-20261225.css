@@ -1,0 +1,132 @@
+/* EMA floating chat toolbar — compact, single composer */
+.chat-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:0 0 10px;margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,.09)}
+.ema-chat-shortcuts{display:flex;align-items:center;gap:14px;margin-inline-start:auto}
+.ema-shortcut{display:inline-flex;align-items:center;gap:6px;padding:4px 2px;border:0;background:transparent;color:#cbd3e4;font:inherit;cursor:pointer}
+.ema-shortcut span{font-size:17px;line-height:1}
+.ema-shortcut small{font-size:10px;color:#aab4c8}
+.ema-shortcut:hover small,.ema-shortcut:hover span{color:#fff}
+.ema-new-chat{margin-inline-start:0}
+.compose{display:flex!important;flex-direction:column;align-items:stretch;gap:9px;width:100%;padding:9px;border:1px solid rgba(150,170,210,.24);border-radius:20px;background:linear-gradient(145deg,#11151f,#0b0e16);box-shadow:0 12px 34px rgba(0,0,0,.2)}
+.chat-media-toolbar.ema-floating-toolbar{display:flex;flex-direction:column;gap:9px;width:100%;padding:0;margin:0;border:0;background:transparent}
+.ema-tool-categories{display:flex;align-items:center;gap:6px;width:100%;max-width:100%;overflow-x:auto;padding:1px 0 4px;scrollbar-width:none}
+.ema-tool-categories::-webkit-scrollbar{display:none}
+.ema-category-chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;min-height:34px;padding:6px 12px;border:1px solid rgba(160,177,214,.22);border-radius:12px;background:rgba(255,255,255,.025);color:#cbd3e4;font:inherit;font-size:11px;white-space:nowrap;transition:background .16s,border-color .16s,color .16s}
+.ema-category-chip span{font-size:14px;color:#a9b9e8}
+.ema-category-chip.active{border-color:rgba(119,153,255,.68);background:rgba(93,126,220,.16);color:#fff;box-shadow:inset 0 0 0 1px rgba(119,153,255,.12)}
+.ema-model-row{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr);gap:8px;align-items:end;width:100%;min-width:0}
+.ema-picker-field{display:grid;gap:4px;min-width:0;color:#9daac0;font-size:10px}
+.ema-picker-select{width:100%;min-width:0;height:37px;padding:7px 10px;border:1px solid rgba(150,170,210,.22);border-radius:11px;background:#111722;color:#edf2ff;font-size:11px;outline:none}
+.ema-picker-select:focus{border-color:rgba(119,153,255,.75)}
+.ema-toolbar-hint{min-height:14px;color:#8996ad;font-size:9px;line-height:1.6;overflow-wrap:anywhere}
+.ema-compose-actions{display:flex;align-items:center;gap:7px;width:100%;min-width:0;padding-top:7px;border-top:1px solid rgba(255,255,255,.075)}
+.ema-compose-actions #chatImage{display:none!important}
+.ema-compose-actions>button{display:inline-grid;place-items:center;flex:0 0 36px;width:36px;height:36px;min-width:36px;padding:0;border:1px solid rgba(150,170,210,.24);border-radius:11px;background:rgba(255,255,255,.035);color:#dce5f8;font-size:16px;box-shadow:none}
+.ema-compose-actions>button:hover{border-color:rgba(119,153,255,.65);background:rgba(93,126,220,.12)}
+.ema-compose-actions .ema-live-control{flex:0 0 auto;display:flex;align-items:center}
+.ema-compose-actions #chatModeSelect{width:68px;height:36px;padding:5px 6px;border:1px solid rgba(150,170,210,.24);border-radius:10px;background:#111722;color:#cbd7ec;font-size:10px}
+.ema-compose-actions #prompt{flex:1 1 120px;width:100%;min-width:0;min-height:40px;max-height:150px;padding:8px 7px;border:0!important;border-radius:0;background:transparent!important;color:#f2f5fc;outline:none;resize:vertical;box-shadow:none}
+.ema-compose-actions #prompt:focus{border:0!important;box-shadow:none}
+.ema-compose-actions #sendBtn{flex:0 0 auto;min-width:58px;height:36px;padding:7px 12px;border:1px solid rgba(119,153,255,.42);border-radius:11px;background:linear-gradient(120deg,#526fb6,#7163b5);color:white;font-size:11px;box-shadow:none}
+.msg{max-width:min(86%,760px);padding:11px 14px;border-radius:16px;font-size:13px;line-height:1.85}
+.msg-actions{display:flex;gap:5px;margin-top:6px}
+.msg-actions button{width:29px;height:29px;min-width:29px;padding:0;display:inline-grid;place-items:center;font-size:0;border-radius:9px;background:transparent;border:1px solid rgba(150,170,210,.17);color:#b9c5dc;box-shadow:none}
+.msg-actions button:first-child:before{content:"⧉";font-size:15px}
+.msg-actions button:nth-child(2):before{content:"◖";font-size:15px}
+.msg-actions button:hover{color:#fff;border-color:rgba(119,153,255,.5)}
+
+/* Phone layout follows the actual DOM: main > header + view > chatbox > messages + composer. */
+@media(max-width:700px){
+  body.chat-active{height:100dvh;min-height:100dvh;overflow:hidden}
+  body.chat-active .shell{height:100dvh;min-height:0;overflow:hidden}
+  body.chat-active .main{
+    display:flex;flex-direction:column;
+    width:100%;height:100dvh;min-height:0;min-width:0;
+    overflow:hidden;
+    padding:calc(5px + env(safe-area-inset-top)) 10px calc(8px + env(safe-area-inset-bottom))!important;
+  }
+  /* Keep the menu button available; only the redundant title is hidden by the base stylesheet. */
+  body.chat-active .top{
+    display:flex!important;flex:0 0 auto;align-items:center;flex-wrap:nowrap;
+    min-width:0;gap:6px;margin:0 0 6px;padding:0;
+  }
+  body.chat-active .top .mobile-menu-btn{display:inline-flex!important;flex:0 0 auto;min-height:32px;padding:5px 9px;font-size:10px}
+  body.chat-active .topright{display:flex;flex:1 1 auto;min-width:0;justify-content:flex-start;gap:5px}
+  body.chat-active .topright .pill{font-size:9px;padding:5px 7px}
+  body.chat-active #view-chat.active{
+    display:flex!important;flex:1 1 0;flex-direction:column;
+    width:100%;min-width:0;min-height:0;height:auto;overflow:hidden;
+  }
+  body.chat-active #view-chat.active .chatlayout-single{
+    display:flex;flex:1 1 0;flex-direction:column;
+    width:100%;min-width:0;min-height:0;height:auto;max-height:100%;
+  }
+  body.chat-active #view-chat.active .chatbox{
+    display:flex;flex:1 1 0;flex-direction:column;
+    width:100%;min-width:0;min-height:0;height:auto;max-height:100%;
+    overflow:hidden;padding:7px;gap:6px;
+  }
+  body.chat-active #view-chat.active .chat-controls{
+    display:flex;flex:0 0 auto;align-items:center;gap:7px;
+    min-width:0;margin:0;padding:0 0 6px;
+  }
+  body.chat-active #view-chat.active .ema-chat-shortcuts{gap:8px}
+  body.chat-active #view-chat.active .ema-shortcut{gap:3px;padding:2px}
+  body.chat-active #view-chat.active .ema-shortcut span{font-size:14px}
+  body.chat-active #view-chat.active .ema-shortcut small{font-size:8px}
+  body.chat-active #view-chat.active .ema-new-chat{min-height:28px;padding:4px 8px;border-radius:9px;font-size:9px}
+  body.chat-active #view-chat.active .messages{
+    display:flex;flex:1 1 0;min-width:0;min-height:0;width:100%;
+    max-height:none;overflow-x:hidden;overflow-y:auto;
+    overscroll-behavior:contain;padding:5px 2px 10px;gap:9px;
+  }
+  body.chat-active #view-chat.active .msg{
+    display:block;box-sizing:border-box;width:fit-content;min-width:0;
+    max-width:min(92%,680px);margin:0;padding:9px 11px;
+    border-radius:14px;font-size:13px;line-height:1.9;
+    direction:rtl;text-align:right;unicode-bidi:plaintext;
+    white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;
+  }
+  body.chat-active #view-chat.active .msg-text{
+    display:block;width:100%;min-width:0;direction:rtl;text-align:right;
+    unicode-bidi:plaintext;white-space:pre-wrap;overflow-wrap:anywhere;
+    word-break:normal;line-height:1.95;
+  }
+  body.chat-active #view-chat.active .msg-actions{gap:4px;margin-top:5px}
+  body.chat-active #view-chat.active .msg-actions button{width:26px;height:26px;min-width:26px;border-radius:8px}
+  body.chat-active #view-chat.active .compose{
+    position:static!important;inset:auto!important;z-index:2;
+    display:flex!important;flex:0 0 auto;flex-direction:column;align-items:stretch;
+    width:100%;min-width:0;margin:0;padding:7px;gap:5px;border-radius:16px;
+  }
+  body.chat-active #view-chat.active .chat-media-toolbar.ema-floating-toolbar{display:flex;flex:0 0 auto;gap:6px}
+  body.chat-active #view-chat.active .ema-tool-categories{gap:4px;padding:0 0 2px}
+  body.chat-active #view-chat.active .ema-category-chip{min-height:28px;padding:4px 8px;gap:4px;border-radius:9px;font-size:9px}
+  body.chat-active #view-chat.active .ema-category-chip span{font-size:12px}
+  body.chat-active #view-chat.active .ema-model-row{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:5px}
+  body.chat-active #view-chat.active .ema-picker-field{gap:2px;font-size:8px}
+  body.chat-active #view-chat.active .ema-picker-select{height:30px;padding:4px 6px;border-radius:8px;font-size:9px}
+  body.chat-active #view-chat.active .ema-toolbar-hint{min-height:0;max-height:30px;overflow:hidden;font-size:8px;line-height:1.4}
+  body.chat-active #view-chat.active .ema-compose-actions{
+    display:flex;flex:0 0 auto;flex-wrap:nowrap;align-items:center;
+    min-width:0;gap:5px;padding-top:5px;
+  }
+  body.chat-active #view-chat.active .ema-compose-actions>button{
+    flex:0 0 30px;width:30px;height:30px;min-width:30px;border-radius:9px;font-size:13px;
+  }
+  body.chat-active #view-chat.active .ema-compose-actions #chatModeSelect{width:54px;height:30px;font-size:8px}
+  body.chat-active #view-chat.active .ema-compose-actions #prompt{
+    flex:1 1 60px;width:100%;min-width:0;min-height:34px;max-height:88px;
+    padding:5px 4px;font-size:12px;line-height:1.65;resize:none;
+  }
+  body.chat-active #view-chat.active .ema-compose-actions #sendBtn{
+    flex:0 0 auto;min-width:48px;height:30px;padding:5px 7px;border-radius:9px;font-size:9px;
+  }
+}
+@media(max-width:370px){
+  body.chat-active #view-chat.active .chatbox{padding:5px}
+  body.chat-active #view-chat.active .compose{padding:5px}
+  body.chat-active #view-chat.active .ema-compose-actions{gap:4px}
+  body.chat-active #view-chat.active .ema-compose-actions>button{flex-basis:27px;width:27px;min-width:27px;height:29px}
+  body.chat-active #view-chat.active .ema-compose-actions #chatModeSelect{width:49px}
+  body.chat-active #view-chat.active .ema-compose-actions #sendBtn{min-width:43px;padding-inline:5px}
+}
