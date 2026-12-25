@@ -229,7 +229,7 @@ private fun JuniorApp(auth: AuthRepository) {
         "login", "signup", "recover" -> "login"
         else -> "login"
     }
-    BackHandler(enabled = page != "login-choice" && page != "mentor") {
+    BackHandler(enabled = page != "login" && page != "mentor") {
         page = backTarget
         notice = ""
     }
@@ -638,43 +638,6 @@ fun BrandHeader(compact: Boolean = false) {
         )
     }
 }
-@Composable
-private fun JuniorLoginChoiceScreen(
-    managerMode: Boolean,
-    onManagerMode: (Boolean) -> Unit,
-    onLogin: () -> Unit,
-    onSignup: () -> Unit
-) {
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.weight(1f))
-        Surface(color = Color(0xCC171D23), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF344A62))) {
-            Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = managerMode, onCheckedChange = onManagerMode, colors = CheckboxDefaults.colors(checkedColor = Cyan))
-                Column(Modifier.weight(1f)) {
-                    Text("من مدیر هستم", color = TextSoft, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("فقط ایمیل مدیر ثبت‌شده می‌تواند مراحل خانواده را رد کند.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
-                }
-                Icon(Icons.Rounded.AdminPanelSettings, null, tint = Cyan)
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        GradientButton("ورود", onLogin)
-        Spacer(Modifier.height(12.dp))
-        OutlinedButton(
-            onClick = onSignup,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = RoundedCornerShape(17.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
-        ) {
-            Text("ساخت حساب", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-        }
-    }
-}
-
-
 @Composable
 private fun AuthScreen(
     page: String, email: String, password: String, busy: Boolean, notice: String,
