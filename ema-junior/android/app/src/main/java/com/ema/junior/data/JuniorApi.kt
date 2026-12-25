@@ -227,7 +227,8 @@ class JuniorApi(private val auth: AuthRepository) {
                 val body = response.body?.string().orEmpty()
                 val json = runCatching { JSONObject(body) }.getOrNull()
                 if (!response.isSuccessful) {
-                    val code = json?.optString("error")?.takeIf { it.isNotBlank() } ?: "request_failed"
+                    val code = json?.optString("error")?.takeIf { it.isNotBlank() }
+                        ?: if (function == "junior-game-studio" && response.code == 504) "provider_timeout" else "request_failed"
                     val message = when (code) {
                         "verified_email_required" -> "ابتدا ایمیل حسابت را تأیید کن و دوباره وارد شو."
                         "invalid_reflection" -> "توضیح مأموریت باید بین ۱ تا ۱۰۰۰ نویسه باشد."
@@ -269,10 +270,8 @@ class JuniorApi(private val auth: AuthRepository) {
                         "project_version_not_repairable" -> "نسخهٔ قبلی ناقص ذخیره شده است؛ این نسخه قابل اجرا نیست. یک بازی تازه بساز تا نسخهٔ کامل ذخیره شود."
                         "invalid_game_output" -> "کد بازی قابل اجرا تولید نشد یا خروجی سه‌بعدی ناقص بود؛ دوباره با توضیح دقیق‌تر امتحان کن."
                         "provider_rate_limited" -> "سرویس ساخت بازی فعلاً شلوغ است؛ کمی بعد دوباره تلاش کن."
-                        "provider_timeout" -> "سرویس ساخت بازی بیش از زمان مجاز پاسخ نداد؛ هیچ کردیتی کسر نشده است. درخواست کوتاه‌تری امتحان کن."
+                        "provider_timeout" -> "سرویس ساخت بازی این بار دیر پاسخ داد؛ هیچ کردیتی کسر نشده است. درخواست کوتاه‌تر یا دوباره تلاش کن."
                         "provider_unavailable" -> "سرویس‌های ساخت بازی فعلاً پاسخ‌گو نیستند؛ هیچ کردیتی کسر نشده است. کمی بعد دوباره تلاش کن."
-                        "provider_timeout" -> "ساخت بازی بیش از زمان مجاز طول کشید؛ درخواست را کوتاه‌تر کن یا کمی بعد دوباره تلاش کن."
-                        "provider_unavailable" -> "سرویس‌های رایگان ساخت بازی فعلاً پاسخ ندادند؛ هیچ کردیتی کسر نشده است. کمی بعد دوباره تلاش کن."
                         "game_generation_failed" -> "ساخت بازی موقتاً با خطا روبه‌رو شد؛ دوباره تلاش کن."
                         "project_save_failed", "project_version_save_failed" -> "بازی تولید شد اما ذخیره‌ی نسخه انجام نشد؛ دوباره تلاش کن."
                         else -> "درخواست به سرور انجام نشد ($code)."
