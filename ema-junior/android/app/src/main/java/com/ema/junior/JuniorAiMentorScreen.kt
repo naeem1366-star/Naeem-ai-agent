@@ -7,6 +7,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -20,9 +22,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -160,6 +164,28 @@ fun JuniorAiMentorScreen(
 
         // Nik's live speech appears at the top beside his small friendly avatar.
         val nikSpeech = messages.lastOrNull { it.role != "user" }?.text
+        var nikSpeaking by remember { mutableStateOf(false) }
+        LaunchedEffect(nikSpeech, busy) {
+            if (busy) {
+                nikSpeaking = true
+            } else if (!nikSpeech.isNullOrBlank()) {
+                nikSpeaking = true
+                delay(520)
+                nikSpeaking = false
+            } else {
+                nikSpeaking = false
+            }
+        }
+        val avatarScale by animateFloatAsState(
+            targetValue = if (nikSpeaking) 1.09f else 1f,
+            animationSpec = tween(durationMillis = 190),
+            label = "nik-speaking-scale"
+        )
+        val avatarTilt by animateFloatAsState(
+            targetValue = if (nikSpeaking) 5f else 0f,
+            animationSpec = tween(durationMillis = 190),
+            label = "nik-speaking-tilt"
+        )
         if (!nikSpeech.isNullOrBlank() || busy) {
             Row(
                 modifier = Modifier.align(Alignment.TopCenter)
@@ -169,7 +195,11 @@ fun JuniorAiMentorScreen(
                 horizontalArrangement = Arrangement.Center
             ) {
                 Surface(
-                    modifier = Modifier.size(54.dp),
+                    modifier = Modifier.size(54.dp).graphicsLayer {
+                        scaleX = avatarScale
+                        scaleY = avatarScale
+                        rotationZ = avatarTilt
+                    },
                     shape = CircleShape,
                     color = Color(0xFFEAF7FF),
                     border = BorderStroke(2.dp, Color(0xFF9DEBFF)),
