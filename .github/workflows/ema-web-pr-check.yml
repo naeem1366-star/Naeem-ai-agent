@@ -22,19 +22,18 @@ jobs:
           node --check website/ema-particle-welcome.js
           node --check website/ema-particle-orb.js
           node --check app/src/main/assets/ema-particle-orb.js
-      - name: Validate orb placement and intro preservation
+      - name: Validate orb placement and direct authentication
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const index = fs.readFileSync('website/index.html', 'utf8');
           const deploy = fs.readFileSync('.github/workflows/ema-website.yml', 'utf8');
-          if (!fs.existsSync('preview60fps.mp4') || !deploy.includes('cp preview60fps.mp4 website/preview60fps.mp4')) throw new Error('Original intro video is not included in the Pages deployment artifact');
           const app = fs.readFileSync('website/app.html', 'utf8');
           const vm = require('node:vm');
           const inlineScripts = [...app.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
           inlineScripts.forEach(([, , body], index) => new vm.Script(body, { filename: `website/app.html:inline-${index + 1}` }));
           if (!app.includes('video.controls=true') || !app.includes('audioUrl') || !app.includes('/v1/media/videos/')) throw new Error('Inline media playback is not wired into the main chat');
-          if (app.includes('ورود با ایمیل') || app.includes('id="authEmail"') || app.includes('id="authPassword"')) throw new Error('Web app login must be Google-only');
+          if (app.includes('ema-app-intro') || !app.includes('id="authEmail"') || !app.includes('id="authPassword"') || !app.includes('id="signInBtn"') || !app.includes('id="signUpBtn"') || !app.includes('redirectTo="https://emaplatform.ir/app.html"')) throw new Error('Web app must have direct entry, email/password auth, registration, and production OAuth redirect');
           if (index.includes('id="ema-welcome-enter"')) throw new Error('Homepage intro must not show a manual entry button');
           if (!index.includes('ema-welcome-splash') || !index.includes('ema-welcome-orb')) throw new Error('EMA welcome splash missing');
           if (!index.includes('ema-landing-orb') || !app.includes('ema-chat-orb')) throw new Error('Particle orb placement missing');
@@ -43,5 +42,5 @@ jobs:
           const web = fs.readFileSync('website/ema-particle-orb.js', 'utf8');
           const android = fs.readFileSync('app/src/main/assets/ema-particle-orb.js', 'utf8');
           if (web !== android) throw new Error('Web and Android particle engines differ');
-          console.log('EMA orb source and intro checks passed.');
+          console.log('EMA orb and direct authentication checks passed.');
           NODE
