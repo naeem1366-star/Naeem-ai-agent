@@ -39,12 +39,12 @@ jobs:
           for (const asset of ['ema-modules.js', 'ema-account.js', 'ema-social.js', 'ema-core-spaces.js', 'ema-modules.css', 'ema-account.css', 'ema-social.css', 'ema-core-spaces.css', 'ema-floating-toolbar.js', 'ema-floating-toolbar.css', 'ema-entry-flow.js']) {
             if (!fs.existsSync('website/' + asset) || !html.includes(asset)) throw new Error('Missing web asset: ' + asset);
           }
-          if (!html.includes('id="ema-app-intro"') || !html.includes('id="authGateGoogleBtn"') || !html.includes('id="authGateError"') || !html.includes('id="chatTaskMode"') || !html.includes('id="chatTaskModel"') || !html.includes('signInGoogle')) throw new Error('Missing app entry, visible Google login status, or chat media selectors');
-          if (html.includes('id="ema-app-intro-action"')) throw new Error('The app intro must not require a start button');
+          if (html.includes('ema-app-intro') || !html.includes('id="authGateGoogleBtn"') || !html.includes('id="authGateError"') || !html.includes('id="authEmail"') || !html.includes('id="authPassword"') || !html.includes('id="signInBtn"') || !html.includes('id="signUpBtn"') || !html.includes('signInGoogle') || !html.includes('redirectTo="https://emaplatform.ir/app.html"')) throw new Error('App must open directly to a complete login screen with a production OAuth redirect');
+          if (html.includes('localhost:3000')) throw new Error('Production app must not redirect OAuth to localhost');
           const landing = fs.readFileSync('website/index.html', 'utf8');
           if (landing.includes('id="ema-welcome-enter"') || !landing.includes('data-ema-particle-orb') || !landing.includes('ema-particle-orb.js') || !landing.includes('ema-entry-flow.js')) throw new Error('Missing animated EMA landing intro');
           const entryFlow = fs.readFileSync('website/ema-entry-flow.js', 'utf8');
-          if (!entryFlow.includes('ema_home_intro_seen_v3') || !entryFlow.includes("addEventListener('ended'") || entryFlow.includes("location.href='app.html?intro=done'")) throw new Error('Intro must auto-advance to the website and sign-in after the video ends');
+          if (!entryFlow.includes('ema_home_intro_seen_v3') || entryFlow.includes('ema-app-intro') || entryFlow.includes('addEventListener(\'ended\'')) throw new Error('Landing intro must not block the app login route');
           if (html.includes('ورود با ایمیل') || html.includes('id="authEmail"') || html.includes('id="authPassword"')) throw new Error('Web app login must be Google-only');
           if (!html.includes('ema-floating-toolbar.css') || !html.includes('ema-floating-toolbar.js')) throw new Error('Missing unified EMA floating toolbar assets');
           if (!html.includes('id="view-tool-workspace"')) throw new Error('Missing module workspace view');
@@ -65,11 +65,6 @@ jobs:
           scripts.forEach((source, i) => new vm.Script(source, { filename: 'app.html inline script ' + (i + 1) }));
           console.log('EMA web JavaScript validation passed.');
           NODE
-      - name: Include original intro video in website artifact
-        run: |
-          test -s preview60fps.mp4
-          cp preview60fps.mp4 website/preview60fps.mp4
-          test -s website/preview60fps.mp4
       - uses: actions/configure-pages@v5
         with:
           enablement: true
