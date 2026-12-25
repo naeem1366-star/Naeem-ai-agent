@@ -1,157 +1,302 @@
 package com.ema.junior
 
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Chat
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlinx.coroutines.delay
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 
-@OptIn(ExperimentalMaterial3Api::class)
+private val JuniorSky = Color(0xFF76DFFF)
+private val JuniorLilac = Color(0xFFB89BFF)
+private val JuniorPink = Color(0xFFFFA9D7)
+private val JuniorGold = Color(0xFFFFD37B)
+
+/**
+ * Nik's home is composed directly over the supplied Junior artwork.
+ * Chat stays inline; feature shortcuts open the dedicated full-screen feature pages.
+ */
 @Composable
 fun JuniorAiMentorScreen(
+    onNavigate: (String) -> Unit,
     messages: List<MentorMessage>,
     busy: Boolean,
     error: String?,
     onSend: (String) -> Unit,
     onRetry: () -> Unit
 ) {
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val robotView = remember { mutableStateOf<android.webkit.WebView?>(null) }
-    var robotError by remember { mutableStateOf<String?>(null) }
-    var chatOpen by remember { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val welcome = "سلام! من نیک هستم. آماده‌ای با هم چیزهای تازه کشف کنیم؟"
-    var spokenText by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    var draft by remember { mutableStateOf("") }
+    var toolsOpen by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        spokenText = ""
-        welcome.forEachIndexed { index, _ ->
-            spokenText = welcome.substring(0, index + 1)
-            delay(24)
-        }
+    val speechLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!spoken.isNullOrBlank()) draft = (draft + " " + spoken).trim()
     }
 
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> robotView.value?.onResume()
-                Lifecycle.Event.ON_PAUSE -> robotView.value?.onPause()
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            robotView.value?.onPause()
-            robotView.value?.destroy()
-            robotView.value = null
-        }
-    }
+    val destinations = listOf(
+        Triple("maker", "بازی‌ساز", Icons.Rounded.SportsEsports),
+        Triple("academy", "آموزش", Icons.Rounded.School),
+        Triple("missions", "ماموریت‌ها", Icons.Rounded.Flag),
+        Triple("community", "دوستان", Icons.Rounded.Groups),
+        Triple("wallet", "کیف پول", Icons.Rounded.AccountBalanceWallet),
+        Triple("skills", "مهارت‌ها", Icons.Rounded.AutoAwesome),
+        Triple("profile", "تنظیمات", Icons.Rounded.Settings)
+    )
 
     Box(Modifier.fillMaxSize()) {
-        AndroidView(
-            factory = { ctx ->
-                android.webkit.WebView(ctx).apply {
-                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                    setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.allowFileAccess = false
-                    settings.allowContentAccess = true
-                    val loader = androidx.webkit.WebViewAssetLoader.Builder()
-                        .addPathHandler("/assets/", androidx.webkit.WebViewAssetLoader.AssetsPathHandler(ctx)).build()
-                    isVerticalScrollBarEnabled = false
-                    isHorizontalScrollBarEnabled = false
-                    webViewClient = object : android.webkit.WebViewClient() {
-                        override fun shouldInterceptRequest(view: android.webkit.WebView?, request: android.webkit.WebResourceRequest?) =
-                            request?.url?.let { loader.shouldInterceptRequest(it) }
-                        override fun onPageFinished(view: android.webkit.WebView?, url: String?) {
-                            view?.evaluateJavascript("window.naeemRobot && window.naeemRobot.setState('greet')", null)
-                        }
-                        override fun onReceivedError(view: android.webkit.WebView?, request: android.webkit.WebResourceRequest?, error: android.webkit.WebResourceError?) {
-                            if (request?.isForMainFrame == true) robotError = "بارگذاری نیک ناموفق بود."
-                        }
-                    }
-                    loadUrl("https://appassets.androidplatform.net/assets/naeem-robot-v2.html")
-                    robotView.value = this
-                }
-            },
-            modifier = Modifier.fillMaxSize()
+        // Reuse the artwork already selected for Junior login; the whole mentor scene
+        // is image-led rather than the old gradient/emoji placeholder.
+        AsyncImage(
+            model = ImageRequest.Builder(context)
+                .data("https://lh3.googleusercontent.com/d/1ZnAdXgsmkbTGzBdWH3rwsvKfxUm1b2pJ=w1600")
+                .crossfade(true)
+                .build(),
+            contentDescription = "پس‌زمینهٔ نیک در اتاق فضایی ایما جونیور",
+            modifier = Modifier.fillMaxSize(),
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop
         )
 
-        // Nik's own speech bubble stays attached to the character area.
+        // Soft color wash keeps controls legible without turning the artwork black.
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0.0f to Color(0x080B1740),
+                    0.58f to Color.Transparent,
+                    1.0f to Color(0x332D174D)
+                )
+            )
+        )
+
+        // Main menu button follows the reference artwork's upper corner placement.
         Surface(
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 34.dp, end = 12.dp).widthIn(max = 178.dp),
-            color = Color(0xEAF0F5FA),
-            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 22.dp, bottomEnd = 5.dp),
+            onClick = { menuOpen = !menuOpen },
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 14.dp).size(48.dp),
+            shape = CircleShape,
+            color = Color(0xB52B3674),
+            border = BorderStroke(1.dp, Color(0x99D7D8FF)),
             shadowElevation = 12.dp
         ) {
-            Text(
-                spokenText,
-                modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
-                color = Color(0xFF1D2D40),
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
-                fontWeight = FontWeight.SemiBold
-            )
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    if (menuOpen) Icons.Rounded.Close else Icons.Rounded.Menu,
+                    contentDescription = "منوی اصلی",
+                    tint = Color.White,
+                    modifier = Modifier.size(25.dp)
+                )
+            }
         }
 
+        // A separate colorful tools handle sits on the opposite edge.
         Surface(
-            onClick = { chatOpen = true },
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).height(58.dp),
-            color = Color(0xF01A2633),
-            shape = RoundedCornerShape(19.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x884A9DFF)),
+            onClick = { toolsOpen = !toolsOpen },
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 9.dp).size(width = 48.dp, height = 154.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = Color(0xC52D326D),
+            border = BorderStroke(1.dp, Color(0x88E4C7FF)),
+            shadowElevation = 14.dp
+        ) {
+            Column(
+                Modifier.fillMaxSize().padding(vertical = 9.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceEvenly
+            ) {
+                Icon(Icons.Rounded.AutoAwesome, null, tint = JuniorGold, modifier = Modifier.size(21.dp))
+                Icon(Icons.Rounded.Extension, null, tint = JuniorSky, modifier = Modifier.size(21.dp))
+                Icon(Icons.Rounded.Palette, null, tint = JuniorPink, modifier = Modifier.size(21.dp))
+            }
+        }
+
+        AnimatedVisibility(
+            visible = toolsOpen || menuOpen,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 12.dp, end = 68.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(26.dp),
+                color = Color(0xE83B3478),
+                border = BorderStroke(1.dp, Color(0x99E7D7FF)),
+                shadowElevation = 20.dp,
+                modifier = Modifier.widthIn(max = 238.dp)
+            ) {
+                Column(
+                    Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Text("ابزارهای ایما", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    Text("یکی رو انتخاب کن و بریم!", color = Color(0xFFDCD8FF), fontSize = 11.sp)
+                    destinations.forEachIndexed { index, item ->
+                        val tint = listOf(JuniorSky, JuniorPink, JuniorGold, JuniorLilac)[index % 4]
+                        Surface(
+                            onClick = {
+                                toolsOpen = false
+                                menuOpen = false
+                                onNavigate(item.first)
+                            },
+                            shape = RoundedCornerShape(17.dp),
+                            color = Color(0x553F8AC8),
+                            border = BorderStroke(1.dp, tint.copy(alpha = 0.58f))
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(item.third, null, tint = tint, modifier = Modifier.size(19.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Text(item.second, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                Spacer(Modifier.weight(1f))
+                                Icon(Icons.Rounded.ChevronLeft, null, tint = Color(0xFFDCD8FF), modifier = Modifier.size(17.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (messages.isNotEmpty()) {
+            Surface(
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .padding(start = 16.dp, end = 70.dp, bottom = 82.dp)
+                    .heightIn(max = 190.dp),
+                color = Color(0xC82C285E),
+                shape = RoundedCornerShape(22.dp),
+                border = BorderStroke(1.dp, Color(0x88D8C8FF))
+            ) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    items(messages.takeLast(4)) { message ->
+                        val user = message.role == "user"
+                        Text(
+                            (if (user) "تو: " else "نیک: ") + message.text,
+                            color = if (user) Color.White else Color(0xFFFFE8A8),
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            textAlign = TextAlign.Start
+                        )
+                    }
+                    if (busy) item { Text("نیک داره فکر می‌کنه…", color = JuniorSky, fontSize = 11.sp) }
+                }
+            }
+        }
+
+        if (!error.isNullOrBlank()) {
+            Surface(
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 84.dp, start = 18.dp, end = 70.dp),
+                color = Color(0xE65B2848), shape = RoundedCornerShape(14.dp)
+            ) {
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(error, color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onRetry) { Text("تلاش دوباره", color = JuniorGold, fontSize = 10.sp) }
+                }
+            }
+        }
+
+        // Always-visible glass composer, aligned with the artwork's own message bar.
+        Surface(
+            modifier = Modifier.align(Alignment.BottomCenter)
+                .fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp)
+                .heightIn(min = 62.dp, max = 72.dp),
+            shape = RoundedCornerShape(30.dp),
+            color = Color(0xE8F0E9FF),
+            border = BorderStroke(1.dp, Color(0xFFE6D9FF)),
             shadowElevation = 18.dp
         ) {
             Row(
-                Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Icon(Icons.Rounded.Chat, contentDescription = null, tint = Color(0xFF77C5FF))
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("گفت‌وگو با ایما", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("برای نوشتن پیام لمس کن", color = Color(0xFFB8C5CF), fontSize = 10.sp)
+                Surface(
+                    onClick = { toolsOpen = !toolsOpen },
+                    shape = CircleShape,
+                    color = Color(0xFFDCD7F7),
+                    modifier = Modifier.size(43.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.AttachFile, "ابزارها و پیوست", tint = Color(0xFF6255A6))
+                    }
                 }
-                Text("شروع چت", color = Color(0xFFFFD27A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Surface(
+                    onClick = {
+                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
+                            putExtra(RecognizerIntent.EXTRA_PROMPT, "با نیک صحبت کن")
+                        }
+                        runCatching { speechLauncher.launch(intent) }
+                    },
+                    shape = CircleShape,
+                    color = Color(0xFFDCD7F7),
+                    modifier = Modifier.size(43.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Mic, "گفتار به متن", tint = Color(0xFF6255A6))
+                    }
+                }
+                BasicTextField(
+                    value = draft,
+                    onValueChange = { if (it.length <= 1200) draft = it },
+                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                    singleLine = true,
+                    enabled = !busy,
+                    textStyle = TextStyle(color = Color(0xFF31315F), fontSize = 13.sp),
+                    decorationBox = { inner ->
+                        Box {
+                            if (draft.isBlank()) Text("پیامت را بنویس…", color = Color(0xFF77749B), fontSize = 12.sp)
+                            inner()
+                        }
+                    }
+                )
+                Surface(
+                    onClick = {
+                        val question = draft.trim()
+                        if (question.isNotEmpty() && !busy) {
+                            draft = ""
+                            onSend(question)
+                        }
+                    },
+                    shape = CircleShape,
+                    color = Brush.linearGradient(listOf(Color(0xFF4F77F7), Color(0xFF925CF5))),
+                    modifier = Modifier.size(45.dp),
+                    shadowElevation = 8.dp
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Send, "ارسال پیام", tint = Color.White, modifier = Modifier.size(21.dp))
+                    }
+                }
             }
-        }
-
-        if (!robotError.isNullOrBlank()) {
-            Text(robotError.orEmpty(), color = Color(0xFFFFB86B), fontSize = 11.sp,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 82.dp))
-        }
-    }
-
-    if (chatOpen) {
-        ModalBottomSheet(
-            onDismissRequest = { chatOpen = false },
-            sheetState = sheetState,
-            containerColor = Color(0xFF111820),
-            contentColor = Color.White,
-            dragHandle = { BottomSheetDefaults.DragHandle(color = Color(0xFF7C8D9A)) }
-        ) {
-            JuniorChatScreen(
-                messages = messages,
-                busy = busy,
-                error = error,
-                onSend = onSend,
-                onRetry = onRetry
-            )
         }
     }
 }
