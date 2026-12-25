@@ -206,7 +206,7 @@ fun JuniorAiMentorScreen(
                     shadowElevation = 12.dp
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text("🤖", fontSize = 31.sp)
+                        Image(painter = painterResource(id = R.drawable.nik_avatar), contentDescription = "نیک", modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                     }
                 }
                 Spacer(Modifier.width(9.dp))
