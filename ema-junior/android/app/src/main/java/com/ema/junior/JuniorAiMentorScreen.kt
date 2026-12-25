@@ -93,7 +93,7 @@ fun JuniorAiMentorScreen(
         // One unified colorful toolbar on the left replaces the old gray rail and duplicate handles.
         Surface(
             onClick = { toolsOpen = !toolsOpen },
-            modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp).size(width = 52.dp, height = 218.dp),
+            modifier = Modifier.align(Alignment.CenterEnd).padding(start = 8.dp).size(width = 52.dp, height = 218.dp),
             shape = RoundedCornerShape(27.dp),
             color = Color(0xE83B3478),
             border = BorderStroke(1.dp, Color(0xB8E7D7FF)),
@@ -116,7 +116,7 @@ fun JuniorAiMentorScreen(
             visible = toolsOpen,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.CenterStart).padding(start = 68.dp, end = 8.dp)
+            modifier = Modifier.align(Alignment.CenterEnd).padding(start = 8.dp, end = 68.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(26.dp),
