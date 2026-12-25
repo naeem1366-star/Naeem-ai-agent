@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.ui.draw.shadow
@@ -125,7 +127,7 @@ private fun JuniorApp(auth: AuthRepository) {
     val juniorApi = remember { JuniorApi(auth) }
     val appContext = LocalContext.current.applicationContext
     val familyVault = remember(appContext) { FamilyVault(appContext) }
-    var page by remember { mutableStateOf(if (!auth.hasSession) "login-choice" else "mentor") }
+    var page by remember { mutableStateOf(if (!auth.hasSession) "login" else "mentor") }
     var courses by remember { mutableStateOf<List<JuniorCourse>>(emptyList()) }
     var missions by remember { mutableStateOf<List<JuniorMission>>(emptyList()) }
     var dataLoading by remember { mutableStateOf(false) }
@@ -224,8 +226,8 @@ private fun JuniorApp(auth: AuthRepository) {
         "academy", "nature", "missions", "community", "rewards", "maker", "skills", "home", "chat" -> "mentor"
         "wallet" -> "mentor"
         "profileSetup" -> "profileSetup"
-        "login", "signup", "recover" -> "login-choice"
-        else -> "login-choice"
+        "login", "signup", "recover" -> "login"
+        else -> "login"
     }
     BackHandler(enabled = page != "login-choice" && page != "mentor") {
         page = backTarget
@@ -234,12 +236,9 @@ private fun JuniorApp(auth: AuthRepository) {
 
     Box(Modifier.fillMaxSize()) {
         JuniorBackdrop()
-        if (page in listOf("login-choice", "login", "signup", "recover")) {
-            AsyncImage(model = ImageRequest.Builder(LocalContext.current).data("https://lh3.googleusercontent.com/d/1ZnAdXgsmkbTGzBdWH3rwsvKfxUm1b2pJ=w1600").crossfade(true).build(), contentDescription = "تصویر پس‌زمینه ایما جونیور", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            // Keep the supplied artwork behind the actual email/password form too.
-            if (page in listOf("login", "signup", "recover")) {
-                Box(Modifier.fillMaxSize().background(Color(0x66070B10)))
-            }
+        if (page in listOf("login", "signup", "recover")) {
+            Image(painter = painterResource(id = R.drawable.junior_background), contentDescription = "پس‌زمینه اصلی ربات ایما جونیور", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66070B10), Color(0x88070B10), Color(0x99070B10)))))
         }
         Scaffold(
             containerColor = Color.Transparent,
@@ -249,7 +248,7 @@ private fun JuniorApp(auth: AuthRepository) {
             Box(Modifier.fillMaxSize().padding(padding)) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Column(
-                Modifier.fillMaxSize().then(if (page in listOf("maker", "wallet", "login-choice", "mentor", "chat")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("maker", "wallet")) Modifier else if (page in listOf("home", "mentor", "chat", "login-choice")) Modifier.padding(start = 8.dp, end = 78.dp) else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "chat", "maker", "wallet", "login-choice")) 4.dp else 18.dp),
+                Modifier.fillMaxSize().then(if (page in listOf("maker", "wallet", "mentor", "chat")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("maker", "wallet")) Modifier else if (page == "mentor" || page == "chat") Modifier.padding(start = 68.dp, end = 8.dp) else if (page == "home") Modifier.padding(horizontal = 8.dp) else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "chat", "maker", "wallet")) 4.dp else 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (page in listOf("academy", "missions", "community", "rewards", "profile", "skills", "family")) {
@@ -264,12 +263,6 @@ private fun JuniorApp(auth: AuthRepository) {
                     }
                 }
                 when (page) {
-                    "login-choice" -> JuniorLoginChoiceScreen(
-                        managerMode = managerMode,
-                        onManagerMode = { managerMode = it; auth.setManagerModeEnabled(it) },
-                        onLogin = { page = "login" },
-                        onSignup = { page = "signup" }
-                    )
                     "checkingAccount" -> Column(
                         Modifier.fillMaxSize().padding(28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -297,7 +290,7 @@ private fun JuniorApp(auth: AuthRepository) {
                         page = page, email = email, password = password, busy = busy, notice = notice,
                         managerMode = managerMode, onManagerMode = { managerMode = it; auth.setManagerModeEnabled(it) },
                         onEmail = { email = it }, onPassword = { password = it },
-                        onBack = { page = "login-choice"; notice = "" },
+                        onBack = { page = "login"; notice = "" },
                         onSwitch = { page = it; notice = "" },
                         onResend = {
                             if (email.isBlank()) notice = "ابتدا ایمیلت را وارد کن."
@@ -516,7 +509,7 @@ private fun JuniorApp(auth: AuthRepository) {
                         onLogout = {
                             scope.launch {
                                 auth.signOut()
-                                page = "login-choice"
+                                page = "login"
                                 notice = ""
                             }
                         }
@@ -536,36 +529,7 @@ private fun JuniorApp(auth: AuthRepository) {
 
             }
             }
-        if (page in listOf("home", "mentor", "chat")) {
-            NavigationRail(
-                modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight().padding(vertical = 12.dp).width(72.dp),
-                containerColor = Color(0xE6171D23),
-                contentColor = TextSoft,
-                header = { Text("ایما", color = Cyan, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, modifier = Modifier.padding(vertical = 10.dp)) }
-            ) {
-                val railItems = listOf(
-                    Triple("mentor", "نیک", Icons.Rounded.SmartToy),
-                    Triple("academy", "آموزش", Icons.Rounded.School),
-                    Triple("maker", "بازی‌ساز", Icons.Rounded.SportsEsports),
-                    Triple("skills", "زبان‌ها", Icons.Rounded.Translate),
-                    Triple("missions", "ماموریت", Icons.Rounded.Flag),
-                    Triple("community", "دوستان", Icons.Rounded.Groups),
-                    Triple("wallet", "کیف پول", Icons.Rounded.AccountBalanceWallet),
-                    Triple("profile", "تنظیمات", Icons.Rounded.Settings),
-                )
-                railItems.forEach { (key, label, icon) ->
-                    NavigationRailItem(
-                        selected = page == key, onClick = { page = key },
-                        icon = { Icon(icon, contentDescription = label) },
-                        label = { Text(label, fontSize = 9.sp) }, alwaysShowLabel = true,
-                        colors = NavigationRailItemDefaults.colors(
-                            selectedIconColor = Gold, selectedTextColor = Gold, indicatorColor = Color(0x553B82D0),
-                            unselectedIconColor = Muted, unselectedTextColor = Muted
-                        )
-                    )
-                }
-            }
-        }
+
             }
             }
         }
@@ -720,7 +684,8 @@ private fun AuthScreen(
 ) {
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, null, tint = Color.White) }
+        if (page != "login") IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, null, tint = Color.White) }
+        else Spacer(Modifier.width(44.dp))
         Spacer(Modifier.weight(1f))
         BrandHeader(compact = true)
         Spacer(Modifier.weight(1f))
