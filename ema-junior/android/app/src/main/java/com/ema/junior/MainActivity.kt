@@ -362,6 +362,7 @@ private fun JuniorApp(auth: AuthRepository) {
                         onCommunity = { page = "community" }
                     )
                     "mentor" -> JuniorAiMentorScreen(
+                        onNavigate = { page = it },
                         messages = chatMessages,
                         busy = chatBusy,
                         error = chatError,
