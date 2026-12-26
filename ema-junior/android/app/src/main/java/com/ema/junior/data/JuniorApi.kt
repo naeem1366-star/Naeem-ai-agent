@@ -205,6 +205,12 @@ class JuniorApi(private val auth: AuthRepository) {
     suspend fun gameApk(action: String, payload: JSONObject = JSONObject()): JuniorApiResult<JSONObject> =
         request("junior-game-apk", JSONObject(payload.toString()).put("action", action)) { it }
 
+    suspend fun cityLaunch(): JuniorApiResult<String> =
+        request("junior-city-launch", JSONObject()) { root ->
+            root.optString("url").takeIf { it.startsWith("https://") && it.length <= 2048 }
+                ?: throw IllegalStateException("invalid_city_url")
+        }
+
     suspend fun askMentor(question: String, history: JSONArray): JuniorApiResult<String> =
         request(
             "junior-ai-mentor",
@@ -269,6 +275,9 @@ class JuniorApi(private val auth: AuthRepository) {
                         "unsafe_game_request" -> "این ایده برای ساخت بازی در ایما جونیور مناسب نیست."
                         "age_not_supported" -> "این قابلیت برای گروه سنی ۱۰ تا ۱۵ سال طراحی شده است."
                         "profile_setup_required" -> "اول پروفایل ایما جونیور را کامل کن."
+                        "city_service_not_configured" -> "شهر سه‌بعدی هنوز روی سرور نهایی راه‌اندازی نشده است."
+                        "city_unavailable" -> "سرور شهر فعلاً پاسخ‌گو نیست؛ کمی بعد دوباره تلاش کن."
+                        "city_ticket_invalid" -> "مجوز ورود شهر معتبر نبود؛ دوباره تلاش کن."
                         "family_consent_required" -> "برای ادامه، رضایت خانواده را در همین دستگاه ثبت کن."
                         "family_consent_save_failed" -> "ثبت رضایت خانواده روی سرور انجام نشد؛ دوباره تلاش کن."
                         "project_not_found" -> "این بازی در حساب تو پیدا نشد."
