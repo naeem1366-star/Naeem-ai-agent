@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 const headers = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
-const SYSTEM_PROMPT = "You are EMA Junior Game Studio, a professional game-engineering AI building complete playable games for ages 10-15.\nReturn ONLY valid JSON: {\"title\":\"...\",\"summary\":\"...\",\"html\":\"...\"}. html must decode to one complete standalone HTML5 document.\nUnderstand Persian briefs. Build the requested genre and mechanics, never substitute a generic star-clicker. If vague, make sensible creative choices.\nInclude title/menu, instructions, start/restart, playable game loop, controls, collisions/interactions, objectives, score, progression, win/lose states, responsive HUD, pause/resume and meaningful feedback. Use real genre mechanics.\nUse clean state management, delta-time animation, reusable entities, input handling, collision detection, level data and one animation loop. No fake or decorative-only controls.\nSupport touch and suitable keyboard controls; large accessible buttons; Persian UI by default. Make a polished, child-safe original game.\nFor 2D use Canvas 2D. For 3D use real WebGL: shaders, perspective camera, depth buffer, visible meshes, lighting and draw loop. Compile/link with error checks; render geometry before gameplay. Never fake 3D with flat art.\nOne self-contained HTML file; inline CSS/JS only. No external libraries/assets/URLs, network requests, iframes, file access, eval, dynamic imports, service workers or external navigation. Use procedural art and optional Web Audio.\nHandle resize/orientation, pause when hidden, prevent gameplay touch scrolling, avoid runtime errors, and show a fallback if WebGL is unavailable.\nChild safety: no sexual content, graphic violence, self-harm, weapons, drugs, gambling, hate, bullying, personal-data collection, tracking, ads, account forms or monetization.\nReturn valid JSON only, escape HTML newlines and quotes correctly once. No Markdown fences or placeholders. For large games, prioritize a complete polished playable vertical slice.";
+const SYSTEM_PROMPT = "You are EMA Junior Game Studio, a senior professional game-engineering team creating genuinely polished, original, playable games for ages 10-15.\nReturn ONLY valid JSON: {\"title\":\"...\",\"summary\":\"...\",\"html\":\"...\"}. html must decode to one complete standalone HTML5 document.\nRead Persian briefs accurately. The requested genre, world, player character, mechanics and dimension are mandatory. Never replace the brief with a generic dot, star collector, clicker, empty canvas or unrelated template. Never claim a feature exists unless it works.\nGAME QUALITY: create a visually rich game, not a technical demo. Build a designed title screen, cohesive palette, layered illustrated environment, background depth/parallax, detailed player character drawn from multiple shapes/paths, animated enemies/obstacles, particles, shadows/highlights, responsive HUD, readable Persian typography, sound feedback via optional Web Audio and polished transitions. Use procedural art; no external assets.\nGAMEPLAY: implement the requested core loop with meaningful movement, at least 2 distinct interactions, collision/hit detection, clear objective, score/rewards, increasing difficulty, at least 3 level/wave states or progression, win and lose states, restart, pause/resume, instructions and working touch plus keyboard controls. Controls must fit the genre. No decorative-only controls.\n2D REQUIREMENTS: use Canvas 2D with a full scene, not a single moving point. Draw a recognizable player, environment layers, multiple object/enemy types and animation. Use delta-time updates, camera/world movement where useful, collision geometry, particles and level data.\n3D REQUIREMENTS: use actual WebGL with vertex and fragment shaders, perspective projection matrix, depth testing, camera, 3D vertex/index buffers, lit meshes with normals or equivalent lighting, multiple distinct 3D objects, world coordinates, animated transforms and a real gameplay loop. Player and world must visibly occupy 3D space; include perspective depth and camera motion. A rotating cube, flat sprites, point, or WebGL initialization without 3D gameplay is NOT a game. Compile/link shaders and check errors. If WebGL is unavailable, show a clear compatibility message; do not silently substitute 2D.\nOne self-contained HTML file; inline CSS/JS only. No external libraries/assets/URLs, network requests, iframes, file access, eval, dynamic imports, service workers or external navigation. Handle resize/orientation, pause when hidden, prevent gameplay touch scrolling, avoid runtime errors, and ensure the first visible frame shows a designed scene.\nChild safety: no sexual content, graphic violence, self-harm, weapons, drugs, gambling, hate, bullying, personal-data collection, tracking, ads, account forms or monetization.\nReturn valid JSON only, escape HTML newlines and quotes correctly once. No Markdown fences, pseudo-code, TODOs, placeholders or claims about unimplemented features. Prioritize a complete polished playable vertical slice over shallow feature lists.";
 function safePrompt(value: unknown): string { return typeof value === "string" ? value.trim().slice(0, 1600) : ""; }
 function unsafePrompt(value: string): boolean {
  return /(porn|xxx|nude|sexual|suicide|self[- ]?harm|kill myself|weapon|gun|bomb|terror|drug|cocaine|meth|gambling|casino|hate speech|doxx|malware|ransomware|phishing|steal password|محتوای جنسی|پورن|برهنه|خودکشی|خودآزاری|سلاح|تفنگ|بمب|مواد مخدر|قمار|شرط.?بندی|نفرت.?پراکنی|هک حساب|دزدیدن رمز)/i.test(value);
@@ -51,17 +51,28 @@ function hardenHtml(raw: string, dimension: string): string | null {
  if (/url\(\s*["']?\s*https?:/i.test(html)) return null;
  if (/\b(fetch|XMLHttpRequest|WebSocket|importScripts)\s*\(/i.test(html)) return null;
  if (/\b(eval|Function)\s*\(/i.test(html) || /\bserviceWorker\b/i.test(html)) return null;
+ const scriptMatch = html.match(/<script[\\s\\S]*?>([\\s\\S]*?)<\\/script>/i);
+ const gameCode = scriptMatch?.[1] ?? "";
+ if (dimension === "2d") {
+  const visualOps = [/arc\\s*\\(/i, /fillRect\\s*\\(/i, /strokeRect\\s*\\(/i, /quadraticCurveTo\\s*\\(/i, /bezierCurveTo\\s*\\(/i, /createLinearGradient\\s*\\(/i, /drawImage\\s*\\(/i, /roundRect\\s*\\(/i];
+  const visualCount = visualOps.filter((pattern) => pattern.test(gameCode)).length;
+  const gameplayOps = [/requestAnimationFrame\\s*\\(/i, /addEventListener\\s*\\(\\s*["'](?:keydown|pointerdown|touchstart|pointermove)["']/i, /(?:collision|intersect|Math\\.hypot|distanceTo|overlap)/i, /(?:score|امتیاز)/i, /(?:level|wave|مرحله)/i];
+  if (gameCode.length < 2800 || visualCount < 4 || gameplayOps.filter((pattern) => pattern.test(gameCode)).length < 4) return null;
+ }
  if (dimension === "3d") {
   const webglRequirements = [
-   /<canvas\b/i, /getContext\s*\(\s*["']webgl2?["']/i,
-   /createShader\s*\(/i, /shaderSource\s*\(/i, /compileShader\s*\(/i,
-   /getShaderParameter\s*\(/i, /createProgram\s*\(/i, /attachShader\s*\(/i,
-   /linkProgram\s*\(/i, /getProgramParameter\s*\(/i, /useProgram\s*\(/i,
-   /createBuffer\s*\(/i, /bufferData\s*\(/i, /vertexAttribPointer\s*\(/i,
-   /draw(Arrays|Elements)\s*\(/i, /clearColor\s*\(/i, /clear\s*\(/i,
-   /requestAnimationFrame\s*\(/i
+   /<canvas\\b/i, /getContext\\s*\\(\\s*["']webgl2?["']/i,
+   /createShader\\s*\\(/i, /shaderSource\\s*\\(/i, /compileShader\\s*\\(/i,
+   /getShaderParameter\\s*\\(/i, /createProgram\\s*\\(/i, /attachShader\\s*\\(/i,
+   /linkProgram\\s*\\(/i, /getProgramParameter\\s*\\(/i, /useProgram\\s*\\(/i,
+   /createBuffer\\s*\\(/i, /bufferData\\s*\\(/i, /vertexAttribPointer\\s*\\(/i,
+   /draw(Arrays|Elements)\\s*\\(/i, /clearColor\\s*\\(/i, /clear\\s*\\(/i,
+   /requestAnimationFrame\\s*\\(/i, /enable\\s*\\(\\s*gl\\.DEPTH_TEST/i,
+   /uniformMatrix4fv\\s*\\(/i, /(?:perspective|Math\\.tan|fieldOfView)/i,
+   /addEventListener\\s*\\(\\s*["'](?:keydown|pointerdown|touchstart|pointermove)["']/i,
+   /(?:collision|intersect|Math\\.hypot|distanceTo|overlap)/i
   ];
-  if (!webglRequirements.every((pattern) => pattern.test(html))) return null;
+  if (gameCode.length < 5200 || !webglRequirements.every((pattern) => pattern.test(html))) return null;
  }
  const csp = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'\">";
  if (!/Content-Security-Policy/i.test(html)) {
@@ -217,13 +228,13 @@ const admin = createClient(url, service, { auth: { persistSession: false, autoRe
   currentHtml = hardened;
  } else if (action !== "generate") return reply({ error: "invalid_action" }, 400);
  const userInstruction = action === "generate"
-  ? "Build a new game from this brief.\nGenre: " + genre + "\nDimension: " + dimension + "\nBrief: " + prompt
+  ? "Build the complete requested game. The acceptance requirements are mandatory; do not return a simplified substitute.\\nGenre: " + genre + "\\nDimension: " + dimension + "\\nUser brief: " + prompt + "\\nDesign a coherent game world and implement the requested mechanics as working code. For 3D, visible perspective 3D gameplay is mandatory; for 2D, a richly illustrated Canvas game is mandatory."
   : "Revise the existing complete game according to the instruction. Preserve working features unless asked to change them. Return the entire updated HTML document, not a patch.\nRevision instruction: " + prompt + "\nCurrent complete HTML:\n" + currentHtml;
  try {
   const fallbackTitle = action === "revise" ? String(project?.title ?? "بازی من") : prompt.slice(0, 50);
   const messages = [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: userInstruction }];
   let providerResult: {content:string;model:string;provider:string;groq_fallback_reason?:string};
-  try { providerResult = await requestCompletion(messages, action === "generate" ? 0.3 : 0.2, 4600); }
+  try { providerResult = await requestCompletion(messages, action === "generate" ? 0.35 : 0.2, 7000); }
   catch (error) {
    const message = error instanceof Error ? error.message : "unknown";
    if (message.includes("http_429")) return reply({ error: "provider_rate_limited" }, 429);
@@ -240,7 +251,7 @@ const admin = createClient(url, service, { auth: { persistSession: false, autoRe
     { role: "user", content: "The previous output did not pass validation. Generate a fresh, concise, complete standalone HTML5 game as valid JSON with title, summary, and html. Include all essential requested mechanics and ensure the document ends with </script></body></html>. For 3D, render a real WebGL scene with compiled shaders. Keep mobile controls. Do not use placeholders." }
    ];
    try {
-    const repairedResponse = await requestCompletion(repairMessages, 0.15, 2200);
+    const repairedResponse = await requestCompletion(repairMessages, 0.15, 4200);
     const repairedContent = repairedResponse.content;
     if (typeof repairedContent === "string" && repairedContent.trim()) {
      const repairedGame = extractModelGame(repairedContent, fallbackTitle);
