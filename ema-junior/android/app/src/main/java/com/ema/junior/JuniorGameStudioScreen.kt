@@ -61,6 +61,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
     var html by remember { mutableStateOf("") }
     var versions by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var projects by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var councilModels by remember { mutableStateOf<List<String>>(emptyList()) }
     var pendingDeleteProject by remember { mutableStateOf<JSONObject?>(null) }
     var showPreview by remember { mutableStateOf(true) }
     var previewError by remember { mutableStateOf("") }
@@ -93,6 +94,38 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
         } else error = "برای ورودی صوتی باید اجازه‌ی میکروفون را بدهی."
     }
 
+    suspend fun runCouncil(taskType: String, input: JSONObject): String? {
+        councilModels = emptyList()
+        status = "در حال تشکیل اتاق فکر چهارمدلی…"
+        val started = api.aiEngine("start", JSONObject().put("engine_key", "game-studio").put("task_type", taskType).put("input", input))
+        val jobId = started.data?.optJSONObject("job")?.optString("id").orEmpty()
+        if (jobId.isBlank()) { error = started.error ?: "اتاق فکر شروع نشد."; return null }
+        val roleLabels = listOf("طراح بازی", "طراح مراحل و گرافیک", "مهندس گیم‌پلی", "بازبین کیفیت")
+        repeat(4) { index ->
+            status = "اتاق فکر · " + roleLabels[index] + " در حال بررسی و گفت‌وگو…"
+            val step = api.aiEngine("advance", JSONObject().put("job_id", jobId))
+            val data = step.data
+            if (data == null || data.has("error")) {
+                error = if (data?.optString("error") == "waiting_for_provider") "سهمیه یا دسترسی مدل‌ها موقتاً در دسترس نیست؛ کار در موتور ذخیره شده است." else step.error ?: "یکی از مرحله‌های اتاق فکر انجام نشد."
+                return null
+            }
+            val model = data.optString("model").takeIf { it.isNotBlank() && it != "null" }
+            if (model != null) councilModels = councilModels + model
+        }
+        val statusResult = api.aiEngine("status", JSONObject().put("job_id", jobId))
+        val job = statusResult.data?.optJSONObject("job")
+        if (job == null || job.optString("status") != "completed") { error = "گزارش کامل اتاق فکر دریافت نشد؛ کار ذخیره شده است."; return null }
+        val outputs = job.optJSONArray("outputs") ?: JSONArray()
+        val brief = buildString {
+            for (i in 0 until outputs.length()) {
+                val item = outputs.optJSONObject(i) ?: continue
+                append("نقش: ").append(item.optString("title")).append("\\n")
+                append("مدل: ").append(item.optString("model")).append("\\n")
+                append(item.optString("deliverable")).append("\\n\\n")
+            }
+        }
+        return brief.takeIf { it.isNotBlank() }
+    }
     fun readVersions(root: JSONObject): List<JSONObject> {
         val rows = root.optJSONArray("versions") ?: JSONArray()
         return (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
@@ -223,8 +256,12 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                     scope.launch {
                         busy = true
                         error = ""
-                        status = "ایما دارد نقشه، قوانین، مراحل و کد کامل بازی را می‌سازد…"
+                        status = "در حال طراحی گروهی بازی…"
                         val payload = JSONObject().put("prompt", gamePrompt).put("genre", genre).put("dimension", dimension)
+                        val council = runCouncil("game_generation", payload)
+                        if (council == null) { busy = false; status = ""; return@launch }
+                        status = "اتاق فکر کامل شد؛ موتور در حال ساخت بازی نهایی است…"
+                        payload.put("council_context", council)
                         val result = api.gameStudio("generate", payload)
                         busy = false
                         if (result.data == null) {
@@ -258,6 +295,19 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                 Text(if (busy) "در حال ساخت بازی…" else "بساز و بازی را اجرا کن", fontWeight = FontWeight.Black)
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = StudioGold)
+            if (councilModels.isNotEmpty()) {
+                Text("اعضای فعال اتاق فکر", color = StudioGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    councilModels.forEachIndexed { index, model ->
+                        Surface(color = Color(0xFF202D3A), shape = RoundedCornerShape(9.dp), border = BorderStroke(1.dp, StudioCyan)) {
+                            Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                                Text(listOf("طراح", "گرافیک", "گیم‌پلی", "QA").getOrElse(index) { "مدل" }, color = StudioGold, fontSize = 9.sp)
+                                Text(model.substringAfterLast("/").take(18), color = StudioText, fontSize = 9.sp)
+                            }
+                        }
+                    }
+                }
+            }
             if (status.isNotBlank()) Text(status, color = StudioCyan, fontSize = 11.sp)
             if (error.isNotBlank()) Text(error, color = Color(0xFFE8B95D), fontSize = 12.sp, lineHeight = 19.sp)
         }
@@ -301,8 +351,13 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                         scope.launch {
                             busy = true
                             error = ""
-                            status = "در حال اصلاح بازی؛ قابلیت‌های قبلی حفظ می‌شوند…"
-                            val result = api.gameStudio("revise", JSONObject().put("project_id", projectId).put("instruction", revisionPrompt).put("dimension", dimension).put("genre", genre))
+                            status = "در حال بررسی اصلاحات در اتاق فکر…"
+                            val revisePayload = JSONObject().put("project_id", projectId).put("instruction", revisionPrompt).put("dimension", dimension).put("genre", genre)
+                            val council = runCouncil("game_revision", revisePayload)
+                            if (council == null) { busy = false; status = ""; return@launch }
+                            status = "گزارش چهار مدل آماده شد؛ در حال اعمال اصلاحات…"
+                            revisePayload.put("council_context", council)
+                            val result = api.gameStudio("revise", revisePayload)
                             busy = false
                             if (result.data == null) {
                                 error = result.error ?: "اصلاح بازی انجام نشد."
