@@ -51,18 +51,23 @@ jobs:
             echo "job_id=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          ROW=$(curl --fail --silent --show-error "${SUPABASE_URL}/rest/v1/junior_game_apk_builds?id=eq.$JOB_ID&status=eq.building&select=id,source_path,apk_path,keystore_path,keystore_password,app_label,package_id,version_code&limit=1" -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY")
+          ROW=$(curl --fail --silent --show-error "${SUPABASE_URL}/rest/v1/junior_game_apk_builds?id=eq.$JOB_ID&status=eq.building&select=id,project_id,source_path,apk_path,keystore_path,app_label,package_id,version_code&limit=1" -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY")
           if [ "$(echo "$ROW" | jq 'length')" -eq 0 ]; then
             echo "This APK job was already claimed or does not exist."
             echo "job_id=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          PROJECT_ID=$(echo "$ROW" | jq -r '.[0].project_id')
+          SIGNING=$(curl --fail --silent --show-error "${SUPABASE_URL}/rest/v1/junior_game_apk_signing?project_id=eq.$PROJECT_ID&select=keystore_path,keystore_password&limit=1" -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY")
           echo "job_id=$JOB_ID" >> "$GITHUB_OUTPUT"
-          for field in source_path apk_path keystore_path keystore_password app_label package_id version_code; do
+          for field in source_path apk_path keystore_path app_label package_id version_code; do
             value=$(echo "$ROW" | jq -r ".[0].$field // empty")
             echo "$field=$value" >> "$GITHUB_OUTPUT"
           done
-          echo "::add-mask::$(echo "$ROW" | jq -r '.[0].keystore_password')"
+          PASSWORD=$(echo "$SIGNING" | jq -r '.[0].keystore_password // empty')
+          if [ -z "$PASSWORD" ]; then echo "Missing signing key record"; exit 1; fi
+          echo "::add-mask::$PASSWORD"
+          echo "keystore_password=$PASSWORD" >> "$GITHUB_OUTPUT"
       - name: Checkout
         if: steps.claim.outputs.job_id != ''
         uses: actions/checkout@v4
