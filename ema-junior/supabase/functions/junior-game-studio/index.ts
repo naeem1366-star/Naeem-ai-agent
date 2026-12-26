@@ -185,6 +185,9 @@ const admin = createClient(url, service, { auth: { persistSession: false, autoRe
  let body: Record<string, unknown>; try { body = await req.json(); } catch { return reply({ error: "invalid_json" }, 400); }
  const action = typeof body.action === "string" ? body.action : "";
  if (action === "design3d") {
+  const prompt3d = safePrompt(body.prompt ?? body.instruction);
+  if (prompt3d.length < 4) return reply({ error: "invalid_game_request" }, 400);
+  if (unsafePrompt(prompt3d)) return reply({ error: "unsafe_game_request" }, 400);
   if (!isUnlimitedTester) {
    const now = new Date();
    const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
@@ -204,7 +207,7 @@ const admin = createClient(url, service, { auth: { persistSession: false, autoRe
    "Also return numeric goal 1..50, lives 1..7, seconds 0..600, speed 0.6..1.7, difficulty 1..3, boolean enemies, and a short Persian title (max 32 chars).",
    "Infer the closest supported gameplay from the child's Persian or English request. Keep the requested character, world, objective and mood. Do not invent unsupported modes or features.",
    "Child safety: do not produce weapons, graphic violence, sexual content, self-harm, drugs, gambling, hate, bullying or personal-data collection. If the brief is unsafe, return {\"error\":\"unsafe_game_request\"}.",
-   "User game idea: " + prompt
+   "User game idea: " + prompt3d
   ].join("\\n");
   try {
    const generated = await requestCompletion([
