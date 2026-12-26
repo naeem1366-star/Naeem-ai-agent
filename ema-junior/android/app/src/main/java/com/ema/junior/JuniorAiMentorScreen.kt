@@ -261,7 +261,7 @@ fun JuniorAiMentorScreen(
         if (messages.isNotEmpty()) {
             val chatListState = rememberLazyListState()
             LaunchedEffect(messages.size, busy) {
-                val last = messages.lastIndex + if (busy) 1 else 0
+                val last = minOf(messages.size, 30) - 1 + if (busy) 1 else 0
                 if (last >= 0) chatListState.animateScrollToItem(last)
             }
             Surface(
