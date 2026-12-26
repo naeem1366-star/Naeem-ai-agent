@@ -229,6 +229,7 @@ private fun JuniorApp(auth: AuthRepository) {
     val backTarget = when (page) {
         "lesson" -> "academy"
         "maker3d" -> "maker"
+        "city" -> "mentor"
         "profile" -> profileReturnPage
         "academy", "nature", "missions", "community", "rewards", "maker", "maker3d", "skills", "home", "chat" -> "mentor"
         "wallet" -> "mentor"
@@ -236,7 +237,7 @@ private fun JuniorApp(auth: AuthRepository) {
         "login", "signup", "recover" -> "login"
         else -> "login"
     }
-    BackHandler(enabled = page != "login" && page != "mentor") {
+    BackHandler(enabled = page != "login" && page != "mentor" && page != "city") {
         page = backTarget
         notice = ""
     }
@@ -255,7 +256,7 @@ private fun JuniorApp(auth: AuthRepository) {
             Box(Modifier.fillMaxSize().padding(padding)) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Column(
-                Modifier.fillMaxSize().then(if (page in listOf("maker", "maker3d", "wallet", "mentor", "chat")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("maker", "maker3d", "wallet")) Modifier else if (page == "mentor" || page == "chat") Modifier else if (page == "home") Modifier.padding(horizontal = 8.dp) else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "chat", "maker", "maker3d", "wallet")) 4.dp else 18.dp),
+                Modifier.fillMaxSize().then(if (page in listOf("maker", "maker3d", "city", "wallet", "mentor", "chat")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("maker", "maker3d", "wallet")) Modifier else if (page == "mentor" || page == "chat") Modifier else if (page == "home") Modifier.padding(horizontal = 8.dp) else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "chat", "maker", "maker3d", "city", "wallet")) 4.dp else 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (page in listOf("academy", "missions", "community", "rewards", "profile", "skills", "family")) {
@@ -503,6 +504,7 @@ private fun JuniorApp(auth: AuthRepository) {
                     "wallet" -> JuniorWalletScreen(api = juniorApi, onBack = { page = "home" })
                     "maker" -> JuniorGameStudioScreen(api = juniorApi, onBack = { page = "mentor" }, onOpenGameMaker3D = { page = "maker3d" })
                     "maker3d" -> GameMaker3DScreen(api = juniorApi, onBack = { page = "maker" })
+                    "city" -> JuniorCityScreen(api = juniorApi, onBack = { page = "mentor" })
                     "skills" -> JuniorSkillsScreen(onBack = { page = "mentor" })
                     "profile" -> ProfileScreen(
                         email = email,
