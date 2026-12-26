@@ -1,0 +1,96 @@
+name: Build standalone EMA Junior game APK
+on:
+  workflow_dispatch:
+    inputs:
+      job_id: { required: true, type: string }
+      callback_token: { required: true, type: string }
+      callback_url: { required: true, type: string }
+      source_url: { required: true, type: string }
+      apk_upload_url: { required: true, type: string }
+      keystore_download_url: { required: false, type: string }
+      keystore_upload_url: { required: false, type: string }
+      keystore_password: { required: true, type: string }
+      app_label: { required: true, type: string }
+      package_id: { required: true, type: string }
+      version_code: { required: true, type: string }
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Mask signing credentials
+        shell: bash
+        run: |
+          echo "::add-mask::${{ inputs.keystore_password }}"
+          echo "::add-mask::${{ inputs.callback_token }}"
+          echo "::add-mask::${{ inputs.source_url }}"
+          echo "::add-mask::${{ inputs.apk_upload_url }}"
+          echo "::add-mask::${{ inputs.keystore_upload_url }}"
+          echo "::add-mask::${{ inputs.keystore_download_url }}"
+      - uses: actions/checkout@v4
+        with:
+          ref: ema-junior-development
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '20.0'
+          packages: platform-tools
+      - name: Install Android platform
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Prepare game and signing key
+        shell: bash
+        env:
+          SOURCE_URL: ${{ inputs.source_url }}
+          KEYSTORE_DOWNLOAD_URL: ${{ inputs.keystore_download_url }}
+          KEYSTORE_UPLOAD_URL: ${{ inputs.keystore_upload_url }}
+          KEYSTORE_PASSWORD: ${{ inputs.keystore_password }}
+        run: |
+          mkdir -p ema-junior/game-apk-template/app/src/main/assets/game
+          curl --fail --location --silent --show-error "$SOURCE_URL" -o ema-junior/game-apk-template/app/src/main/assets/game/index.html
+          test -s ema-junior/game-apk-template/app/src/main/assets/game/index.html
+          if [ -n "$KEYSTORE_DOWNLOAD_URL" ]; then
+            curl --fail --location --silent --show-error "$KEYSTORE_DOWNLOAD_URL" -o game.keystore
+          else
+            keytool -genkeypair -v -keystore game.keystore -alias ema-game -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" -dname "CN=EMA Junior Game"
+            curl --fail --silent --show-error -X PUT -H "Content-Type: application/octet-stream" -H "x-upsert: true" --data-binary @game.keystore "$KEYSTORE_UPLOAD_URL"
+          fi
+          test -s game.keystore
+      - name: Build signed game APK
+        uses: gradle/gradle-build-action@v3
+        timeout-minutes: 18
+        env:
+          GAME_PACKAGE_ID: ${{ inputs.package_id }}
+          GAME_APP_LABEL: ${{ inputs.app_label }}
+          GAME_VERSION_CODE: ${{ inputs.version_code }}
+          GAME_KEYSTORE_FILE: ${{ github.workspace }}/game.keystore
+          GAME_KEYSTORE_PASSWORD: ${{ inputs.keystore_password }}
+          GAME_KEY_ALIAS: ema-game
+        with:
+          gradle-version: '8.10.2'
+          arguments: --no-daemon --stacktrace -p ema-junior/game-apk-template assembleRelease
+      - name: Upload standalone APK
+        env:
+          APK_UPLOAD_URL: ${{ inputs.apk_upload_url }}
+        run: |
+          APK_PATH="ema-junior/game-apk-template/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK_PATH"
+          curl --fail --silent --show-error -X PUT -H "Content-Type: application/vnd.android.package-archive" -H "x-upsert: true" --data-binary @"$APK_PATH" "$APK_UPLOAD_URL"
+      - name: Report build result
+        if: always()
+        env:
+          CALLBACK_URL: ${{ inputs.callback_url }}
+          CALLBACK_TOKEN: ${{ inputs.callback_token }}
+          JOB_ID: ${{ inputs.job_id }}
+          RESULT: ${{ job.status }}
+          FAILURE: ${{ steps.build_game.outcome }}
+        run: |
+          if [ "$RESULT" = "success" ]; then STATE=completed; else STATE=failed; fi
+          BODY=$(jq -n --arg action complete --arg job_id "$JOB_ID" --arg callback_token "$CALLBACK_TOKEN" --arg status "$STATE" --arg error_message "APK build workflow: $RESULT" '{action:$action,job_id:$job_id,callback_token:$callback_token,status:$status,error_message:$error_message}')
+          curl --fail --silent --show-error -X POST -H "Content-Type: application/json" -d "$BODY" "$CALLBACK_URL"
