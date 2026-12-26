@@ -82,7 +82,7 @@ function hardenHtml(raw: string, dimension: string): string | null {
  if (!/name=["']viewport["']/i.test(html)) html = html.replace(/<head[^>]*>/i, (m) => m + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no\">");
  return html;
 }
-async function requestCompletion(messages: Array<{role:string;content:string}>, temperature: number, maxTokens: number) {
+async function requestCompletion(messages: Array<{role:string;content:string}>, temperature: number, maxTokens: number, repairPass = false) {
  const groqKey = Deno.env.get("GROQ_API_KEY") ?? Deno.env.get("GROG_API_KEY");
  const cloudflareToken = Deno.env.get("CLOUDFLARE_API_TOKEN");
  const cloudflareAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID");
@@ -93,8 +93,8 @@ async function requestCompletion(messages: Array<{role:string;content:string}>, 
    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: { "Authorization": "Bearer " + groqKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: "openai/gpt-oss-20b", messages, temperature, max_completion_tokens: maxTokens }),
-    signal: AbortSignal.timeout(55000)
+    body: JSON.stringify({ model: "openai/gpt-oss-20b", messages, temperature, reasoning_effort: "high", response_format: { type: "json_object" }, max_completion_tokens: maxTokens }),
+    signal: AbortSignal.timeout(repairPass ? 35000 : 50000)
    });
    if (response.ok) {
     const result = await response.json();
@@ -111,13 +111,13 @@ async function requestCompletion(messages: Array<{role:string;content:string}>, 
    console.error("junior-game-studio Groq primary exception:", groqFailure);
   }
  } else groqFailure = "not_configured";
- if (cloudflareToken && cloudflareAccountId) {
+ if (cloudflareToken && cloudflareAccountId && !repairPass) {
   try {
    const response = await fetch("https://api.cloudflare.com/client/v4/accounts/" + cloudflareAccountId + "/ai/v1/chat/completions", {
     method: "POST",
     headers: { "Authorization": "Bearer " + cloudflareToken, "Content-Type": "application/json" },
     body: JSON.stringify({ model: "@cf/zai-org/glm-4.7-flash", messages, temperature, max_tokens: maxTokens }),
-    signal: AbortSignal.timeout(45000)
+    signal: AbortSignal.timeout(20000)
    });
    if (response.ok) {
     const result = await response.json();
@@ -251,7 +251,7 @@ const admin = createClient(url, service, { auth: { persistSession: false, autoRe
     { role: "user", content: "The previous output did not pass validation. Generate a fresh, concise, complete standalone HTML5 game as valid JSON with title, summary, and html. Include all essential requested mechanics and ensure the document ends with </script></body></html>. For 3D, render a real WebGL scene with compiled shaders. Keep mobile controls. Do not use placeholders." }
    ];
    try {
-    const repairedResponse = await requestCompletion(repairMessages, 0.15, 4200);
+    const repairedResponse = await requestCompletion(repairMessages, 0.15, 4200, true);
     const repairedContent = repairedResponse.content;
     if (typeof repairedContent === "string" && repairedContent.trim()) {
      const repairedGame = extractModelGame(repairedContent, fallbackTitle);
