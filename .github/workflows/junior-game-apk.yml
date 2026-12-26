@@ -89,7 +89,6 @@ jobs:
           CALLBACK_TOKEN: ${{ inputs.callback_token }}
           JOB_ID: ${{ inputs.job_id }}
           RESULT: ${{ job.status }}
-          FAILURE: ${{ steps.build_game.outcome }}
         run: |
           if [ "$RESULT" = "success" ]; then STATE=completed; else STATE=failed; fi
           BODY=$(jq -n --arg action complete --arg job_id "$JOB_ID" --arg callback_token "$CALLBACK_TOKEN" --arg status "$STATE" --arg error_message "APK build workflow: $RESULT" '{action:$action,job_id:$job_id,callback_token:$callback_token,status:$status,error_message:$error_message}')
