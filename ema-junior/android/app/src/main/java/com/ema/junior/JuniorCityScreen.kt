@@ -7,6 +7,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -89,6 +90,7 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
                         WebView(context).apply {
+                            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                             webView = this
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
@@ -144,6 +146,10 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                                 }
                                 override fun onPageFinished(view: WebView?, url: String?) {
                                     pageLoading = false
+                                    view?.let { w ->
+                                        val nativeLayout = "window.__IMA_NATIVE_LAYOUT__={width:" + w.width + ",height:" + w.height + ",measuredWidth:" + w.measuredWidth + ",measuredHeight:" + w.measuredHeight + ",parentWidth:" + (w.parent?.width ?: -1) + ",parentHeight:" + (w.parent?.height ?: -1) + "}"
+                                        w.evaluateJavascript(nativeLayout, null)
+                                    }
                                 }
                                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                                     val uri = request?.url ?: return true
