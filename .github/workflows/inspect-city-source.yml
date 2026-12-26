@@ -14,19 +14,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ema-junior-development
+          ref: city-source-import
           fetch-depth: 0
-      - name: Fetch and extract original city source
+      - name: Extract original source
         run: |
-          git fetch origin city-source-import
-          git show origin/city-source-import:imports/ima-junior-v3/Ima-Junior-v3.zip > /tmp/Ima-Junior-v3.zip
           mkdir -p ema-junior/city-engine
-          unzip -q /tmp/Ima-Junior-v3.zip -d /tmp/ima-city
+          unzip -q imports/ima-junior-v3/Ima-Junior-v3.zip -d /tmp/ima-city
           cp -a /tmp/ima-city/ima/. ema-junior/city-engine/
-      - name: Print integration contract and server code
+      - name: Inspect integration contract and server
         run: |
           echo '--- PACKAGE ---'; cat ema-junior/city-engine/package.json
-          echo '--- README ---'; sed -n '1,240p' ema-junior/city-engine/README.md
           echo '--- CONNECT ---'; sed -n '1,300p' ema-junior/city-engine/integration/CONNECT.md
           echo '--- SERVER MAIN ---'; sed -n '1,240p' ema-junior/city-engine/server/main.mjs
           echo '--- SERVER SERVICE ---'; sed -n '1,280p' ema-junior/city-engine/server/service.mjs
