@@ -54,7 +54,7 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
         }
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(webView) {
         onDispose {
             webView?.apply {
                 stopLoading()
