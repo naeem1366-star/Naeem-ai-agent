@@ -82,7 +82,7 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
             Spacer(Modifier.weight(1f))
             if (pageLoading || loading) CircularProgressIndicator(Modifier.size(18.dp), color = Color(0xFF69D8FF), strokeWidth = 2.dp)
         }
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().weight(1f)) {
             val target = cityUrl
             if (target != null && error.isNullOrBlank()) {
                 AndroidView(
@@ -92,6 +92,8 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                             webView = this
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
+                            settings.useWideViewPort = true
+                            settings.loadWithOverviewMode = false
                             settings.databaseEnabled = false
                             settings.allowFileAccess = false
                             settings.allowContentAccess = false
