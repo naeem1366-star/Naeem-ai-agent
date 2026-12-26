@@ -74,7 +74,7 @@ function boot() {
   panel.className = "ema-toolbar-panel";
   panel.hidden = true;
   panel.append(categoryRow, providerRow, status);
-  toolbar.replaceChildren(toggle, panel, hiddenMode);
+  toolbar.replaceChildren(categoryRow, providerRow, status, hiddenMode);
   const summary = toggle.querySelector(".ema-toolbar-summary");
   function updateSummary() {
     const category = categories.find(item => item[0] === selectedMode())?.[1] || "چت";
