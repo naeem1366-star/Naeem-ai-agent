@@ -46,6 +46,11 @@ jobs:
             exit 0
           fi
           CLAIM=$(curl --fail --silent --show-error -X PATCH "${SUPABASE_URL}/rest/v1/junior_game_apk_builds?id=eq.$JOB_ID&status=eq.queued" "${HEADERS[@]}" --data '{"status":"building","updated_at":"'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"}')
+          if [ "$(echo "$CLAIM" | jq 'length')" -eq 0 ]; then
+            echo "APK job was already claimed."
+            echo "job_id=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           ROW=$(curl --fail --silent --show-error "${SUPABASE_URL}/rest/v1/junior_game_apk_builds?id=eq.$JOB_ID&status=eq.building&select=id,source_path,apk_path,keystore_path,keystore_password,app_label,package_id,version_code&limit=1" -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY")
           if [ "$(echo "$ROW" | jq 'length')" -eq 0 ]; then
             echo "This APK job was already claimed or does not exist."
