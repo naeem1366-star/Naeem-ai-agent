@@ -95,16 +95,36 @@ async function agentDetails(id){
 async function createAgent(){
  const title=val("emaAgentTitle"),goal=val("emaAgentGoal"),communicationMode=val("emaAgentMode")||"sequential";
  if(!title||!goal)return toast("عنوان و هدف مأموریت را کامل کن.");
- const modeLabel=communicationMode==="roundtable"?"میزگرد چندایجنتی":"اجرای مرحله‌ای";
- if(!confirm("مأموریت با ایما اینتلیجنت و مدل‌های پولی اجرا می‌شود؛ ممکن است بر اساس مصرف از کیف پول ایما اعتبار کم شود. شیوه همکاری: "+modeLabel+". ادامه می‌دهی؟"))return;
  const idempotency_key=crypto.randomUUID();
  const buttonEl=document.querySelector("#emaToolContent .ema-tool-form .btn");
- if(buttonEl){buttonEl.disabled=true;buttonEl.textContent="در حال آغاز مأموریت…"}
+ const resultBox=$("emaAccountResult");
+ if(buttonEl){buttonEl.disabled=true;buttonEl.textContent="در حال برآورد و آماده‌سازی مأموریت…"}
+ if(resultBox)resultBox.textContent="در حال ثبت اولیه و دریافت برآورد معتبر از سرور؛ هنوز اجازهٔ اجرای پولی صادر نشده است…";
  try{
   const d=await agentRequest("POST",{title,goal,autonomy_mode:"supervised",scope:"all",communication_mode:communicationMode,idempotency_key});
-  if(d.task?.id){toast("مأموریت ثبت شد؛ ایما اینتلیجنت کار را آغاز کرده است.");await agentDetails(d.task.id)}
-  else await agent();
- }catch(e){$("emaAccountResult").textContent=e.message}
+  const taskId=d.task?.id;
+  if(!taskId)throw new Error("سرور شناسهٔ مأموریت را برنگرداند؛ اجرا متوقف شد.");
+  const detail=await agentRequest("GET",null,"?task_id="+encodeURIComponent(taskId));
+  const quote=detail.paid_quote||null;
+  if(!quote||!quote.id||!Number.isFinite(Number(quote.estimated_credits))||Number(quote.estimated_credits)<=0){
+   await agent();
+   throw new Error("سرور برای این مأموریت برآورد پولی معتبر و قابل‌تأیید برنگرداند. هیچ تأیید پولی ارسال نشد. مأموریت در فهرست ذخیره شده؛ وضعیت آن را بررسی کن و تا روشن‌شدن وضعیت، مأموریت دیگری با همین درخواست نساز.");
+  }
+  const amount=Number(quote.estimated_credits);
+  const expiry=quote.expires_at?new Date(quote.expires_at).toLocaleString("fa-IR"):"—";
+  const approved=String(quote.status||"").toLowerCase()==="approved";
+  if(!approved){
+   const accepted=confirm("برآورد هزینهٔ مأموریت ایما اینتلیجنت\n\nهزینهٔ تخمینی کل: "+amount.toLocaleString("fa-IR")+" کردیت\nاعتبار تا: "+expiry+"\n\nبا تأیید تو، سرور اجازهٔ اجرای این مأموریت را دریافت می‌کند. بدون تأیید، اجرا نباید آغاز شود.\n\nتأیید و ادامه می‌دهی؟");
+   if(!accepted){
+    await agentDetails(taskId);
+    toast("مأموریت بدون تأیید هزینه باقی ماند.");
+    return;
+   }
+   await agentRequest("POST",{"task_id":taskId,"quote_id":quote.id},"?action=approve_paid_quote&task_id="+encodeURIComponent(taskId));
+  }
+  toast("برآورد تأیید شد؛ وضعیت اجرای مأموریت از سرور دریافت می‌شود.");
+  await agentDetails(taskId);
+ }catch(e){if(resultBox)resultBox.textContent=e.message||"آماده‌سازی مأموریت ناموفق بود."}
  finally{if(buttonEl){buttonEl.disabled=false;buttonEl.textContent="شروع مأموریت در ایما اینتلیجنت"}}
 }
 async function profile(){try{const d=await api("/v1/memory/profile"),p=d.profile||{};$("emaDisplayName").value=p.display_name||"";$("emaPhone").value=p.phone||"";$("emaAccountResult").textContent="اطلاعات حساب بارگیری شد."}catch(e){$("emaAccountResult").textContent=e.message}}
