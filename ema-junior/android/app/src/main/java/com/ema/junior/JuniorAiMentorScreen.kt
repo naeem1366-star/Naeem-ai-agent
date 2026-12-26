@@ -15,6 +15,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -66,8 +68,8 @@ fun JuniorAiMentorScreen(
     }
 
     val destinations = listOf(
+        Triple("city", "ورود به شهر ایما", Icons.Rounded.LocationCity),
         Triple("maker", "بازی‌ساز", Icons.Rounded.SportsEsports),
-        Triple("city", "ورود به شهر ایما جونیور", Icons.Rounded.LocationCity),
         Triple("academy", "آموزش", Icons.Rounded.School),
         Triple("missions", "ماموریت‌ها", Icons.Rounded.Flag),
         Triple("community", "دوستان", Icons.Rounded.Groups),
@@ -95,47 +97,47 @@ fun JuniorAiMentorScreen(
             )
         )
 
-        // One compact bottom navigation bar; the plus button is the single feature-menu entry.
+        // Slim, fixed shortcut strip. Icon-only controls keep the chat clear and tappable.
         Surface(
             modifier = Modifier.align(Alignment.BottomCenter)
-                .fillMaxWidth().padding(horizontal = 38.dp).padding(bottom = 88.dp)
-                .height(56.dp),
-            shape = RoundedCornerShape(28.dp),
-            color = Color(0xE83B3478),
-            border = BorderStroke(1.dp, Color(0xB8E7D7FF)),
-            shadowElevation = 18.dp
+                .widthIn(max = 190.dp).padding(bottom = 88.dp)
+                .height(42.dp).zIndex(3f),
+            shape = RoundedCornerShape(22.dp),
+            color = Color(0xF018202A),
+            border = BorderStroke(1.dp, Color(0x665D7894)),
+            shadowElevation = 12.dp
         ) {
             Row(
-                Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                Modifier.fillMaxSize().padding(horizontal = 5.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                listOf(
-                    Triple("maker", "بازی‌ساز", Icons.Rounded.SportsEsports),
-                    Triple("academy", "آموزش", Icons.Rounded.School),
-                    Triple("missions", "ماموریت‌ها", Icons.Rounded.Flag)
-                ).forEachIndexed { index, item ->
-                    val tint = listOf(JuniorSky, JuniorGold, JuniorPink)[index]
-                    Surface(
-                        onClick = { toolsOpen = false; onNavigate(item.first) },
-                        shape = CircleShape,
-                        color = Color.Transparent,
-                        modifier = Modifier.size(42.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(item.third, item.second, tint = tint, modifier = Modifier.size(23.dp))
-                        }
+                Surface(
+                    onClick = { toolsOpen = false; onNavigate("city") },
+                    shape = CircleShape, color = Color(0x332D83B8),
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.LocationCity, "ورود به شهر ایما", tint = JuniorSky, modifier = Modifier.size(19.dp))
+                    }
+                }
+                Surface(
+                    onClick = { toolsOpen = false; onNavigate("maker") },
+                    shape = CircleShape, color = Color(0x334D9A76),
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.SportsEsports, "بازی‌ساز", tint = JuniorGold, modifier = Modifier.size(19.dp))
                     }
                 }
                 Surface(
                     onClick = { toolsOpen = !toolsOpen },
-                    shape = CircleShape,
-                    color = Color(0xFF675EF0),
-                    border = BorderStroke(1.dp, Color(0xFFE7D7FF)),
-                    modifier = Modifier.size(43.dp)
+                    shape = CircleShape, color = Color(0xFF5146B8),
+                    border = BorderStroke(1.dp, Color(0x99E7D7FF)),
+                    modifier = Modifier.size(34.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Add, "باز کردن منوی امکانات", tint = Color.White, modifier = Modifier.size(27.dp))
+                        Icon(Icons.Rounded.Add, "ابزارها", tint = Color.White, modifier = Modifier.size(21.dp))
                     }
                 }
             }
@@ -145,21 +147,20 @@ fun JuniorAiMentorScreen(
             visible = toolsOpen,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 152.dp)
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 138.dp).zIndex(4f)
         ) {
             Surface(
                 shape = RoundedCornerShape(26.dp),
                 color = Color(0xE83B3478),
                 border = BorderStroke(1.dp, Color(0x99E7D7FF)),
                 shadowElevation = 20.dp,
-                modifier = Modifier.widthIn(max = 238.dp)
+                modifier = Modifier.widthIn(max = 220.dp)
             ) {
                 Column(
-                    Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                    Modifier.padding(9.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Text("ابزارهای ایما", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                    Text("یکی رو انتخاب کن و بریم!", color = Color(0xFFDCD8FF), fontSize = 11.sp)
+                    Text("ابزارهای ایما", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     destinations.forEachIndexed { index, item ->
                         val tint = listOf(JuniorSky, JuniorPink, JuniorGold, JuniorLilac)[index % 4]
                         Surface(
@@ -258,25 +259,32 @@ fun JuniorAiMentorScreen(
         }
 
         if (messages.isNotEmpty()) {
+            val chatListState = rememberLazyListState()
+            LaunchedEffect(messages.size, busy) {
+                val last = messages.lastIndex + if (busy) 1 else 0
+                if (last >= 0) chatListState.animateScrollToItem(last)
+            }
             Surface(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .padding(start = 16.dp, end = 70.dp, bottom = 82.dp)
-                    .heightIn(max = 190.dp),
-                color = Color(0xC82C285E),
-                shape = RoundedCornerShape(22.dp),
-                border = BorderStroke(1.dp, Color(0x88D8C8FF))
+                    .padding(start = 14.dp, end = 14.dp, bottom = 148.dp)
+                    .height(224.dp).zIndex(1f),
+                color = Color(0xF20A1018),
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, Color(0x665E7892))
             ) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                    state = chatListState,
+                    modifier = Modifier.fillMaxSize().padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    reverseLayout = false
                 ) {
-                    items(messages.takeLast(4)) { message ->
+                    items(messages.takeLast(30)) { message ->
                         val user = message.role == "user"
                         Text(
                             (if (user) "تو: " else "نیک: ") + message.text,
-                            color = if (user) Color.White else Color(0xFFFFE8A8),
+                            color = if (user) Color(0xFFF7FBFF) else Color(0xFFFFE9B8),
                             fontSize = 12.sp,
-                            lineHeight = 17.sp,
+                            lineHeight = 18.sp,
                             textAlign = TextAlign.Start
                         )
                     }
@@ -301,7 +309,7 @@ fun JuniorAiMentorScreen(
         Surface(
             modifier = Modifier.align(Alignment.BottomCenter)
                 .fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp)
-                .heightIn(min = 62.dp, max = 72.dp),
+                .heightIn(min = 62.dp, max = 72.dp).zIndex(5f),
             shape = RoundedCornerShape(30.dp),
             color = Color(0xE8F0E9FF),
             border = BorderStroke(1.dp, Color(0xFFE6D9FF)),
