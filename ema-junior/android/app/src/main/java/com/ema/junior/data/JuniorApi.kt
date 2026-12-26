@@ -275,6 +275,7 @@ class JuniorApi(private val auth: AuthRepository) {
                         "unsafe_game_request" -> "این ایده برای ساخت بازی در ایما جونیور مناسب نیست."
                         "age_not_supported" -> "این قابلیت برای گروه سنی ۱۰ تا ۱۵ سال طراحی شده است."
                         "profile_setup_required" -> "اول پروفایل ایما جونیور را کامل کن."
+                        "account_restricted" -> "این حساب فعلاً اجازه ورود به شهر را ندارد."
                         "city_service_not_configured" -> "شهر سه‌بعدی هنوز روی سرور نهایی راه‌اندازی نشده است."
                         "city_unavailable" -> "سرور شهر فعلاً پاسخ‌گو نیست؛ کمی بعد دوباره تلاش کن."
                         "city_ticket_invalid" -> "مجوز ورود شهر معتبر نبود؛ دوباره تلاش کن."
