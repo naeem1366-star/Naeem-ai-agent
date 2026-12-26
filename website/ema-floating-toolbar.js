@@ -55,13 +55,41 @@ function boot() {
   modelLabel.innerHTML = '<span>مدل</span>';
   model.classList.add("ema-picker-select");
   modelLabel.appendChild(model);
+  const liveLabel = document.createElement("label");
+  liveLabel.className = "ema-picker-field ema-live-picker";
+  liveLabel.innerHTML = '<span>حالت گفتگو</span>';
+  liveLabel.appendChild(chatMode);
   const providerRow = document.createElement("div");
   providerRow.className = "ema-model-row";
-  providerRow.append(providerLabel, modelLabel);
+  providerRow.append(providerLabel, modelLabel, liveLabel);
   const status = document.createElement("div");
   status.className = "ema-toolbar-hint";
   status.setAttribute("aria-live","polite");
-  toolbar.replaceChildren(categoryRow, providerRow, status, hiddenMode);
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "ema-toolbar-toggle";
+  toggle.setAttribute("aria-expanded","false");
+  toggle.innerHTML = '<span class="ema-toolbar-toggle-icon" aria-hidden="true">☷</span><span class="ema-toolbar-summary">تنظیمات ابزار · چت</span><span class="ema-toolbar-chevron" aria-hidden="true">⌃</span>';
+  const panel = document.createElement("div");
+  panel.className = "ema-toolbar-panel";
+  panel.hidden = true;
+  panel.append(categoryRow, providerRow, status);
+  toolbar.replaceChildren(toggle, panel, hiddenMode);
+  const summary = toggle.querySelector(".ema-toolbar-summary");
+  function updateSummary() {
+    const category = categories.find(item => item[0] === selectedMode())?.[1] || "چت";
+    const providerName = provider.selectedOptions[0]?.textContent || "خودکار";
+    const modelName = model.selectedOptions[0]?.textContent || "انتخاب مدل";
+    summary.textContent = category + " · " + (selectedMode() === "chat" && provider.value === "auto" ? "خودکار" : providerName) + " · " + modelName.split(" · ")[0];
+  }
+  function setPanel(open) {
+    panel.hidden = !open;
+    toolbar.classList.toggle("ema-toolbar-open",open);
+    toggle.setAttribute("aria-expanded",open ? "true" : "false");
+    toggle.querySelector(".ema-toolbar-chevron").textContent = open ? "⌄" : "⌃";
+  }
+  toggle.addEventListener("click",() => setPanel(panel.hidden));
+
   categories.forEach(([value,label,icon]) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -163,18 +191,15 @@ function boot() {
     wrapped.__emaToolbarWrapped = true;
     window.refreshChatTaskModels = wrapped;
   }
-  provider.addEventListener("change",renderModels);
+  provider.addEventListener("change",() => { renderModels(); updateSummary(); });
+  model.addEventListener("change",updateSummary);
+  mode.addEventListener("change",() => { syncProviderAndModels(); updateSummary(); });
 
   const actionRow = document.createElement("div");
   actionRow.className = "ema-compose-actions";
   if (file) actionRow.appendChild(file);
   if (attach) actionRow.appendChild(attach);
   if (mic) actionRow.appendChild(mic);
-  const liveLabel = document.createElement("label");
-  liveLabel.className = "ema-live-control";
-  liveLabel.title = "گفت‌وگوی متنی یا مکالمهٔ صوتی";
-  liveLabel.appendChild(chatMode);
-  actionRow.appendChild(liveLabel);
   if (prompt) actionRow.appendChild(prompt);
   if (send) actionRow.appendChild(send);
   compose.replaceChildren(toolbar,actionRow);
@@ -204,6 +229,8 @@ function boot() {
 
   if (mode.value === "auto") mode.value = "chat";
   syncProviderAndModels();
+  updateSummary();
+  setPanel(false);
   if (typeof window.refreshChatTaskModels === "function") {
     window.refreshChatTaskModels().catch(error => {
       console.warn("EMA floating toolbar model refresh failed",error);
