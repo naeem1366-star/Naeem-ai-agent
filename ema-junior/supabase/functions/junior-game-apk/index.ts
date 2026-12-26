@@ -67,7 +67,7 @@ Deno.serve(async(req:Request)=>{
   const callbackToken=randomToken();
   const {error:jobError}=await admin.from("junior_game_apk_builds").insert({id:jobId,user_id:user.id,project_id:projectId,version_no:versionNo,status:"building",apk_path:apkPath,callback_token_hash:await hash(callbackToken)});
   if(jobError)return reply({error:"apk_job_create_failed"},500);
-  const appLabel=(String(project.title??"بازی ایما").replace(/[\u0000-\u001f]/g," ").trim().slice(0,38)||"بازی ایما");
+  const appLabel=(String(project.title??"بازی ایما").replace(/[^\\p{L}\\p{N}\\s._-]/gu,"").trim().slice(0,38)||"بازی ایما");
   const packageId="com.ema.junior.game.g"+projectId.replace(/-/g,"").slice(0,12);
   const callbackUrl=url.replace(/\/$/,"")+"/functions/v1/junior-game-apk";
   const inputs={job_id:jobId,callback_token:callbackToken,callback_url:callbackUrl,source_url:absoluteStorageUrl(url,sourceSigned.data.signedUrl),apk_upload_url:absoluteStorageUrl(url,apkSigned.data.signedUrl),keystore_download_url:keystoreDownloadUrl,keystore_upload_url:keystoreUploadUrl,keystore_password:keystorePassword,app_label:appLabel,package_id:packageId,version_code:String(versionNo)};
