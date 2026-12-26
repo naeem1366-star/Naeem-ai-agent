@@ -93,7 +93,7 @@ async function requestCompletion(messages: Array<{role:string;content:string}>, 
    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: { "Authorization": "Bearer " + groqKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: "openai/gpt-oss-20b", messages, temperature, reasoning_effort: "high", response_format: { type: "json_object" }, max_completion_tokens: maxTokens }),
+    body: JSON.stringify({ model: "openai/gpt-oss-20b", messages, temperature, reasoning_effort: "high", max_completion_tokens: maxTokens }),
     signal: AbortSignal.timeout(repairPass ? 35000 : 50000)
    });
    if (response.ok) {
