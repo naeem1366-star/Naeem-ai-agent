@@ -194,20 +194,20 @@ fun JuniorAiMentorScreen(
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.Center
             ) {
-                Surface(
-                    modifier = Modifier.size(54.dp).graphicsLayer {
+                Box(
+                    modifier = Modifier.size(width = 92.dp, height = 116.dp).graphicsLayer {
                         scaleX = avatarScale
                         scaleY = avatarScale
                         rotationZ = avatarTilt
                     },
-                    shape = CircleShape,
-                    color = Color(0xFFEAF7FF),
-                    border = BorderStroke(2.dp, Color(0xFF9DEBFF)),
-                    shadowElevation = 12.dp
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Image(painter = painterResource(id = R.drawable.nik_avatar), contentDescription = "نیک", modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                    }
+                    Image(
+                        painter = painterResource(id = R.drawable.nik_avatar),
+                        contentDescription = "نیک",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                    )
                 }
                 Spacer(Modifier.width(9.dp))
                 Surface(
