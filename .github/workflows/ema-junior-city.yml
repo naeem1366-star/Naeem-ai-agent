@@ -38,3 +38,6 @@ jobs:
       - name: Build browser bundle
         working-directory: ema-junior/city-engine
         run: npm run build
+      - name: Build production container
+        working-directory: ema-junior/city-engine
+        run: docker build -t ema-junior-city:ci .
