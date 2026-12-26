@@ -65,6 +65,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
     var councilModels by remember { mutableStateOf<List<String>>(emptyList()) }
     var apkBusy by remember { mutableStateOf(false) }
     var apkStatus by remember { mutableStateOf("") }
+    var apkJobId by remember { mutableStateOf("") }
     var pendingDeleteProject by remember { mutableStateOf<JSONObject?>(null) }
     var showPreview by remember { mutableStateOf(true) }
     var previewError by remember { mutableStateOf("") }
@@ -111,6 +112,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                 apkBusy = false
                 return@launch
             }
+            apkJobId = jobId
             apkStatus = "در حال بسته‌بندی بازی و ساخت فایل نصب اندروید…"
             var finished = false
             for (attempt in 0 until 120) {
@@ -143,6 +145,28 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
             }
             if (!finished) {
                 apkStatus = "ساخت در سرور ادامه دارد. بعداً دوباره وضعیت APK را بررسی کن."
+            }
+            apkBusy = false
+        }
+    }
+
+    fun checkGameApkStatus() {
+        if (apkJobId.isBlank() || apkBusy) return
+        scope.launch {
+            apkBusy = true
+            val checked = api.gameApk("status", JSONObject().put("job_id", apkJobId))
+            val job = checked.data?.optJSONObject("job")
+            when (job?.optString("status")) {
+                "completed" -> {
+                    val downloadUrl = job.optString("download_url")
+                    if (downloadUrl.isNotBlank() && downloadUrl != "null") {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(downloadUrl))) }
+                            .onFailure { error = "لینک APK آماده شد، اما بازکردن دانلود ممکن نشد." }
+                        apkStatus = "APK آماده است؛ دانلود آن آغاز شد."
+                    } else error = "فایل ساخته شده، اما لینک دانلود در دسترس نیست."
+                }
+                "failed" -> error = job.optString("error_message").ifBlank { "ساخت APK ناموفق بود." }
+                else -> apkStatus = "APK هنوز در صف ساخت یا در حال آماده‌سازی است."
             }
             apkBusy = false
         }
@@ -405,6 +429,13 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                         Text(if (apkBusy) "در حال ساخت APK…" else "ساخت APK قابل نصب اندروید", fontWeight = FontWeight.Bold)
                     }
                     if (apkStatus.isNotBlank()) Text(apkStatus, color = StudioCyan, fontSize = 10.sp, lineHeight = 16.sp)
+                    if (!apkBusy && apkJobId.isNotBlank() && !apkStatus.contains("دانلود آن آغاز شد")) {
+                        TextButton(onClick = { checkGameApkStatus() }) {
+                            Icon(Icons.Rounded.Refresh, null)
+                            Spacer(Modifier.width(5.dp))
+                            Text("بررسی وضعیت و دریافت APK")
+                        }
+                    }
 
                 }
                 OutlinedTextField(
