@@ -51,12 +51,13 @@ Deno.serve(async (req: Request) => {
   });
   const { data: profile, error: profileError } = await admin
     .from("profiles")
-    .select("id")
+    .select("id, account_status")
     .eq("id", user.id)
     .maybeSingle();
 
   if (profileError) return reply({ error: "account_check_failed" }, 500);
   if (!profile) return reply({ error: "profile_setup_required" }, 403);
+  if (profile.account_status !== "active") return reply({ error: "account_restricted" }, 403);
 
   try {
     const response = await fetch(new URL("/v1/launch", origin), {
