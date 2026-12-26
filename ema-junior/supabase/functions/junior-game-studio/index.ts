@@ -94,7 +94,7 @@ async function requestCompletion(messages: Array<{role:string;content:string}>, 
    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: { "Authorization": "Bearer " + groqKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ model, messages, temperature, reasoning_effort: effort, max_completion_tokens: maxTokens }),
+    body: JSON.stringify({ model, messages, temperature, reasoning_effort: effort, include_reasoning: false, max_completion_tokens: maxTokens }),
     signal: AbortSignal.timeout(timeoutMs)
    });
    if (!response.ok) {
@@ -105,9 +105,11 @@ async function requestCompletion(messages: Array<{role:string;content:string}>, 
     return null;
    }
    const result = await response.json();
-   const content = result?.choices?.[0]?.message?.content;
-   if (typeof content !== "string" || !content.trim()) {
-    console.error("junior-game-studio provider_attempt", JSON.stringify({ provider:"groq", model, result:"empty_response", duration_ms:Date.now()-attemptStarted }));
+   const message = result?.choices?.[0]?.message;
+   const rawContent = message?.content;
+   const content = typeof rawContent === "string" ? rawContent : Array.isArray(rawContent) ? rawContent.map((part:any) => typeof part?.text === "string" ? part.text : "").join("") : "";
+   if (!content.trim()) {
+    console.error("junior-game-studio provider_attempt", JSON.stringify({ provider:"groq", model, result:"empty_response", finish_reason:result?.choices?.[0]?.finish_reason ?? null, usage:result?.usage ?? null, message_fields:message ? Object.keys(message) : [], reasoning_chars:typeof message?.reasoning === "string" ? message.reasoning.length : 0, duration_ms:Date.now()-attemptStarted }));
     attempts.push("groq_" + model.replace(/[^a-z0-9]+/gi,"_") + "_empty_response");
     return null;
    }
@@ -121,10 +123,10 @@ async function requestCompletion(messages: Array<{role:string;content:string}>, 
   }
  }
  if (groqKey) {
-  const primary = await groqAttempt("openai/gpt-oss-20b", repairPass ? 22000 : 28000, repairPass ? "medium" : "high");
+  const primary = await groqAttempt("openai/gpt-oss-20b", repairPass ? 18000 : 24000, "medium");
   if (primary) return primary;
   // A second Groq production model avoids waiting on a broken model route.
-  const secondary = await groqAttempt("llama-3.3-70b-versatile", repairPass ? 12000 : 18000, "default");
+  const secondary = await groqAttempt("openai/gpt-oss-120b", repairPass ? 16000 : 20000, "medium");
   if (secondary) return secondary;
  } else attempts.push("groq_not_configured");
  if (cloudflareToken && cloudflareAccountId && !repairPass) {
