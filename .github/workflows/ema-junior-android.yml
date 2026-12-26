@@ -6,6 +6,8 @@ on:
     branches: [main, ema-junior-development]
     paths:
       - 'ema-junior/android/**'
+      - 'ema-junior/supabase/functions/junior-city-launch/**'
+      - 'ema-junior/supabase/functions/junior-city-ai/**'
       - '.github/workflows/ema-junior-android.yml'
   pull_request:
     paths:
