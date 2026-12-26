@@ -45,7 +45,7 @@ Deno.serve(async(req:Request)=>{
   const packageId="com.ema.junior.game.g"+projectId.replace(/-/g,"").slice(0,12);
   const {data:job,error:jobError}=await admin.from("junior_game_apk_builds").insert({
    id:jobId,user_id:user.id,project_id:projectId,version_no:versionNo,status:"queued",
-   apk_path:apkPath,source_path:sourcePath,keystore_path:keystorePath,keystore_password:keystorePassword,
+   apk_path:apkPath,source_path:sourcePath,keystore_path:keystorePath,
    app_label:appLabel,package_id:packageId,version_code:versionNo,callback_token_hash:await hash(randomToken())
   }).select("id,status,version_no,created_at").single();
   if(jobError||!job)return reply({error:"apk_job_create_failed"},500);
