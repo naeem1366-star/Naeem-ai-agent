@@ -90,7 +90,20 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
-                        WebView(context).apply {
+                        object : WebView(context) {
+                            override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
+                                super.onSizeChanged(width, height, oldWidth, oldHeight)
+                                if (width > 0 && height > 0) {
+                                    post {
+                                        val density = resources.displayMetrics.density.coerceAtLeast(1f)
+                                        val cssWidth = width / density
+                                        val cssHeight = height / density
+                                        val fixViewport = "(function(){var s=document.getElementById('studio');if(!s)return; s.style.setProperty('position','fixed','important');s.style.setProperty('top','0','important');s.style.setProperty('left','0','important');s.style.setProperty('right','0','important');s.style.setProperty('bottom','auto','important');s.style.setProperty('width','${cssWidth}px','important');s.style.setProperty('height','${cssHeight}px','important');s.style.setProperty('min-height','0','important');var c=document.getElementById('world');if(c){c.style.setProperty('width','100%','important');c.style.setProperty('height','100%','important');}window.dispatchEvent(new Event('resize'));return {nativeWidth:${width},nativeHeight:${height},cssWidth:${cssWidth},cssHeight:${cssHeight}};})()"
+                                        evaluateJavascript(fixViewport, null)
+                                    }
+                                }
+                            }
+                        }.apply {
                             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                             webView = this
                             settings.javaScriptEnabled = true
