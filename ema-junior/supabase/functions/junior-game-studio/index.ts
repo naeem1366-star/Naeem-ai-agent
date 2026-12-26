@@ -86,55 +86,77 @@ async function requestCompletion(messages: Array<{role:string;content:string}>, 
  const groqKey = Deno.env.get("GROQ_API_KEY") ?? Deno.env.get("GROG_API_KEY");
  const cloudflareToken = Deno.env.get("CLOUDFLARE_API_TOKEN");
  const cloudflareAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID");
- let groqFailure: string | null = null;
- // Groq is the primary route, as requested. Cloudflare is fallback only.
- if (groqKey) {
+ const attempts: string[] = [];
+ const startedAt = Date.now();
+ async function groqAttempt(model: string, timeoutMs: number, effort: string) {
+  const attemptStarted = Date.now();
   try {
    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: { "Authorization": "Bearer " + groqKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: "openai/gpt-oss-20b", messages, temperature, reasoning_effort: "high", max_completion_tokens: maxTokens }),
-    signal: AbortSignal.timeout(repairPass ? 35000 : 50000)
+    body: JSON.stringify({ model, messages, temperature, reasoning_effort: effort, max_completion_tokens: maxTokens }),
+    signal: AbortSignal.timeout(timeoutMs)
    });
-   if (response.ok) {
-    const result = await response.json();
-    const content = result?.choices?.[0]?.message?.content;
-    if (typeof content === "string" && content.trim()) return { content, model: "openai/gpt-oss-20b", provider: "groq" };
-    groqFailure = "empty_response";
-   } else {
+   if (!response.ok) {
     const details = await response.text().catch(() => "");
-    groqFailure = "http_" + response.status;
-    console.error("junior-game-studio Groq primary failed:", groqFailure, details.slice(0, 300));
+    const reason = "http_" + response.status;
+    console.error("junior-game-studio provider_attempt", JSON.stringify({ provider:"groq", model, result:reason, duration_ms:Date.now()-attemptStarted, detail:details.slice(0,180) }));
+    attempts.push("groq_" + model.replace(/[^a-z0-9]+/gi,"_") + "_" + reason);
+    return null;
    }
+   const result = await response.json();
+   const content = result?.choices?.[0]?.message?.content;
+   if (typeof content !== "string" || !content.trim()) {
+    console.error("junior-game-studio provider_attempt", JSON.stringify({ provider:"groq", model, result:"empty_response", duration_ms:Date.now()-attemptStarted }));
+    attempts.push("groq_" + model.replace(/[^a-z0-9]+/gi,"_") + "_empty_response");
+    return null;
+   }
+   console.log("junior-game-studio provider_success", JSON.stringify({ provider:"groq", model, duration_ms:Date.now()-attemptStarted, total_ms:Date.now()-startedAt, repair_pass:repairPass }));
+   return { content, model, provider:"groq" };
   } catch (error) {
-   groqFailure = error instanceof Error ? error.name : "network_error";
-   console.error("junior-game-studio Groq primary exception:", groqFailure);
+   const reason = error instanceof Error ? error.name : "network_error";
+   console.error("junior-game-studio provider_attempt", JSON.stringify({ provider:"groq", model, result:reason, duration_ms:Date.now()-attemptStarted }));
+   attempts.push("groq_" + model.replace(/[^a-z0-9]+/gi,"_") + "_" + reason);
+   return null;
   }
- } else groqFailure = "not_configured";
+ }
+ if (groqKey) {
+  const primary = await groqAttempt("openai/gpt-oss-20b", repairPass ? 22000 : 28000, repairPass ? "medium" : "high");
+  if (primary) return primary;
+  // A second Groq production model avoids waiting on a broken model route.
+  const secondary = await groqAttempt("llama-3.3-70b-versatile", repairPass ? 12000 : 18000, "default");
+  if (secondary) return secondary;
+ } else attempts.push("groq_not_configured");
  if (cloudflareToken && cloudflareAccountId && !repairPass) {
+  const attemptStarted = Date.now();
   try {
    const response = await fetch("https://api.cloudflare.com/client/v4/accounts/" + cloudflareAccountId + "/ai/v1/chat/completions", {
     method: "POST",
     headers: { "Authorization": "Bearer " + cloudflareToken, "Content-Type": "application/json" },
     body: JSON.stringify({ model: "@cf/zai-org/glm-4.7-flash", messages, temperature, max_tokens: maxTokens }),
-    signal: AbortSignal.timeout(20000)
+    signal: AbortSignal.timeout(10000)
    });
    if (response.ok) {
     const result = await response.json();
     const content = result?.choices?.[0]?.message?.content;
-    if (typeof content === "string" && content.trim()) return { content, model: "@cf/zai-org/glm-4.7-flash", provider: "cloudflare", groq_fallback_reason: groqFailure };
-    console.error("junior-game-studio Cloudflare fallback returned empty content");
-    throw new Error("cloudflare_empty_response");
+    if (typeof content === "string" && content.trim()) {
+     console.log("junior-game-studio provider_success", JSON.stringify({ provider:"cloudflare", model:"@cf/zai-org/glm-4.7-flash", duration_ms:Date.now()-attemptStarted, total_ms:Date.now()-startedAt }));
+     return { content, model:"@cf/zai-org/glm-4.7-flash", provider:"cloudflare", groq_fallback_reason:attempts.join("|") };
+    }
+    attempts.push("cloudflare_empty_response");
+   } else {
+    const details = await response.text().catch(() => "");
+    attempts.push("cloudflare_http_" + response.status);
+    console.error("junior-game-studio provider_attempt", JSON.stringify({ provider:"cloudflare", result:"http_"+response.status, duration_ms:Date.now()-attemptStarted, detail:details.slice(0,180) }));
    }
-   const details = await response.text().catch(() => "");
-   console.error("junior-game-studio Cloudflare fallback failed:", response.status, details.slice(0, 300));
-   throw new Error("cloudflare_http_" + response.status);
   } catch (error) {
-   const cfFailure = error instanceof Error ? error.message : "cloudflare_network_error";
-   throw new Error("providers_failed_groq_" + groqFailure + "_cloudflare_" + cfFailure);
+   const reason = error instanceof Error ? error.name : "network_error";
+   attempts.push("cloudflare_" + reason);
+   console.error("junior-game-studio provider_attempt", JSON.stringify({ provider:"cloudflare", result:reason, duration_ms:Date.now()-attemptStarted }));
   }
  }
- throw new Error("groq_failed_" + groqFailure + "_cloudflare_not_configured");
+ console.error("junior-game-studio providers_exhausted", JSON.stringify({ attempts, total_ms:Date.now()-startedAt, repair_pass:repairPass }));
+ throw new Error(attempts.join("|") || "no_provider_configured");
 }
 Deno.serve(async (req: Request) => {
  if (req.method === "OPTIONS") return new Response("ok", { headers });
