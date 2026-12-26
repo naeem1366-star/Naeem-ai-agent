@@ -290,6 +290,21 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
             Icon(Icons.Rounded.SportsEsports, null, tint = StudioGold, modifier = Modifier.size(28.dp))
         }
 
+        OutlinedButton(
+            onClick = { context.startActivity(Intent(context, GameMaker3DActivity::class.java)) },
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = RoundedCornerShape(15.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = StudioGold),
+            border = BorderStroke(1.dp, StudioGold)
+        ) {
+            Icon(Icons.Rounded.ViewInAr, null)
+            Spacer(Modifier.width(8.dp))
+            Column(horizontalAlignment = Alignment.Start) {
+                Text("گزینه سوم · موتور GameMaker 3D", fontWeight = FontWeight.Black)
+                Text("موتور سه‌بعدی مستقل؛ بازی‌ساز فعلی دست‌نخورده می‌ماند", fontSize = 9.sp, color = StudioMuted)
+            }
+        }
+
         Column(
             Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF202E40), Color(0xFF26364A)))).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp)
