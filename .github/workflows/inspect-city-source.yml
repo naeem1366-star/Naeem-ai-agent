@@ -1,0 +1,47 @@
+name: Inspect original EMA Junior city source
+
+on:
+  push:
+    branches: [ema-junior-development]
+    paths: ['.github/workflows/inspect-city-source.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ema-junior-development
+          fetch-depth: 0
+      - name: Fetch isolated city import
+        run: |
+          git fetch origin city-source-import
+          git show origin/city-source-import:imports/ima-junior-v3/Ima-Junior-v3.zip > /tmp/Ima-Junior-v3.zip
+          mkdir -p ema-junior/city-engine
+          unzip -q /tmp/Ima-Junior-v3.zip -d /tmp/ima-city
+          cp -a /tmp/ima-city/ima/. ema-junior/city-engine/
+      - name: Inspect source architecture
+        run: |
+          echo '--- PACKAGE ---'; cat ema-junior/city-engine/package.json
+          echo '--- README ---'; sed -n '1,240p' ema-junior/city-engine/README.md
+          echo '--- CONNECT ---'; sed -n '1,280p' ema-junior/city-engine/integration/CONNECT.md
+          echo '--- SERVER MAIN ---'; sed -n '1,240p' ema-junior/city-engine/server/main.mjs
+          echo '--- SERVER SERVICE ---'; sed -n '1,260p' ema-junior/city-engine/server/service.mjs
+          echo '--- SERVER STORAGE ---'; sed -n '1,240p' ema-junior/city-engine/server/storage.mjs
+          echo '--- SERVER PLANNER ---'; sed -n '1,260p' ema-junior/city-engine/server/planner.mjs
+      - name: Run original project tests
+        working-directory: ema-junior/city-engine
+        run: |
+          npm ci
+          npm test
+      - name: Stage extracted source in isolated import branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ema-junior/city-engine
+          git commit -m "Extract and test EMA Junior city source" || exit 0
+          git push origin HEAD:city-source-import
