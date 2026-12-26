@@ -227,6 +227,8 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
             } else {
                 val root = result.data
                 projectId = root.optString("project_id")
+                apkJobId = ""
+                apkStatus = ""
                 title = root.optString("title", "بازی من")
                 summary = root.optString("summary")
                 genre = root.optString("genre", genre)
@@ -348,6 +350,8 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                         } else {
                             val root = result.data
                             projectId = root.optString("project_id")
+                            apkJobId = ""
+                            apkStatus = ""
                             title = root.optString("title", "بازی من")
                             summary = root.optString("summary")
                             versionNo = root.optInt("version_no", 1)
@@ -419,7 +423,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                     }
                     Button(
                         onClick = { buildGameApk() },
-                        enabled = !apkBusy && projectId.isNotBlank() && versionNo > 0,
+                        enabled = !busy && !apkBusy && projectId.isNotBlank() && versionNo > 0,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = StudioGold, contentColor = Color(0xFF171D23))
                     ) {
@@ -462,6 +466,8 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                                 status = ""
                             } else {
                                 val root = result.data
+                                apkJobId = ""
+                                apkStatus = ""
                                 title = root.optString("title", title)
                                 summary = root.optString("summary", summary)
                                 versionNo = root.optInt("version_no", versionNo + 1)
