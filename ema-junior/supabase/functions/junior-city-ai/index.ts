@@ -18,6 +18,36 @@ function validMessages(value: unknown): value is Array<{ role: string; content: 
   );
 }
 
+function gatewayEndpoint(): string | null {
+  const configured = Deno.env.get("CLOUDFLARE_GROQ_GATEWAY_URL") ?? "";
+  if (!configured) return null;
+  try {
+    const url = new URL(configured);
+    if (
+      url.protocol !== "https:" ||
+      url.hostname !== "gateway.ai.cloudflare.com" ||
+      url.username || url.password || url.search || url.hash ||
+      !/^\/v1\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\/groq\/?$/.test(url.pathname)
+    ) return null;
+    return new URL("chat/completions", url.href.endsWith("/") ? url.href : url.href + "/").toString();
+  } catch {
+    return null;
+  }
+}
+
+async function askProvider(url: string, key: string, payload: unknown): Promise<Response> {
+  return await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + key,
+      "Content-Type": "application/json",
+    },
+    redirect: "error",
+    signal: AbortSignal.timeout(18000),
+    body: JSON.stringify(payload),
+  });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
 
@@ -44,24 +74,32 @@ Deno.serve(async (req: Request) => {
     });
   }
 
+  const model = Deno.env.get("IMA_CITY_AI_MODEL") ?? "openai/gpt-oss-20b";
+  const payload = {
+    model,
+    messages: body.messages,
+    temperature: 0.1,
+    max_completion_tokens: 1100,
+    reasoning_effort: "low",
+    include_reasoning: false,
+  };
+
   try {
-    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: "Bearer " + groqKey,
-        "Content-Type": "application/json",
-      },
-      redirect: "error",
-      signal: AbortSignal.timeout(18000),
-      body: JSON.stringify({
-        model: "openai/gpt-oss-20b",
-        messages: body.messages,
-        temperature: 0.1,
-        max_completion_tokens: 1100,
-        reasoning_effort: "low",
-        include_reasoning: false,
-      }),
-    });
+    const gateway = gatewayEndpoint();
+    let response: Response;
+    if (Deno.env.get("CLOUDFLARE_GROQ_GATEWAY_URL") && !gateway) {
+      console.error("junior-city-ai invalid Cloudflare gateway configuration");
+      return reply({ error: "ai_gateway_configuration_invalid" }, 503);
+    }
+    if (gateway) {
+      response = await askProvider(gateway, groqKey, payload);
+      if (!response.ok) {
+        console.error("junior-city-ai gateway_status", response.status);
+        response = await askProvider("https://api.groq.com/openai/v1/chat/completions", groqKey, payload);
+      }
+    } else {
+      response = await askProvider("https://api.groq.com/openai/v1/chat/completions", groqKey, payload);
+    }
     if (!response.ok) {
       console.error("junior-city-ai provider_status", response.status);
       return reply({ error: "ai_provider_unavailable" }, 502);
@@ -73,7 +111,7 @@ Deno.serve(async (req: Request) => {
     return reply({
       id: typeof result.id === "string" ? result.id : "junior-city",
       object: "chat.completion",
-      model: "openai/gpt-oss-20b",
+      model,
       choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
     });
   } catch (error) {
