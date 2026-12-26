@@ -127,7 +127,13 @@ private fun JuniorApp(auth: AuthRepository) {
     val juniorApi = remember { JuniorApi(auth) }
     val appContext = LocalContext.current.applicationContext
     val familyVault = remember(appContext) { FamilyVault(appContext) }
-    var page by remember { mutableStateOf(if (!auth.hasSession) "login" else "mentor") }
+    var splashFinished by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf("splash") }
+    LaunchedEffect(Unit) {
+        delay(5000)
+        splashFinished = true
+        page = if (auth.hasSession) "checkingAccount" else "login"
+    }
     var courses by remember { mutableStateOf<List<JuniorCourse>>(emptyList()) }
     var missions by remember { mutableStateOf<List<JuniorMission>>(emptyList()) }
     var dataLoading by remember { mutableStateOf(false) }
@@ -152,8 +158,8 @@ private fun JuniorApp(auth: AuthRepository) {
     var safetyLoading by remember { mutableStateOf(false) }
     var safetyMessage by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(auth.accessToken, managerMode, accountCheckNonce) {
-        if (auth.hasSession) {
+    LaunchedEffect(auth.accessToken, managerMode, accountCheckNonce, splashFinished) {
+        if (auth.hasSession && splashFinished) {
             page = "checkingAccount"
             val status = runCatching { juniorApi.accountStatus(managerMode) }.getOrNull()
             val accountState = status?.data?.optString("status")
@@ -237,7 +243,7 @@ private fun JuniorApp(auth: AuthRepository) {
 
     Box(Modifier.fillMaxSize()) {
         JuniorBackdrop()
-        if (page in listOf("login", "signup", "recover")) {
+        if (page in listOf("splash", "login", "signup", "recover")) {
             Image(painter = painterResource(id = R.drawable.junior_background), contentDescription = "پس‌زمینه اصلی ربات ایما جونیور", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66070B10), Color(0x88070B10), Color(0x99070B10)))))
         }
@@ -264,6 +270,17 @@ private fun JuniorApp(auth: AuthRepository) {
                     }
                 }
                 when (page) {
+                    "splash" -> Column(
+                        Modifier.fillMaxSize().padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        BrandHeader(compact = false)
+                        Spacer(Modifier.height(18.dp))
+                        Text("دنیای کشف و بازی از اینجا شروع می‌شه", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(20.dp))
+                        CircularProgressIndicator(color = Cyan, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
+                    }
                     "checkingAccount" -> Column(
                         Modifier.fillMaxSize().padding(28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -647,7 +664,7 @@ private fun AuthScreen(
     onEmail: (String) -> Unit, onPassword: (String) -> Unit,
     onBack: () -> Unit, onSwitch: (String) -> Unit, onResend: () -> Unit, onSubmit: () -> Unit
 ) {
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(4.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (page != "login") IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, null, tint = Color.White) }
         else Spacer(Modifier.width(44.dp))
@@ -656,14 +673,14 @@ private fun AuthScreen(
         Spacer(Modifier.weight(1f))
         Spacer(Modifier.width(44.dp))
     }
-    Spacer(Modifier.height(30.dp))
+    Spacer(Modifier.height(14.dp))
     Text(
         when (page) { "login" -> "دوباره دیدمت! ✨"; "signup" -> "ماجراجویی شروع می‌شه!"; else -> "رمزت رو پیدا کنیم" },
         color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
     )
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(5.dp))
     Text("با حساب خودت وارد دنیای ایما جونیور شو", color = TextSoft, fontSize = 14.sp, textAlign = TextAlign.Center)
-    Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(14.dp))
     GlassPanel {
         OutlinedTextField(
             value = email, onValueChange = onEmail, modifier = Modifier.fillMaxWidth(),
@@ -672,7 +689,7 @@ private fun AuthScreen(
             shape = RoundedCornerShape(17.dp), colors = juniorFieldColors()
         )
         if (page != "recover") {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = password, onValueChange = onPassword, modifier = Modifier.fillMaxWidth(),
                 label = { Text("رمز عبور (حداقل ۸ نویسه)") }, leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = Cyan) },
@@ -680,7 +697,7 @@ private fun AuthScreen(
                 shape = RoundedCornerShape(17.dp), colors = juniorFieldColors()
             )
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(12.dp))
         GradientButton(
             when (page) { "login" -> "ورود"; "signup" -> "ساخت حساب"; else -> "ارسال لینک بازیابی" },
             onClick = onSubmit, enabled = !busy
