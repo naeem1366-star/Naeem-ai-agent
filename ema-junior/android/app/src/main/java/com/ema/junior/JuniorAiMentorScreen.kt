@@ -67,6 +67,7 @@ fun JuniorAiMentorScreen(
 
     val destinations = listOf(
         Triple("maker", "بازی‌ساز", Icons.Rounded.SportsEsports),
+        Triple("city", "ورود به شهر ایما جونیور", Icons.Rounded.LocationCity),
         Triple("academy", "آموزش", Icons.Rounded.School),
         Triple("missions", "ماموریت‌ها", Icons.Rounded.Flag),
         Triple("community", "دوستان", Icons.Rounded.Groups),
