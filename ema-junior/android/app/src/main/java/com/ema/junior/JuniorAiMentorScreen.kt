@@ -194,6 +194,7 @@ fun JuniorAiMentorScreen(
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.Center
             ) {
+                // Transparent half-body portrait: keep Nik and both hands visible, with no circular frame.
                 Box(
                     modifier = Modifier.size(width = 92.dp, height = 116.dp).graphicsLayer {
                         scaleX = avatarScale
