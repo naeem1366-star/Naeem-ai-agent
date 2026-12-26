@@ -43,6 +43,26 @@ function boot() {
     ["chat","چت","✧"],["image","تصویر","▧"],["video","ویدئو","▸"],["music","موسیقی","♫"],["app","اپلیکیشن","⌘"]
   ];
   const categoryButtons = new Map();
+  const toolbarHead = document.createElement("div");
+  toolbarHead.className = "ema-toolbar-head";
+  const currentCategory = document.createElement("span");
+  currentCategory.className = "ema-current-category";
+  currentCategory.textContent = "✧ چت";
+  const togglePanel = document.createElement("button");
+  togglePanel.type = "button";
+  togglePanel.className = "ema-toolbar-toggle";
+  togglePanel.setAttribute("aria-expanded","false");
+  togglePanel.innerHTML = '<span>ابزارها و مدل‌ها</span><b aria-hidden="true">⌃</b>';
+  const toolbarPanel = document.createElement("div");
+  toolbarPanel.className = "ema-toolbar-panel";
+  toolbarPanel.hidden = true;
+  togglePanel.addEventListener("click", () => {
+    const open = toolbarPanel.hidden;
+    toolbarPanel.hidden = !open;
+    togglePanel.setAttribute("aria-expanded",open?"true":"false");
+    togglePanel.querySelector("b").textContent = open ? "⌄" : "⌃";
+    toolbar.classList.toggle("is-expanded",open);
+  });
   const providerLabel = document.createElement("label");
   providerLabel.className = "ema-picker-field";
   providerLabel.innerHTML = '<span>ارائه‌دهنده</span>';
@@ -61,7 +81,9 @@ function boot() {
   const status = document.createElement("div");
   status.className = "ema-toolbar-hint";
   status.setAttribute("aria-live","polite");
-  toolbar.replaceChildren(categoryRow, providerRow, status, hiddenMode);
+  toolbarHead.append(currentCategory,togglePanel);
+  toolbarPanel.append(categoryRow,providerRow,status);
+  toolbar.replaceChildren(toolbarHead,toolbarPanel,hiddenMode);
   categories.forEach(([value,label,icon]) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -77,6 +99,11 @@ function boot() {
       mode.value = value;
       provider.value = value === "chat" ? "auto" : "all";
       syncCategory();
+      currentCategory.textContent = icon+" "+label;
+      toolbarPanel.hidden = true;
+      togglePanel.setAttribute("aria-expanded","false");
+      togglePanel.querySelector("b").textContent = "⌃";
+      toolbar.classList.remove("is-expanded");
       mode.dispatchEvent(new Event("change",{bubbles:true}));
     });
     categoryButtons.set(value,button);
@@ -203,6 +230,8 @@ function boot() {
   controls.appendChild(shortcuts);
 
   if (mode.value === "auto") mode.value = "chat";
+  const initial = categories.find(item=>item[0]===mode.value) || categories[0];
+  currentCategory.textContent = initial[2]+" "+initial[1];
   syncProviderAndModels();
   if (typeof window.refreshChatTaskModels === "function") {
     window.refreshChatTaskModels().catch(error => {
