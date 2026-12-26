@@ -51,26 +51,26 @@ function hardenHtml(raw: string, dimension: string): string | null {
  if (/url\(\s*["']?\s*https?:/i.test(html)) return null;
  if (/\b(fetch|XMLHttpRequest|WebSocket|importScripts)\s*\(/i.test(html)) return null;
  if (/\b(eval|Function)\s*\(/i.test(html) || /\bserviceWorker\b/i.test(html)) return null;
- const scriptMatch = html.match(/<script[\\s\\S]*?>([\\s\\S]*?)<\\/script>/i);
+ const scriptMatch = html.match(/<script[\s\S]*?>([\s\S]*?)<\/script>/i);
  const gameCode = scriptMatch?.[1] ?? "";
  if (dimension === "2d") {
-  const visualOps = [/arc\\s*\\(/i, /fillRect\\s*\\(/i, /strokeRect\\s*\\(/i, /quadraticCurveTo\\s*\\(/i, /bezierCurveTo\\s*\\(/i, /createLinearGradient\\s*\\(/i, /drawImage\\s*\\(/i, /roundRect\\s*\\(/i];
+  const visualOps = [/arc\s*\(/i, /fillRect\s*\(/i, /strokeRect\s*\(/i, /quadraticCurveTo\s*\(/i, /bezierCurveTo\s*\(/i, /createLinearGradient\s*\(/i, /drawImage\s*\(/i, /roundRect\s*\(/i];
   const visualCount = visualOps.filter((pattern) => pattern.test(gameCode)).length;
-  const gameplayOps = [/requestAnimationFrame\\s*\\(/i, /addEventListener\\s*\\(\\s*["'](?:keydown|pointerdown|touchstart|pointermove)["']/i, /(?:collision|intersect|Math\\.hypot|distanceTo|overlap)/i, /(?:score|امتیاز)/i, /(?:level|wave|مرحله)/i];
+  const gameplayOps = [/requestAnimationFrame\s*\(/i, /addEventListener\s*\(\s*["'](?:keydown|pointerdown|touchstart|pointermove)["']/i, /(?:collision|intersect|Math\.hypot|distanceTo|overlap)/i, /(?:score|امتیاز)/i, /(?:level|wave|مرحله)/i];
   if (gameCode.length < 2800 || visualCount < 4 || gameplayOps.filter((pattern) => pattern.test(gameCode)).length < 4) return null;
  }
  if (dimension === "3d") {
   const webglRequirements = [
-   /<canvas\\b/i, /getContext\\s*\\(\\s*["']webgl2?["']/i,
-   /createShader\\s*\\(/i, /shaderSource\\s*\\(/i, /compileShader\\s*\\(/i,
-   /getShaderParameter\\s*\\(/i, /createProgram\\s*\\(/i, /attachShader\\s*\\(/i,
-   /linkProgram\\s*\\(/i, /getProgramParameter\\s*\\(/i, /useProgram\\s*\\(/i,
-   /createBuffer\\s*\\(/i, /bufferData\\s*\\(/i, /vertexAttribPointer\\s*\\(/i,
-   /draw(Arrays|Elements)\\s*\\(/i, /clearColor\\s*\\(/i, /clear\\s*\\(/i,
-   /requestAnimationFrame\\s*\\(/i, /enable\\s*\\(\\s*gl\\.DEPTH_TEST/i,
-   /uniformMatrix4fv\\s*\\(/i, /(?:perspective|Math\\.tan|fieldOfView)/i,
-   /addEventListener\\s*\\(\\s*["'](?:keydown|pointerdown|touchstart|pointermove)["']/i,
-   /(?:collision|intersect|Math\\.hypot|distanceTo|overlap)/i
+   /<canvas\b/i, /getContext\s*\(\s*["']webgl2?["']/i,
+   /createShader\s*\(/i, /shaderSource\s*\(/i, /compileShader\s*\(/i,
+   /getShaderParameter\s*\(/i, /createProgram\s*\(/i, /attachShader\s*\(/i,
+   /linkProgram\s*\(/i, /getProgramParameter\s*\(/i, /useProgram\s*\(/i,
+   /createBuffer\s*\(/i, /bufferData\s*\(/i, /vertexAttribPointer\s*\(/i,
+   /draw(Arrays|Elements)\s*\(/i, /clearColor\s*\(/i, /clear\s*\(/i,
+   /requestAnimationFrame\s*\(/i, /enable\s*\(\s*gl\.DEPTH_TEST/i,
+   /uniformMatrix4fv\s*\(/i, /(?:perspective|Math\.tan|fieldOfView)/i,
+   /addEventListener\s*\(\s*["'](?:keydown|pointerdown|touchstart|pointermove)["']/i,
+   /(?:collision|intersect|Math\.hypot|distanceTo|overlap)/i
   ];
   if (gameCode.length < 5200 || !webglRequirements.every((pattern) => pattern.test(html))) return null;
  }
