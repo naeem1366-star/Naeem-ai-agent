@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { DEFAULT_ROLES, discoverModels, rankForRole, completeWithFallback } from "../_shared/ai-orchestrator.ts";
+import { DEFAULT_ROLES, discoverModels, rankForRole, completeWithFallback } from "./_shared/ai-orchestrator.ts";
 const headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
 const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers});
 Deno.serve(async(req:Request)=>{
@@ -45,7 +45,7 @@ Deno.serve(async(req:Request)=>{
  const now=Date.now();
  if(job.lease_until&&new Date(job.lease_until).getTime()>now)return reply({error:"job_already_running",job},409);
  const leaseUntil=new Date(now+45000).toISOString();
- const {data:claimed,error:claimError}=await admin.from("junior_ai_jobs").update({status:"running",lease_until:leaseUntil,started_at:job.started_at??new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",jobId).eq("user_id",user.id).lt("lease_until",new Date(now).toISOString()).select("id").maybeSingle();
+ const {data:claimed,error:claimError}=await admin.from("junior_ai_jobs").update({status:"running",lease_until:leaseUntil,started_at:job.started_at??new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",jobId).eq("user_id",user.id).or("lease_until.is.null,lease_until.lt."+new Date(now).toISOString()).select("id").maybeSingle();
  if(claimError||!claimed)return reply({error:"job_already_running"},409);
  try{
   const roles=Array.isArray(job.roles)?job.roles:DEFAULT_ROLES;
