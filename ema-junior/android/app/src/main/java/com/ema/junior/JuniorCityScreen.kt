@@ -147,7 +147,7 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                                 override fun onPageFinished(view: WebView?, url: String?) {
                                     pageLoading = false
                                     view?.let { w ->
-                                        val nativeLayout = "window.__IMA_NATIVE_LAYOUT__={width:" + w.width + ",height:" + w.height + ",measuredWidth:" + w.measuredWidth + ",measuredHeight:" + w.measuredHeight + ",parentWidth:" + (w.parent?.width ?: -1) + ",parentHeight:" + (w.parent?.height ?: -1) + "}"
+                                        val nativeLayout = "window.__IMA_NATIVE_LAYOUT__={width:" + w.getWidth() + ",height:" + w.getHeight() + ",measuredWidth:" + w.measuredWidth + ",measuredHeight:" + w.measuredHeight + ",parentWidth:" + ((w.parent as? View)?.getWidth() ?: -1) + ",parentHeight:" + ((w.parent as? View)?.getHeight() ?: -1) + "}"
                                         w.evaluateJavascript(nativeLayout, null)
                                     }
                                 }
