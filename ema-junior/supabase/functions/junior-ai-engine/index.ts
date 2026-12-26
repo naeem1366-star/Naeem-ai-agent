@@ -65,7 +65,7 @@ Deno.serve(async(req:Request)=>{
    {role:"system",content:"You are a role in a multi-agent product engine. Return a concise, useful deliverable for your assigned role. You may critique prior deliverables. Do not reveal private chain-of-thought."},
    {role:"user",content:"Task type: "+job.task_type+"\nYour role: "+role.title+"\nRole instructions: "+role.instruction+"\nUser brief JSON: "+brief+"\nPrior team deliverables:\n"+prior+"\nReturn the role's concrete deliverable only."}
   ];
-  const answer=await completeWithFallback(messages,ranked,1600);
+  const answer=await completeWithFallback(messages,roleModels,1600);
   const nextOutputs=[...outputs,{role:role.key,title:role.title,deliverable:answer.content,provider:answer.provider,model:answer.model}];
   const nextStage=stage+1,done=nextStage>=roles.length;
   const result=done?{task_type:job.task_type,deliverables:nextOutputs}:null;
