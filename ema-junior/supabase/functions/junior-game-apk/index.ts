@@ -27,6 +27,8 @@ Deno.serve(async(req:Request)=>{
   ]);
   if(projectError||versionError)return reply({error:"game_version_lookup_failed"},500);
   if(!project||!version?.html)return reply({error:"game_version_not_found"},404);
+  const {data:activeJob}=await admin.from("junior_game_apk_builds").select("id,status,version_no").eq("user_id",user.id).eq("project_id",projectId).eq("version_no",versionNo).in("status",["queued","building"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
+  if(activeJob)return reply({job_id:activeJob.id,status:activeJob.status,version_no:activeJob.version_no,message:"ساخت APK این نسخه از قبل در صف است."});
   const html=String(version.html);
   if(html.length<500||html.length>120000||!/<html[\s>]/i.test(html))return reply({error:"game_html_invalid"},422);
   const jobId=crypto.randomUUID(),sourcePath="source/"+user.id+"/"+jobId+"/index.html",apkPath="apks/"+user.id+"/"+projectId+"/v"+versionNo+".apk",keystorePath="signing/"+user.id+"/"+projectId+"/game.keystore";
