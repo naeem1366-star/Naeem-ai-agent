@@ -94,52 +94,47 @@ fun JuniorAiMentorScreen(
             )
         )
 
-        // Each shortcut now has its own destination; only the menu button opens the full list.
+        // One compact bottom navigation bar; the plus button is the single feature-menu entry.
         Surface(
-            modifier = Modifier.align(Alignment.CenterEnd).padding(start = 8.dp).size(width = 52.dp, height = 218.dp),
-            shape = RoundedCornerShape(27.dp),
+            modifier = Modifier.align(Alignment.BottomCenter)
+                .fillMaxWidth().padding(horizontal = 38.dp).padding(bottom = 88.dp)
+                .height(56.dp),
+            shape = RoundedCornerShape(28.dp),
             color = Color(0xE83B3478),
             border = BorderStroke(1.dp, Color(0xB8E7D7FF)),
             shadowElevation = 18.dp
         ) {
-            Column(
-                Modifier.fillMaxSize().padding(vertical = 9.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceEvenly
+            Row(
+                Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                listOf(
+                    Triple("maker", "بازی‌ساز", Icons.Rounded.SportsEsports),
+                    Triple("academy", "آموزش", Icons.Rounded.School),
+                    Triple("missions", "ماموریت‌ها", Icons.Rounded.Flag)
+                ).forEachIndexed { index, item ->
+                    val tint = listOf(JuniorSky, JuniorGold, JuniorPink)[index]
+                    Surface(
+                        onClick = { toolsOpen = false; onNavigate(item.first) },
+                        shape = CircleShape,
+                        color = Color.Transparent,
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(item.third, item.second, tint = tint, modifier = Modifier.size(23.dp))
+                        }
+                    }
+                }
                 Surface(
                     onClick = { toolsOpen = !toolsOpen },
                     shape = CircleShape,
-                    color = Color(0x664B83C9),
-                    modifier = Modifier.size(39.dp)
+                    color = Color(0xFF675EF0),
+                    border = BorderStroke(1.dp, Color(0xFFE7D7FF)),
+                    modifier = Modifier.size(43.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Menu, "باز کردن منوی ایما", tint = Color.White, modifier = Modifier.size(23.dp))
-                    }
-                }
-                HorizontalDivider(color = Color(0x88E7D7FF), modifier = Modifier.padding(horizontal = 9.dp))
-                Surface(
-                    onClick = { toolsOpen = false; onNavigate("academy") },
-                    shape = CircleShape, color = Color.Transparent, modifier = Modifier.size(39.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.AutoAwesome, "آموزش", tint = JuniorGold, modifier = Modifier.size(23.dp))
-                    }
-                }
-                Surface(
-                    onClick = { toolsOpen = false; onNavigate("maker") },
-                    shape = CircleShape, color = Color.Transparent, modifier = Modifier.size(39.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Extension, "بازی‌ساز", tint = JuniorSky, modifier = Modifier.size(23.dp))
-                    }
-                }
-                Surface(
-                    onClick = { toolsOpen = false; onNavigate("skills") },
-                    shape = CircleShape, color = Color.Transparent, modifier = Modifier.size(39.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Palette, "مهارت‌ها", tint = JuniorPink, modifier = Modifier.size(23.dp))
+                        Icon(Icons.Rounded.Add, "باز کردن منوی امکانات", tint = Color.White, modifier = Modifier.size(27.dp))
                     }
                 }
             }
@@ -149,7 +144,7 @@ fun JuniorAiMentorScreen(
             visible = toolsOpen,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.CenterEnd).padding(start = 8.dp, end = 68.dp)
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 152.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(26.dp),
@@ -291,7 +286,7 @@ fun JuniorAiMentorScreen(
 
         if (!error.isNullOrBlank()) {
             Surface(
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 84.dp, start = 18.dp, end = 70.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 150.dp, start = 18.dp, end = 18.dp),
                 color = Color(0xE65B2848), shape = RoundedCornerShape(14.dp)
             ) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -316,16 +311,6 @@ fun JuniorAiMentorScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Surface(
-                    onClick = { toolsOpen = !toolsOpen },
-                    shape = CircleShape,
-                    color = Color(0xFFDCD7F7),
-                    modifier = Modifier.size(43.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.AttachFile, "ابزارها و پیوست", tint = Color(0xFF6255A6))
-                    }
-                }
                 Surface(
                     onClick = {
                         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
