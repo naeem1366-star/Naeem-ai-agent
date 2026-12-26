@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.ema.junior.data.JuniorApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -62,6 +63,8 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
     var versions by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var projects by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var councilModels by remember { mutableStateOf<List<String>>(emptyList()) }
+    var apkBusy by remember { mutableStateOf(false) }
+    var apkStatus by remember { mutableStateOf("") }
     var pendingDeleteProject by remember { mutableStateOf<JSONObject?>(null) }
     var showPreview by remember { mutableStateOf(true) }
     var previewError by remember { mutableStateOf("") }
@@ -92,6 +95,57 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
             runCatching { speechLauncher.launch(speechIntent) }
                 .onFailure { error = "تشخیص گفتار فارسی روی این دستگاه در دسترس نیست." }
         } else error = "برای ورودی صوتی باید اجازه‌ی میکروفون را بدهی."
+    }
+
+    fun buildGameApk() {
+        if (projectId.isBlank() || versionNo < 1 || apkBusy) return
+        scope.launch {
+            apkBusy = true
+            apkStatus = "درخواست ساخت APK ثبت می‌شود…"
+            error = ""
+            val started = api.gameApk("start", JSONObject().put("project_id", projectId).put("version_no", versionNo))
+            val jobId = started.data?.optString("job_id").orEmpty()
+            if (jobId.isBlank()) {
+                error = started.error ?: "ساخت APK شروع نشد."
+                apkStatus = ""
+                apkBusy = false
+                return@launch
+            }
+            apkStatus = "در حال بسته‌بندی بازی و ساخت فایل نصب اندروید…"
+            var finished = false
+            repeat(120) {
+                delay(5000)
+                val checked = api.gameApk("status", JSONObject().put("job_id", jobId))
+                val job = checked.data?.optJSONObject("job")
+                when (job?.optString("status")) {
+                    "completed" -> {
+                        val downloadUrl = job.optString("download_url")
+                        if (downloadUrl.isNotBlank() && downloadUrl != "null") {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(downloadUrl)))
+                            }.onFailure { error = "لینک APK آماده شد، اما بازکردن دانلود ممکن نشد." }
+                            apkStatus = "APK بازی آماده شد؛ دانلود آن آغاز شد."
+                        } else {
+                            error = "فایل ساخته شد، اما لینک دانلود دریافت نشد."
+                            apkStatus = ""
+                        }
+                        finished = true
+                        return@repeat
+                    }
+                    "failed" -> {
+                        error = job.optString("error_message").ifBlank { "ساخت APK ناموفق بود." }
+                        apkStatus = ""
+                        finished = true
+                        return@repeat
+                    }
+                }
+                if (!finished) apkStatus = "ساخت APK ادامه دارد؛ لازم نیست صفحه را باز نگه داری."
+            }
+            if (!finished) {
+                apkStatus = "ساخت در سرور ادامه دارد. بعداً دوباره وضعیت APK را بررسی کن."
+            }
+            apkBusy = false
+        }
     }
 
     suspend fun runCouncil(taskType: String, input: JSONObject): String? {
@@ -339,6 +393,19 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                         Spacer(Modifier.width(7.dp))
                         Text("خروجی فایل HTML بازی")
                     }
+                    Button(
+                        onClick = { buildGameApk() },
+                        enabled = !apkBusy && projectId.isNotBlank() && versionNo > 0,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = StudioGold, contentColor = Color(0xFF171D23))
+                    ) {
+                        if (apkBusy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        else Icon(Icons.Rounded.Android, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (apkBusy) "در حال ساخت APK…" else "ساخت APK قابل نصب اندروید", fontWeight = FontWeight.Bold)
+                    }
+                    if (apkStatus.isNotBlank()) Text(apkStatus, color = StudioCyan, fontSize = 10.sp, lineHeight = 16.sp)
+
                 }
                 OutlinedTextField(
                     value = revisionPrompt, onValueChange = { revisionPrompt = it.take(1200) },
