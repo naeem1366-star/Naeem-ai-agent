@@ -202,6 +202,9 @@ class JuniorApi(private val auth: AuthRepository) {
     suspend fun aiEngine(action: String, payload: JSONObject = JSONObject()): JuniorApiResult<JSONObject> =
         request("junior-ai-engine", JSONObject(payload.toString()).put("action", action)) { it }
 
+    suspend fun gameApk(action: String, payload: JSONObject = JSONObject()): JuniorApiResult<JSONObject> =
+        request("junior-game-apk", JSONObject(payload.toString()).put("action", action)) { it }
+
     suspend fun askMentor(question: String, history: JSONArray): JuniorApiResult<String> =
         request(
             "junior-ai-mentor",
