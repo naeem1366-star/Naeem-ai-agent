@@ -5,7 +5,7 @@ val gameAppLabel = System.getenv("GAME_APP_LABEL") ?: "EMA Junior Game"
 val gameVersionCode = (System.getenv("GAME_VERSION_CODE") ?: "1").toInt()
 val keystoreFile = System.getenv("GAME_KEYSTORE_FILE") ?: "game.keystore"
 val keystorePassword = System.getenv("GAME_KEYSTORE_PASSWORD") ?: ""
-val keyAlias = System.getenv("GAME_KEY_ALIAS") ?: "ema-game"
+val gameKeyAlias = System.getenv("GAME_KEY_ALIAS") ?: "ema-game"
 
 android {
     namespace = "com.ema.game"
@@ -22,7 +22,7 @@ android {
         create("gameRelease") {
             storeFile = file(keystoreFile)
             storePassword = keystorePassword
-            keyAlias = keyAlias
+            keyAlias = gameKeyAlias
             keyPassword = keystorePassword
         }
     }
