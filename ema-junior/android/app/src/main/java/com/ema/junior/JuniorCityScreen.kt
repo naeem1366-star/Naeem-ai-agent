@@ -1,0 +1,156 @@
+package com.ema.junior
+
+import android.graphics.Bitmap
+import android.net.Uri
+import android.webkit.SafeBrowsingResponse
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.LocationCity
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.unit.dp
+import com.ema.junior.data.JuniorApi
+import kotlinx.coroutines.launch
+
+@Composable
+fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
+    var cityUrl by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var pageLoading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    val scope = rememberCoroutineScope()
+
+    BackHandler(enabled = true) {
+        val view = webView
+        if (view?.canGoBack() == true) view.goBack() else onBack()
+    }
+
+    LaunchedEffect(Unit) {
+        loading = true
+        error = null
+        val result = api.cityLaunch()
+        loading = false
+        if (result.data != null) {
+            val parsed = runCatching { Uri.parse(result.data) }.getOrNull()
+            if (parsed?.scheme == "https" && !parsed.host.isNullOrBlank() && parsed.userInfo == null) {
+                cityUrl = result.data
+            } else {
+                error = "نشانی امن شهر از سرور دریافت نشد."
+            }
+        } else {
+            error = result.error ?: "ورود به شهر فعلاً ممکن نیست."
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            webView?.apply {
+                stopLoading()
+                loadUrl("about:blank")
+                clearHistory()
+                removeAllViews()
+                destroy()
+            }
+            webView = null
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(Color(0xFF090D13))) {
+        Row(
+            Modifier.fillMaxWidth().background(Color(0xE817202B)).padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Rounded.ArrowBack, contentDescription = "بازگشت", tint = Color.White)
+            }
+            Icon(Icons.Rounded.LocationCity, contentDescription = null, tint = Color(0xFF69D8FF))
+            Spacer(Modifier.width(8.dp))
+            Text("شهر ایما جونیور", color = Color.White, style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.weight(1f))
+            if (pageLoading || loading) CircularProgressIndicator(Modifier.size(18.dp), color = Color(0xFF69D8FF), strokeWidth = 2.dp)
+        }
+        Box(Modifier.fillMaxSize()) {
+            val target = cityUrl
+            if (target != null) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { context ->
+                        WebView(context).apply {
+                            webView = this
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.databaseEnabled = false
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
+                            settings.javaScriptCanOpenWindowsAutomatically = false
+                            settings.setSupportMultipleWindows(false)
+                            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                            settings.safeBrowsingEnabled = true
+                            webChromeClient = WebChromeClient()
+                            webViewClient = object : WebViewClient() {
+                                override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                                    pageLoading = true
+                                }
+                                override fun onPageFinished(view: WebView?, url: String?) {
+                                    pageLoading = false
+                                }
+                                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                                    val uri = request?.url ?: return true
+                                    return uri.scheme != "https" || uri.host != Uri.parse(target).host
+                                }
+                                override fun onReceivedError(
+                                    view: WebView?, request: WebResourceRequest?, errorCode: Int, description: String?
+                                ) {
+                                    if (request?.isForMainFrame == true) {
+                                        pageLoading = false
+                                        error = "ارتباط با شهر برقرار نشد؛ اتصال اینترنت را بررسی کن."
+                                    }
+                                }
+                            }
+                            loadUrl(target)
+                        }
+                    },
+                    update = { view -> if (view.url.isNullOrBlank() || view.url == "about:blank") view.loadUrl(target) }
+                )
+            } else if (loading) {
+                CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color(0xFF69D8FF))
+            } else if (!error.isNullOrBlank()) {
+                Column(
+                    Modifier.align(Alignment.Center).padding(28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(Icons.Rounded.CloudOff, null, tint = Color(0xFFFFD37B), modifier = Modifier.size(42.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text("شهر فعلاً در دسترس نیست", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(8.dp))
+                    Text(error.orEmpty(), color = Color(0xFFB8C5D0), style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = {
+                        scope.launch {
+                            loading = true
+                            error = null
+                            val result = api.cityLaunch()
+                            loading = false
+                            if (result.data != null) cityUrl = result.data
+                            else error = result.error ?: "ورود به شهر انجام نشد."
+                        }
+                    }) { Text("تلاش دوباره") }
+                }
+            }
+        }
+    }
+}
