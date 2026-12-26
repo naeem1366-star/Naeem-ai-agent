@@ -1,0 +1,56 @@
+name: EMA Junior Android
+# Build on the latest Junior onboarding, robot WebView, and auth fixes.
+
+on:
+  push:
+    branches: [main, ema-junior-development]
+    paths:
+      - 'ema-junior/android/**'
+      - 'ema-junior/supabase/functions/junior-city-launch/**'
+      - 'ema-junior/supabase/functions/junior-city-ai/**'
+      - '.github/workflows/ema-junior-android.yml'
+  pull_request:
+    paths:
+      - 'ema-junior/android/**'
+      - '.github/workflows/ema-junior-android.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ema-junior-android-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-debug-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '20.0'
+          packages: platform-tools
+      - name: Install Android platform
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Build EMA Junior debug APK
+        uses: gradle/gradle-build-action@v3
+        timeout-minutes: 20
+        with:
+          gradle-version: '8.10.2'
+          arguments: --no-daemon --stacktrace --info -p ema-junior/android assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMA-Junior-debug
+          path: ema-junior/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
