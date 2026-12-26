@@ -2,7 +2,6 @@ package com.ema.junior
 
 import android.graphics.Bitmap
 import android.net.Uri
-import android.webkit.SafeBrowsingResponse
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -10,7 +9,6 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CloudOff
@@ -85,7 +83,7 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
         }
         Box(Modifier.fillMaxSize()) {
             val target = cityUrl
-            if (target != null) {
+            if (target != null && error.isNullOrBlank()) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
@@ -121,10 +119,16 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                                     }
                                 }
                             }
+                            tag = target
                             loadUrl(target)
                         }
                     },
-                    update = { view -> if (view.url.isNullOrBlank() || view.url == "about:blank") view.loadUrl(target) }
+                    update = { view ->
+                        if (view.tag != target) {
+                            view.tag = target
+                            view.loadUrl(target)
+                        }
+                    }
                 )
             } else if (loading) {
                 CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color(0xFF69D8FF))
@@ -145,8 +149,12 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                             error = null
                             val result = api.cityLaunch()
                             loading = false
-                            if (result.data != null) cityUrl = result.data
-                            else error = result.error ?: "ورود به شهر انجام نشد."
+                            if (result.data != null) {
+                                val parsed = runCatching { Uri.parse(result.data) }.getOrNull()
+                                if (parsed?.scheme == "https" && !parsed.host.isNullOrBlank() && parsed.userInfo == null) {
+                                    cityUrl = result.data
+                                } else error = "نشانی امن شهر از سرور دریافت نشد."
+                            } else error = result.error ?: "ورود به شهر انجام نشد."
                         }
                     }) { Text("تلاش دوباره") }
                 }
