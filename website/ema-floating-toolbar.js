@@ -55,9 +55,13 @@ function boot() {
   modelLabel.innerHTML = '<span>مدل</span>';
   model.classList.add("ema-picker-select");
   modelLabel.appendChild(model);
+  const liveLabel = document.createElement("label");
+  liveLabel.className = "ema-picker-field ema-live-picker";
+  liveLabel.innerHTML = '<span>حالت گفتگو</span>';
+  liveLabel.appendChild(chatMode);
   const providerRow = document.createElement("div");
   providerRow.className = "ema-model-row";
-  providerRow.append(providerLabel, modelLabel);
+  providerRow.append(providerLabel, modelLabel, liveLabel);
   const status = document.createElement("div");
   status.className = "ema-toolbar-hint";
   status.setAttribute("aria-live","polite");
@@ -196,11 +200,6 @@ function boot() {
   if (file) actionRow.appendChild(file);
   if (attach) actionRow.appendChild(attach);
   if (mic) actionRow.appendChild(mic);
-  const liveLabel = document.createElement("label");
-  liveLabel.className = "ema-live-control";
-  liveLabel.title = "گفت‌وگوی متنی یا مکالمهٔ صوتی";
-  liveLabel.appendChild(chatMode);
-  actionRow.appendChild(liveLabel);
   if (prompt) actionRow.appendChild(prompt);
   if (send) actionRow.appendChild(send);
   compose.replaceChildren(toolbar,actionRow);
