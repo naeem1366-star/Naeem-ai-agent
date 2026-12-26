@@ -95,16 +95,22 @@ async function agentDetails(id){
 async function createAgent(){
  const title=val("emaAgentTitle"),goal=val("emaAgentGoal"),communicationMode=val("emaAgentMode")||"sequential";
  if(!title||!goal)return toast("عنوان و هدف مأموریت را کامل کن.");
- const modeLabel=communicationMode==="roundtable"?"میزگرد چندایجنتی":"اجرای مرحله‌ای";
- if(!confirm("مأموریت با ایما اینتلیجنت و مدل‌های پولی اجرا می‌شود؛ ممکن است بر اساس مصرف از کیف پول ایما اعتبار کم شود. شیوه همکاری: "+modeLabel+". ادامه می‌دهی؟"))return;
  const idempotency_key=crypto.randomUUID();
  const buttonEl=document.querySelector("#emaToolContent .ema-tool-form .btn");
- if(buttonEl){buttonEl.disabled=true;buttonEl.textContent="در حال آغاز مأموریت…"}
+ const resultBox=$("emaAccountResult");
+ if(buttonEl){buttonEl.disabled=true;buttonEl.textContent="در حال بررسی مدل‌های رایگان…"}
+ if(resultBox)resultBox.textContent="در حال بررسی کاتالوگ زندهٔ ایجنت؛ در این نسخه فقط مسیرهای رایگان مجازند و هیچ کردیتی از کیف پول کم نمی‌شود…";
  try{
+  const catalog=await agentRequest("GET",null,"/models");
+  if(catalog.free_only!==true||catalog.billing!=="none_free_routes_only"||!Array.isArray(catalog.models)||!catalog.models.length){
+   throw new Error("وضعیت رایگان‌بودن موتور از سرور قابل تأیید نیست؛ برای جلوگیری از هزینهٔ ناخواسته، مأموریت شروع نشد.");
+  }
   const d=await agentRequest("POST",{title,goal,autonomy_mode:"supervised",scope:"all",communication_mode:communicationMode,idempotency_key});
-  if(d.task?.id){toast("مأموریت ثبت شد؛ ایما اینتلیجنت کار را آغاز کرده است.");await agentDetails(d.task.id)}
-  else await agent();
- }catch(e){$("emaAccountResult").textContent=e.message}
+  if(d.task?.id){
+   toast("مأموریت با مسیرهای رایگان ثبت شد؛ هیچ کردیتی از کیف پول ایما کسر نمی‌شود.");
+   await agentDetails(d.task.id);
+  }else await agent();
+ }catch(e){if(resultBox)resultBox.textContent=e.message||"ثبت مأموریت ناموفق بود."}
  finally{if(buttonEl){buttonEl.disabled=false;buttonEl.textContent="شروع مأموریت در ایما اینتلیجنت"}}
 }
 async function profile(){try{const d=await api("/v1/memory/profile"),p=d.profile||{};$("emaDisplayName").value=p.display_name||"";$("emaPhone").value=p.phone||"";$("emaAccountResult").textContent="اطلاعات حساب بارگیری شد."}catch(e){$("emaAccountResult").textContent=e.message}}
