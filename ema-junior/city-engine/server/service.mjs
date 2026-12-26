@@ -1,0 +1,285 @@
+import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
+import { store } from './storage.mjs';
+import { planner } from './planner.mjs';
+import { check, number, shape, looks, transform } from './rules.mjs';
+import { phrases, center, CAP, STEP, grid, challenges } from '../shared/city.js';
+const rand = () => randomBytes(32).toString('base64url');
+const digest = (s) => createHash('sha256').update(s).digest();
+const safeKey = (s, actual) => actual && actual.length >= 32 && timingSafeEqual(digest(s), digest(actual));
+const code = (x) => typeof x === 'string' && /^[A-Za-z0-9_-]{1,96}$/.test(x);
+const seconds = (n) => n * 1000;
+function gate(pool, key, max, t = 60000) {
+  const now = Date.now();
+  let b = pool.get(key);
+  if (!b || now >= b.expires) {
+    b = { hits: 0, expires: now + t };
+    pool.set(key, b);
+  }
+  check(++b.hits <= max, 'کمی صبر کن و دوباره امتحان کن.', 429);
+}
+export function service(env = {}) {
+  const onlyApp = env.IMA_MODE === 'app';
+  check(!env.IMA_MODE || ['app', 'demo'].includes(env.IMA_MODE), 'Invalid mode');
+  if (onlyApp) check(env.IMA_APP_KEY?.length >= 32, 'Set IMA_APP_KEY (32+ characters)');
+  const db = store(env.IMA_DB || 'data/ima.sqlite'),
+    ai = planner(env),
+    tokens = new Map(),
+    tickets = new Map(),
+    rates = new Map();
+  const roomKey = (s) => s.room + '#' + s.id;
+  const permit = (s) => ({ build: s.build && !db.lock(s.room), chat: s.chat, ai: s.ai && ai.active });
+  function clean() {
+    const t = Date.now();
+    for (const m of [tokens, tickets, rates]) for (const [k, v] of m) if (v.expires <= t) m.delete(k);
+  }
+  const timer = setInterval(clean, 30000);
+  timer.unref();
+  function get(s) {
+    check(
+      s && tokens.get(s.token) === s && s.expires > Date.now(),
+      'ورود منقضی شد؛ از برنامه دوباره وارد شو.',
+      401,
+    );
+    const a = db.row(s.room, s.id);
+    check(a && !a.banned, 'دسترسی متوقف است.', 403);
+    return a;
+  }
+  function issue(who) {
+    clean();
+    check(tokens.size < 512, 'سرور شلوغ است.', 503);
+    const { room, subject } = who;
+    const u = db.join(room, subject),
+      id = u.id;
+    const { x, z } = center(id);
+    const session = {
+      ...who,
+      token: rand(),
+      id,
+      expires: Date.now() + seconds(4 * 3600),
+      last: Date.now(),
+      pos: { x: x + 0.5, z: z + 6, y: 0, a: 0, car: false, speed: 0 },
+      draft: null,
+    };
+    if (onlyApp) for (const [k, v] of tokens) if (v.room === room && v.id === id) tokens.delete(k);
+    tokens.set(session.token, session);
+    return session;
+  }
+  function snapshot(s, rev) {
+    const now = Date.now(),
+      r = s.room,
+      epoch = db.epoch(r),
+      blocks = db.blocks(r, s.id);
+    const players = [];
+    for (const v of tokens.values())
+      if (
+        v !== s &&
+        v.room === r &&
+        v.id !== s.id &&
+        !blocks.has(v.id) &&
+        v.expires > now &&
+        now - v.last < 11500
+      ) {
+        players.push({
+          id: v.id,
+          ...v.pos,
+          ...(s.chat && v.chat && v.speech && now - v.speech.time < 7000 ? { speech: v.speech } : {}),
+        });
+      }
+    return {
+      now,
+      players,
+      epoch,
+      permissions: permit(s),
+      ...(epoch === rev ? {} : { atlas: db.atlas(r, s.id), me: db.mine(r, s.id) }),
+    };
+  }
+  function init(s) {
+    return { token: s.token, mode: onlyApp ? 'app' : 'demo', ...snapshot(s, -1) };
+  }
+  async function api(path, b, auth, peer = 'local') {
+    check(b && typeof b === 'object' && !Array.isArray(b));
+    if (path === '/launch') {
+      check(onlyApp && safeKey(auth, env.IMA_APP_KEY), 'Backend authorization required.', 403);
+      shape(b, ['room', 'member', 'canBuild', 'canChat', 'allowAI']);
+      check(code(b.room) && code(b.member), 'Use stable opaque member and room IDs.');
+      for (const k of ['canBuild', 'canChat', 'allowAI'])
+        check(b[k] === undefined || typeof b[k] === 'boolean');
+      clean();
+      check(tickets.size < 2048, 'Too many pending launches.', 429);
+      const ticket = rand();
+      tickets.set(ticket, {
+        room: 'app_' + b.room,
+        subject: digest(b.room + '|' + b.member).toString('hex'),
+        build: b.canBuild !== false,
+        chat: b.canChat === true,
+        ai: b.allowAI === true,
+        expires: Date.now() + 60000,
+      });
+      return { ticket, expiresIn: 60 };
+    }
+    if (path === '/admin') {
+      check(safeKey(auth, env.IMA_ADMIN_KEY), 'Admin authorization required.', 403);
+      check(!onlyApp || code(b.room));
+      const r = onlyApp ? 'app_' + b.room : 'demo';
+      const result = db.admin(r, b);
+      if (b.action === 'ban' && b.on)
+        for (const [k, s] of tokens) if (s.room === r && s.id === b.id) tokens.delete(k);
+      return { result };
+    }
+    if (path === '/join') {
+      shape(b, ['ticket']);
+      if (b.ticket !== undefined) {
+        check(onlyApp && code(b.ticket));
+        const ticket = tickets.get(b.ticket);
+        tickets.delete(b.ticket);
+        check(ticket?.expires > Date.now(), 'مجوز ورود استفاده شده یا منقضی است.', 401);
+        return init(issue(ticket));
+      }
+      if (auth) {
+        const s = tokens.get(auth);
+        get(s);
+        s.last = Date.now();
+        return init(s);
+      }
+      check(!onlyApp, 'از حساب خودت در برنامه وارد ایما جونیور شو.', 401);
+      gate(rates, 'join:' + peer, 30);
+      return init(
+        issue({ room: 'demo', subject: rand(), build: true, chat: true, ai: env.IMA_DEMO_AI === '1' }),
+      );
+    }
+    const s = tokens.get(auth),
+      a = get(s),
+      { room: r, id } = s;
+    gate(rates, 'req:' + roomKey(s), 750);
+    if (path === '/logout') {
+      tokens.delete(s.token);
+      return { ok: true };
+    }
+    if (path === '/sync') {
+      if (b.pos) {
+        const { x, z, y, a, car, speed } = shape(b.pos, ['x', 'z', 'y', 'a', 'car', 'speed']);
+        const limit = STEP * (Math.ceil(Math.sqrt(CAP + 4) / 2) + 1);
+        check(
+          [x, z, y, a, speed].every(Number.isFinite) &&
+            typeof car === 'boolean' &&
+            Math.max(Math.abs(x), Math.abs(z)) <= limit &&
+            y >= -1 &&
+            y <= 10 &&
+            Math.abs(a) <= 1e6 &&
+            Math.abs(speed) <= 32,
+        );
+        s.pos = { x, z, y, a, car, speed };
+      }
+      s.last = Date.now();
+      return snapshot(s, b.epoch);
+    }
+    if (path === '/lots') {
+      check(Array.isArray(b.ids) && b.ids.length <= 14);
+      const designs = [];
+      for (const i of new Set(b.ids)) {
+        number(i, 1, CAP);
+        const p = db.row(r, i);
+        if (p && !p.banned) {
+          const { bp, version } = db.mine(r, i);
+          designs.push({ id: i, bp, version });
+        }
+      }
+      return { designs };
+    }
+    gate(rates, 'edit:' + roomKey(s), 100);
+    if (path === '/profile') {
+      shape(b, ['profile']);
+      const p = looks(JSON.parse(a.look), b.profile);
+      db.dress(r, id, p);
+      return snapshot(s, -1);
+    }
+    if (path === '/say') {
+      check(s.chat, 'گفت‌وگو غیرفعال است.', 403);
+      number(b.line, 0, phrases.length - 1);
+      gate(rates, 'say:' + roomKey(s), 2, 3600);
+      s.speech = { line: b.line, time: Date.now() };
+      return { speech: s.speech };
+    }
+    if (path === '/reaction') {
+      if (b.kind === 'flag') gate(rates, 'reports:' + roomKey(s), 4);
+      db.react(r, id, b.target, b.kind, b.on, b.reason);
+      return snapshot(s, -1);
+    }
+    check(['/plan', '/commit', '/undo', '/redo'].includes(path), 'مسیر پیدا نشد.', 404);
+    check(permit(s).build, 'ساخت در این لحظه بسته است.', 403);
+    check(b.plot === id, 'تنها در زمین خودت می‌توانی بسازی.', 403);
+    check(b.version === a.version, 'زمین عوض شده؛ دوباره تلاش کن.', 409);
+    if (path === '/plan') {
+      gate(rates, 'plan:' + roomKey(s), 36);
+      shape(b, ['plot', 'version', 'text', 'point', 'selected', 'op', 'strict', 'remix']);
+      check(!s.busy, 'پیش‌نمایش قبلی هنوز آماده نیست.', 409);
+      s.busy = true;
+      try {
+        if (b.text && permit(s).ai) {
+          gate(rates, 'allAI', 80);
+          gate(rates, 'model:' + roomKey(s), 12);
+        }
+        let candidate;
+        if (b.remix !== undefined) {
+          shape(b, ['plot', 'version', 'remix']);
+          const source = number(b.remix, 1, CAP);
+          const owner = db.row(r, source);
+          check(
+            source !== id && owner && !owner.banned && !db.blocks(r, id).has(source),
+            'چالش این شهروند در دسترس نیست.',
+            403,
+          );
+          const shared = db.mine(r, source).bp;
+          const playable = shared.items.filter((o) => challenges.includes(o.kind));
+          check(playable.length && playable.length <= 10, 'برای کپی، بازی باید ۱ تا ۱۰ هدف داشته باشد.');
+          const boosts = shared.items.filter((o) => ['boost', 'pad'].includes(o.kind));
+          const take = playable.concat(boosts.slice(0, 10 - playable.length));
+          const parts = take.map((o) => ({
+            kind: o.kind,
+            color: o.color,
+            scale: o.scale,
+            turn: o.turn,
+            dx: Math.round(o.x),
+            dz: Math.round(o.z),
+          }));
+          candidate = {
+            ...transform(
+              db.mine(r, id).bp,
+              { action: 'add', parts, rule: shared.rule },
+              { x: 0, z: 0 },
+              null,
+              false,
+            ),
+            engine: 'remix',
+          };
+        } else candidate = await ai.make(db.mine(r, id).bp, b, s.ai);
+        const current = get(s);
+        check(current.version === a.version && permit(s).build, 'زمین تغییر کرده است.', 409);
+        s.draft = { token: rand(), version: a.version, expires: Date.now() + 120000, bp: candidate.bp };
+        return { ...candidate, ticket: s.draft.token };
+      } finally {
+        s.busy = false;
+      }
+    }
+    shape(b, path === '/commit' ? ['plot', 'version', 'ticket'] : ['plot', 'version']);
+    if (path === '/commit')
+      check(
+        s.draft &&
+          s.draft.version === a.version &&
+          s.draft.token === b.ticket &&
+          s.draft.expires > Date.now(),
+        'پیش‌نمایش منقضی شده. دوباره طرح بگیر.',
+        409,
+      );
+    db.publish(r, id, a.version, path.slice(1), s.draft?.bp);
+    s.draft = null;
+    return snapshot(s, -1);
+  }
+  return {
+    api,
+    close() {
+      clearInterval(timer);
+      db.close();
+    },
+  };
+}
