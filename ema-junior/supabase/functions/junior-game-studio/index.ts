@@ -360,7 +360,52 @@ const admin = createClient(url, service, { auth: { persistSession: false, autoRe
    if (updateError) return reply({ error: "project_save_failed" }, 500);
   }
   const { error: versionError } = await admin.from("junior_game_versions").insert({ project_id: projectId, user_id: user.id, version_no: nextVersion, prompt, html, summary: generated.summary });
-  if (versionError) return reply({ error: "project_version_save_failed" }, 500);
+  if (versionError) {
+   if (action === "generate") {
+    await admin.from("junior_game_projects").delete().eq("id", projectId).eq("user_id", user.id);
+   } else if (project) {
+    await admin.from("junior_game_projects").update({
+     title: String(project.title ?? "بازی من"),
+     prompt: String(project.prompt ?? ""),
+     current_version: Number(project.current_version ?? Math.max(1, nextVersion - 1)),
+     updated_at: new Date().toISOString()
+    }).eq("id", projectId).eq("user_id", user.id);
+   }
+   return reply({ error: "project_version_save_failed" }, 500);
+  }
+
+  // Charge only after the complete game version is safely stored. The database RPC
+  // locks the wallet row and uses a project/version idempotency key to prevent double charging.
+  const creditCost = action === "generate" ? 70 : 30;
+  const charge = await admin.rpc("junior_charge_game_credits", {
+   p_user_id: user.id,
+   p_credits: creditCost,
+   p_project_id: projectId,
+   p_version_no: nextVersion,
+   p_action: action
+  });
+  const chargeResult = charge.data as Record<string, unknown> | null;
+  if (charge.error || chargeResult?.ok !== true) {
+   if (action === "generate") {
+    await admin.from("junior_game_projects").delete().eq("id", projectId).eq("user_id", user.id);
+   } else {
+    await admin.from("junior_game_versions").delete().eq("project_id", projectId).eq("user_id", user.id).eq("version_no", nextVersion);
+    if (project) {
+     await admin.from("junior_game_projects").update({
+      title: String(project.title ?? "بازی من"),
+      prompt: String(project.prompt ?? ""),
+      current_version: Number(project.current_version ?? Math.max(1, nextVersion - 1)),
+      updated_at: new Date().toISOString()
+     }).eq("id", projectId).eq("user_id", user.id);
+    }
+   }
+   const balance = Number(chargeResult?.balance_credits ?? 0);
+   if (chargeResult?.error === "insufficient_credits") {
+    return reply({ error: "insufficient_credits", balance_credits: balance, required_credits: creditCost }, 402);
+   }
+   console.error("junior-game-studio credit_charge_failed", JSON.stringify({ action, project_id: projectId, version_no: nextVersion, rpc_error: charge.error?.message ?? null }));
+   return reply({ error: "credit_charge_failed" }, 500);
+  }
   await admin.from("junior_game_usage_events").insert({ user_id: user.id, action });
   const { data: versions } = await admin.from("junior_game_versions").select("version_no,prompt,summary,created_at").eq("project_id", projectId).eq("user_id", user.id).order("version_no", { ascending: false }).limit(12);
   return reply({ project_id: projectId, title: generated.title, summary: generated.summary, version_no: nextVersion, html, versions: versions ?? [], model: providerResult.model, provider: providerResult.provider, fallback_reason: providerResult.groq_fallback_reason ?? null });
