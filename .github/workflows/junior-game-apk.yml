@@ -1,95 +1,141 @@
 name: Build standalone EMA Junior game APK
 on:
+  schedule:
+    - cron: '*/5 * * * *'
   workflow_dispatch:
     inputs:
-      job_id: { required: true, type: string }
-      callback_token: { required: true, type: string }
-      callback_url: { required: true, type: string }
-      source_url: { required: true, type: string }
-      apk_upload_url: { required: true, type: string }
-      keystore_download_url: { required: false, type: string }
-      keystore_upload_url: { required: false, type: string }
-      keystore_password: { required: true, type: string }
-      app_label: { required: true, type: string }
-      package_id: { required: true, type: string }
-      version_code: { required: true, type: string }
+      job_id:
+        description: Optional queued APK build ID
+        required: false
+        type: string
 
 permissions:
   contents: read
+
+concurrency:
+  group: junior-game-apk-worker
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - name: Mask signing credentials
+      - name: Claim next queued APK build
+        id: claim
         shell: bash
+        env:
+          SUPABASE_URL: https://slfvjrekgomgilbbiyed.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          REQUESTED_JOB_ID: ${{ inputs.job_id }}
         run: |
-          echo "::add-mask::${{ inputs.keystore_password }}"
-          echo "::add-mask::${{ inputs.callback_token }}"
-          echo "::add-mask::${{ inputs.source_url }}"
-          echo "::add-mask::${{ inputs.apk_upload_url }}"
-          echo "::add-mask::${{ inputs.keystore_upload_url }}"
-          echo "::add-mask::${{ inputs.keystore_download_url }}"
-      - uses: actions/checkout@v4
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::error::Missing GitHub Actions secret SUPABASE_SERVICE_ROLE_KEY"
+            exit 1
+          fi
+          HEADERS=(-H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H "Content-Type: application/json" -H "Prefer: return=representation")
+          if [ -n "$REQUESTED_JOB_ID" ]; then
+            JOB_ID="$REQUESTED_JOB_ID"
+          else
+            QUEUE=$(curl --fail --silent --show-error "${SUPABASE_URL}/rest/v1/junior_game_apk_builds?status=eq.queued&select=id&order=created_at.asc&limit=1" "${HEADERS[@]}")
+            JOB_ID=$(echo "$QUEUE" | jq -r '.[0].id // empty')
+          fi
+          if [ -z "$JOB_ID" ]; then
+            echo "No queued game APK builds."
+            echo "job_id=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          CLAIM=$(curl --fail --silent --show-error -X PATCH "${SUPABASE_URL}/rest/v1/junior_game_apk_builds?id=eq.$JOB_ID&status=eq.queued" "${HEADERS[@]}" --data '{"status":"building","updated_at":"'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"}')
+          ROW=$(curl --fail --silent --show-error "${SUPABASE_URL}/rest/v1/junior_game_apk_builds?id=eq.$JOB_ID&status=eq.building&select=id,source_path,apk_path,keystore_path,keystore_password,app_label,package_id,version_code&limit=1" -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY")
+          if [ "$(echo "$ROW" | jq 'length')" -eq 0 ]; then
+            echo "This APK job was already claimed or does not exist."
+            echo "job_id=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "job_id=$JOB_ID" >> "$GITHUB_OUTPUT"
+          for field in source_path apk_path keystore_path keystore_password app_label package_id version_code; do
+            value=$(echo "$ROW" | jq -r ".[0].$field // empty")
+            echo "$field=$value" >> "$GITHUB_OUTPUT"
+          done
+          echo "::add-mask::$(echo "$ROW" | jq -r '.[0].keystore_password')"
+      - name: Checkout
+        if: steps.claim.outputs.job_id != ''
+        uses: actions/checkout@v4
         with:
           ref: ema-junior-development
-      - uses: actions/setup-java@v4
+      - name: Set up Java
+        if: steps.claim.outputs.job_id != ''
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - name: Set up Android SDK
+        if: steps.claim.outputs.job_id != ''
+        uses: android-actions/setup-android@v3
         with:
           cmdline-tools-version: '20.0'
           packages: platform-tools
       - name: Install Android platform
+        if: steps.claim.outputs.job_id != ''
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - name: Prepare game and signing key
-        shell: bash
+      - name: Download game and signing key
+        if: steps.claim.outputs.job_id != ''
         env:
-          SOURCE_URL: ${{ inputs.source_url }}
-          KEYSTORE_DOWNLOAD_URL: ${{ inputs.keystore_download_url }}
-          KEYSTORE_UPLOAD_URL: ${{ inputs.keystore_upload_url }}
-          KEYSTORE_PASSWORD: ${{ inputs.keystore_password }}
+          SUPABASE_URL: https://slfvjrekgomgilbbiyed.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SOURCE_PATH: ${{ steps.claim.outputs.source_path }}
+          KEYSTORE_PATH: ${{ steps.claim.outputs.keystore_path }}
+          KEYSTORE_PASSWORD: ${{ steps.claim.outputs.keystore_password }}
         run: |
           mkdir -p ema-junior/game-apk-template/app/src/main/assets/game
-          curl --fail --location --silent --show-error "$SOURCE_URL" -o ema-junior/game-apk-template/app/src/main/assets/game/index.html
+          AUTH=(-H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY")
+          curl --fail --location --silent --show-error "${SUPABASE_URL}/storage/v1/object/junior-game-builds/$SOURCE_PATH" "${AUTH[@]}" -o ema-junior/game-apk-template/app/src/main/assets/game/index.html
           test -s ema-junior/game-apk-template/app/src/main/assets/game/index.html
-          if [ -n "$KEYSTORE_DOWNLOAD_URL" ]; then
-            curl --fail --location --silent --show-error "$KEYSTORE_DOWNLOAD_URL" -o game.keystore
-          else
+          KEY_URL="${SUPABASE_URL}/storage/v1/object/junior-game-builds/$KEYSTORE_PATH"
+          KEY_STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" "$KEY_URL" "${AUTH[@]}")
+          if [ "$KEY_STATUS" = "200" ]; then
+            curl --fail --location --silent --show-error "$KEY_URL" "${AUTH[@]}" -o game.keystore
+          elif [ "$KEY_STATUS" = "404" ]; then
             keytool -genkeypair -v -keystore game.keystore -alias ema-game -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" -dname "CN=EMA Junior Game"
-            curl --fail --silent --show-error -X PUT -H "Content-Type: application/octet-stream" -H "x-upsert: true" --data-binary @game.keystore "$KEYSTORE_UPLOAD_URL"
+            curl --fail --silent --show-error -X POST -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H "Content-Type: application/octet-stream" -H "x-upsert: true" --data-binary @game.keystore "${SUPABASE_URL}/storage/v1/object/junior-game-builds/$KEYSTORE_PATH"
+          else
+            echo "Unable to retrieve signing key; storage returned HTTP $KEY_STATUS"
+            exit 1
           fi
           test -s game.keystore
-      - name: Build signed game APK
+      - name: Build signed standalone APK
+        if: steps.claim.outputs.job_id != ''
         uses: gradle/gradle-build-action@v3
         timeout-minutes: 18
         env:
-          GAME_PACKAGE_ID: ${{ inputs.package_id }}
-          GAME_APP_LABEL: ${{ inputs.app_label }}
-          GAME_VERSION_CODE: ${{ inputs.version_code }}
+          GAME_PACKAGE_ID: ${{ steps.claim.outputs.package_id }}
+          GAME_APP_LABEL: ${{ steps.claim.outputs.app_label }}
+          GAME_VERSION_CODE: ${{ steps.claim.outputs.version_code }}
           GAME_KEYSTORE_FILE: ${{ github.workspace }}/game.keystore
-          GAME_KEYSTORE_PASSWORD: ${{ inputs.keystore_password }}
+          GAME_KEYSTORE_PASSWORD: ${{ steps.claim.outputs.keystore_password }}
           GAME_KEY_ALIAS: ema-game
         with:
           gradle-version: '8.10.2'
           arguments: --no-daemon --stacktrace -p ema-junior/game-apk-template assembleRelease
       - name: Upload standalone APK
+        id: upload
+        if: steps.claim.outputs.job_id != ''
         env:
-          APK_UPLOAD_URL: ${{ inputs.apk_upload_url }}
+          SUPABASE_URL: https://slfvjrekgomgilbbiyed.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          APK_PATH: ${{ steps.claim.outputs.apk_path }}
         run: |
-          APK_PATH="ema-junior/game-apk-template/app/build/outputs/apk/release/app-release.apk"
-          test -s "$APK_PATH"
-          curl --fail --silent --show-error -X PUT -H "Content-Type: application/vnd.android.package-archive" -H "x-upsert: true" --data-binary @"$APK_PATH" "$APK_UPLOAD_URL"
-      - name: Report build result
-        if: always()
+          FILE="ema-junior/game-apk-template/app/build/outputs/apk/release/app-release.apk"
+          test -s "$FILE"
+          curl --fail --silent --show-error -X POST -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H "Content-Type: application/vnd.android.package-archive" -H "x-upsert: true" --data-binary @"$FILE" "${SUPABASE_URL}/storage/v1/object/junior-game-builds/$APK_PATH"
+      - name: Save final build status
+        if: always() && steps.claim.outputs.job_id != ''
         env:
-          CALLBACK_URL: ${{ inputs.callback_url }}
-          CALLBACK_TOKEN: ${{ inputs.callback_token }}
-          JOB_ID: ${{ inputs.job_id }}
-          RESULT: ${{ job.status }}
+          SUPABASE_URL: https://slfvjrekgomgilbbiyed.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          JOB_ID: ${{ steps.claim.outputs.job_id }}
+          BUILD_STATUS: ${{ job.status }}
         run: |
-          if [ "$RESULT" = "success" ]; then STATE=completed; else STATE=failed; fi
-          BODY=$(jq -n --arg action complete --arg job_id "$JOB_ID" --arg callback_token "$CALLBACK_TOKEN" --arg status "$STATE" --arg error_message "APK build workflow: $RESULT" '{action:$action,job_id:$job_id,callback_token:$callback_token,status:$status,error_message:$error_message}')
-          curl --fail --silent --show-error -X POST -H "Content-Type: application/json" -d "$BODY" "$CALLBACK_URL"
+          if [ "$BUILD_STATUS" = "success" ]; then STATE=completed; else STATE=failed; fi
+          BODY=$(jq -n --arg status "$STATE" --arg updated_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg error_message "APK build workflow: $BUILD_STATUS" '{status:$status,updated_at:$updated_at,completed_at:$updated_at,error_message:(if $status=="failed" then $error_message else null end)}')
+          curl --fail --silent --show-error -X PATCH "${SUPABASE_URL}/rest/v1/junior_game_apk_builds?id=eq.$JOB_ID" -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H "Content-Type: application/json" --data "$BODY"
