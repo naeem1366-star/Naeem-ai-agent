@@ -251,12 +251,14 @@ const admin = createClient(url, service, { auth: { persistSession: false, autoRe
   if (!hardened) return reply({ error: "project_version_not_repairable" }, 422);
   currentHtml = hardened;
  } else if (action !== "generate") return reply({ error: "invalid_action" }, 400);
+ const councilContext = safePrompt(body.council_context ?? "");
  const userInstruction = action === "generate"
   ? "Build the complete requested game. The acceptance requirements are mandatory; do not return a simplified substitute.\\nGenre: " + genre + "\\nDimension: " + dimension + "\\nUser brief: " + prompt + "\\nDesign a coherent game world and implement the requested mechanics as working code. For 3D, visible perspective 3D gameplay is mandatory; for 2D, a richly illustrated Canvas game is mandatory."
   : "Revise the existing complete game according to the instruction. Preserve working features unless asked to change them. Return the entire updated HTML document, not a patch.\nRevision instruction: " + prompt + "\nCurrent complete HTML:\n" + currentHtml;
  try {
   const fallbackTitle = action === "revise" ? String(project?.title ?? "بازی من") : prompt.slice(0, 50);
-  const messages = [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: userInstruction }];
+  const councilAddition = councilContext ? "\\n\\nMULTI-AGENT DESIGN COUNCIL DELIVERABLES (use these as requirements, reconcile contradictions, and implement them):\\n" + councilContext : "";
+  const messages = [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: userInstruction + councilAddition }];
   let providerResult: {content:string;model:string;provider:string;groq_fallback_reason?:string};
   try { providerResult = await requestCompletion(messages, action === "generate" ? 0.35 : 0.2, 7000); }
   catch (error) {
