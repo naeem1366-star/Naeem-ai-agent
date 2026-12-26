@@ -113,7 +113,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
             }
             apkStatus = "در حال بسته‌بندی بازی و ساخت فایل نصب اندروید…"
             var finished = false
-            repeat(120) {
+            for (attempt in 0 until 120) {
                 delay(5000)
                 val checked = api.gameApk("status", JSONObject().put("job_id", jobId))
                 val job = checked.data?.optJSONObject("job")
@@ -130,13 +130,13 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                             apkStatus = ""
                         }
                         finished = true
-                        return@repeat
+                        break
                     }
                     "failed" -> {
                         error = job.optString("error_message").ifBlank { "ساخت APK ناموفق بود." }
                         apkStatus = ""
                         finished = true
-                        return@repeat
+                        break
                     }
                 }
                 if (!finished) apkStatus = "ساخت APK ادامه دارد؛ لازم نیست صفحه را باز نگه داری."
