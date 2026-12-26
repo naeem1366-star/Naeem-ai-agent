@@ -222,8 +222,9 @@ private fun JuniorApp(auth: AuthRepository) {
 
     val backTarget = when (page) {
         "lesson" -> "academy"
+        "maker3d" -> "maker"
         "profile" -> profileReturnPage
-        "academy", "nature", "missions", "community", "rewards", "maker", "skills", "home", "chat" -> "mentor"
+        "academy", "nature", "missions", "community", "rewards", "maker", "maker3d", "skills", "home", "chat" -> "mentor"
         "wallet" -> "mentor"
         "profileSetup" -> "profileSetup"
         "login", "signup", "recover" -> "login"
@@ -248,7 +249,7 @@ private fun JuniorApp(auth: AuthRepository) {
             Box(Modifier.fillMaxSize().padding(padding)) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Column(
-                Modifier.fillMaxSize().then(if (page in listOf("maker", "wallet", "mentor", "chat")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("maker", "wallet")) Modifier else if (page == "mentor" || page == "chat") Modifier else if (page == "home") Modifier.padding(horizontal = 8.dp) else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "chat", "maker", "wallet")) 4.dp else 18.dp),
+                Modifier.fillMaxSize().then(if (page in listOf("maker", "maker3d", "wallet", "mentor", "chat")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("maker", "maker3d", "wallet")) Modifier else if (page == "mentor" || page == "chat") Modifier else if (page == "home") Modifier.padding(horizontal = 8.dp) else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "chat", "maker", "maker3d", "wallet")) 4.dp else 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (page in listOf("academy", "missions", "community", "rewards", "profile", "skills", "family")) {
@@ -483,7 +484,8 @@ private fun JuniorApp(auth: AuthRepository) {
                     )
                     "rewards" -> JuniorRewardsScreen(wallet = rewardsData, loading = rewardsLoading, error = rewardsError)
                     "wallet" -> JuniorWalletScreen(api = juniorApi, onBack = { page = "home" })
-                    "maker" -> JuniorGameStudioScreen(api = juniorApi, onBack = { page = "mentor" })
+                    "maker" -> JuniorGameStudioScreen(api = juniorApi, onBack = { page = "mentor" }, onOpenGameMaker3D = { page = "maker3d" })
+                    "maker3d" -> GameMaker3DScreen(api = juniorApi, onBack = { page = "maker" })
                     "skills" -> JuniorSkillsScreen(onBack = { page = "mentor" })
                     "profile" -> ProfileScreen(
                         email = email,
