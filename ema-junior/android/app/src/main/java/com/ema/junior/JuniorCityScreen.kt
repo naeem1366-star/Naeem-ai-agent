@@ -111,7 +111,7 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                                     return uri.scheme != "https" || uri.host != Uri.parse(target).host
                                 }
                                 override fun onReceivedError(
-                                    view: WebView?, request: WebResourceRequest?, errorCode: Int, description: String?
+                                    view: WebView?, request: WebResourceRequest?, error: android.webkit.WebResourceError?
                                 ) {
                                     if (request?.isForMainFrame == true) {
                                         pageLoading = false
