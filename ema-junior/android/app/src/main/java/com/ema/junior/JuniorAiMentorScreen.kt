@@ -100,44 +100,44 @@ fun JuniorAiMentorScreen(
         // Slim, fixed shortcut strip. Icon-only controls keep the chat clear and tappable.
         Surface(
             modifier = Modifier.align(Alignment.BottomCenter)
-                .widthIn(max = 190.dp).padding(bottom = 88.dp)
-                .height(42.dp).zIndex(3f),
+                 .widthIn(max = 164.dp).padding(bottom = 88.dp)
+                .height(36.dp).zIndex(10f),
             shape = RoundedCornerShape(22.dp),
             color = Color(0xF018202A),
             border = BorderStroke(1.dp, Color(0x665D7894)),
             shadowElevation = 12.dp
         ) {
             Row(
-                Modifier.fillMaxSize().padding(horizontal = 5.dp),
+                Modifier.fillMaxSize().padding(horizontal = 4.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
                     onClick = { toolsOpen = false; onNavigate("city") },
                     shape = CircleShape, color = Color(0x332D83B8),
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(28.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.LocationCity, "ورود به شهر ایما", tint = JuniorSky, modifier = Modifier.size(19.dp))
+                        Icon(Icons.Rounded.LocationCity, "ورود به شهر ایما", tint = JuniorSky, modifier = Modifier.size(16.dp))
                     }
                 }
                 Surface(
                     onClick = { toolsOpen = false; onNavigate("maker") },
                     shape = CircleShape, color = Color(0x334D9A76),
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(28.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.SportsEsports, "بازی‌ساز", tint = JuniorGold, modifier = Modifier.size(19.dp))
+                        Icon(Icons.Rounded.SportsEsports, "بازی‌ساز", tint = JuniorGold, modifier = Modifier.size(16.dp))
                     }
                 }
                 Surface(
                     onClick = { toolsOpen = !toolsOpen },
                     shape = CircleShape, color = Color(0xFF5146B8),
                     border = BorderStroke(1.dp, Color(0x99E7D7FF)),
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(28.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Add, "ابزارها", tint = Color.White, modifier = Modifier.size(21.dp))
+                        Icon(Icons.Rounded.Add, "ابزارها", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -147,7 +147,7 @@ fun JuniorAiMentorScreen(
             visible = toolsOpen,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 138.dp).zIndex(4f)
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 132.dp).zIndex(11f)
         ) {
             Surface(
                 shape = RoundedCornerShape(26.dp),
@@ -266,16 +266,16 @@ fun JuniorAiMentorScreen(
             }
             Surface(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, bottom = 148.dp)
-                    .height(224.dp).zIndex(1f),
-                color = Color(0xF20A1018),
+                    .padding(start = 14.dp, end = 14.dp, bottom = 130.dp)
+                    .heightIn(min = 150.dp, max = 270.dp).zIndex(1f),
+                color = Color(0xFA070C12),
                 shape = RoundedCornerShape(20.dp),
                 border = BorderStroke(1.dp, Color(0x665E7892))
             ) {
                 LazyColumn(
                     state = chatListState,
                     modifier = Modifier.fillMaxSize().padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Top),
                     reverseLayout = false
                 ) {
                     items(messages.takeLast(30)) { message ->
@@ -295,7 +295,7 @@ fun JuniorAiMentorScreen(
 
         if (!error.isNullOrBlank()) {
             Surface(
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 150.dp, start = 18.dp, end = 18.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 132.dp, start = 18.dp, end = 18.dp).zIndex(9f),
                 color = Color(0xE65B2848), shape = RoundedCornerShape(14.dp)
             ) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
