@@ -107,7 +107,7 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                                     val isCityDocument = request.isForMainFrame &&
                                         uri.scheme == "https" &&
                                         uri.host == base.host &&
-                                        (uri.path == base.path || uri.path == base.path.trimEnd('/') + "/index.html")
+                                        (uri.path == base.path || uri.path == base.path.orEmpty().trimEnd('/') + "/index.html")
                                     if (!isCityDocument) return null
                                     return try {
                                         val connection = java.net.URL(uri.toString()).openConnection() as java.net.HttpURLConnection
