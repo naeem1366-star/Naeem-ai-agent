@@ -43,7 +43,7 @@ Deno.serve(async(req:Request)=>{
    const {error:insertKeyError}=await admin.from("junior_game_apk_signing").insert({project_id:projectId,user_id:user.id,keystore_path:keystorePath,keystore_password:keystorePassword,key_alias:"ema-game"});
    if(insertKeyError)return reply({error:"apk_signing_key_record_failed"},500);
   }
-  const appLabel=(String(project.title??"بازی ایما").replace(/[^A-Za-z0-9\u0600-\u06FF\s._-]/g,"").trim().slice(0,38)||"بازی ایما");
+  const appLabel=(String(project.title??"بازی ایما").replace(/[^A-Za-z0-9\u0600-\u06FF\s._-]/g,"").replace(/\s+/g," ").trim().slice(0,38)||"بازی ایما");
   const packageId="com.ema.junior.game.g"+projectId.replace(/-/g,"").slice(0,12);
   const {data:job,error:jobError}=await admin.from("junior_game_apk_builds").insert({
    id:jobId,user_id:user.id,project_id:projectId,version_no:versionNo,status:"queued",
