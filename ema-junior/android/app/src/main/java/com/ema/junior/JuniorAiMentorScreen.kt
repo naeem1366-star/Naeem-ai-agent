@@ -94,9 +94,8 @@ fun JuniorAiMentorScreen(
             )
         )
 
-        // One unified colorful toolbar on the left replaces the old gray rail and duplicate handles.
+        // Each shortcut now has its own destination; only the menu button opens the full list.
         Surface(
-            onClick = { toolsOpen = !toolsOpen },
             modifier = Modifier.align(Alignment.CenterEnd).padding(start = 8.dp).size(width = 52.dp, height = 218.dp),
             shape = RoundedCornerShape(27.dp),
             color = Color(0xE83B3478),
@@ -104,15 +103,45 @@ fun JuniorAiMentorScreen(
             shadowElevation = 18.dp
         ) {
             Column(
-                Modifier.fillMaxSize().padding(vertical = 11.dp),
+                Modifier.fillMaxSize().padding(vertical = 9.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceEvenly
             ) {
-                Icon(Icons.Rounded.Menu, "باز کردن منوی ایما", tint = Color.White, modifier = Modifier.size(24.dp))
+                Surface(
+                    onClick = { toolsOpen = !toolsOpen },
+                    shape = CircleShape,
+                    color = Color(0x664B83C9),
+                    modifier = Modifier.size(39.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Menu, "باز کردن منوی ایما", tint = Color.White, modifier = Modifier.size(23.dp))
+                    }
+                }
                 HorizontalDivider(color = Color(0x88E7D7FF), modifier = Modifier.padding(horizontal = 9.dp))
-                Icon(Icons.Rounded.AutoAwesome, null, tint = JuniorGold, modifier = Modifier.size(23.dp))
-                Icon(Icons.Rounded.Extension, null, tint = JuniorSky, modifier = Modifier.size(23.dp))
-                Icon(Icons.Rounded.Palette, null, tint = JuniorPink, modifier = Modifier.size(23.dp))
+                Surface(
+                    onClick = { toolsOpen = false; onNavigate("academy") },
+                    shape = CircleShape, color = Color.Transparent, modifier = Modifier.size(39.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.AutoAwesome, "آموزش", tint = JuniorGold, modifier = Modifier.size(23.dp))
+                    }
+                }
+                Surface(
+                    onClick = { toolsOpen = false; onNavigate("maker") },
+                    shape = CircleShape, color = Color.Transparent, modifier = Modifier.size(39.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Extension, "بازی‌ساز", tint = JuniorSky, modifier = Modifier.size(23.dp))
+                    }
+                }
+                Surface(
+                    onClick = { toolsOpen = false; onNavigate("skills") },
+                    shape = CircleShape, color = Color.Transparent, modifier = Modifier.size(39.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Palette, "مهارت‌ها", tint = JuniorPink, modifier = Modifier.size(23.dp))
+                    }
+                }
             }
         }
 
@@ -196,7 +225,7 @@ fun JuniorAiMentorScreen(
             ) {
                 // Transparent half-body portrait: keep Nik and both hands visible, with no circular frame.
                 Box(
-                    modifier = Modifier.size(width = 92.dp, height = 116.dp).graphicsLayer {
+                    modifier = Modifier.size(width = 108.dp, height = 100.dp).graphicsLayer {
                         scaleX = avatarScale
                         scaleY = avatarScale
                         rotationZ = avatarTilt
