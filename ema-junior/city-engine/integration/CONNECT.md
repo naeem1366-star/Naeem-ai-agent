@@ -11,46 +11,24 @@
 - تابع ورود: `/functions/v1/junior-city-launch`
 - تابع هوش مصنوعی شهر: `/functions/v1/junior-city-ai`
 
-### متغیرهای میزبان شهر
+## معماری استقرار انتخاب‌شده: فقط Supabase
 
-این متغیرها فقط روی میزبان Node سرور شهر تنظیم می‌شوند؛ هیچ‌کدام را داخل APK یا فایل‌های عمومی قرار نده:
+برای این پروژه میزبان Node جداگانه و دیسک دائمی Render استفاده نمی‌شود. تصمیم نهایی این است که:
 
-```text
-IMA_MODE=app
-IMA_APP_KEY=<same secret as Supabase IMA_CITY_APP_KEY>
-IMA_PUBLIC_ORIGIN=https://<your-city-host>
-IMA_API_ORIGIN=https://<your-city-host>
-IMA_DB=/var/lib/ema-city/ima.sqlite
-IMA_AI_URL=https://slfvjrekgomgilbbiyed.supabase.co/functions/v1/junior-city-ai
-IMA_AI_MODEL=openai/gpt-oss-20b
-IMA_AI_KEY=<same server-only secret as Supabase IMA_CITY_APP_KEY>
-IMA_ADMIN_KEY=<a different random secret for administrators>
-PORT=5180
-HOST=0.0.0.0
-```
+- داده‌های ماندگار شهر در PostgreSQL همین پروژه، در schema خصوصی `private` ذخیره شوند.
+- نشست‌ها، بلیت‌های یک‌بارمصرف و محدودیت درخواست‌ها هم در دیتابیس نگهداری شوند؛ بنابراین با خاموش‌شدن یا جابه‌جایی یک نمونهٔ Edge Function از بین نمی‌روند.
+- API شهر به‌صورت Supabase Edge Function اجرا شود و فایل‌های وب شهر از Supabase Storage با CDN ارائه شوند.
+- کلیدهای سرویس و دسترسی دیتابیس فقط در محیط سرور/Edge Function بمانند؛ هرگز داخل APK یا JavaScript مرورگر قرار نگیرند.
+- ورود همچنان از حساب فعلی اپ و تابع `junior-city-launch` انجام می‌شود؛ حساب یا رمز دوم ساخته نمی‌شود.
 
-`IMA_APP_KEY` و `IMA_AI_KEY` باید با secret سمت سرور `IMA_CITY_APP_KEY` در Supabase یکسان باشند. `IMA_ADMIN_KEY` حتماً جدا و تصادفی باشد. مسیر `IMA_DB` باید روی دیسک ماندگار میزبان باشد؛ دیسک موقت کانتینر برای بانک اطلاعاتی اصلی قابل قبول نیست.
+### وضعیت پیاده‌سازی
 
-### متغیرهای Supabase Edge Function
+- مهاجرت `20261226172103_ema_junior_city_persistent_storage.sql` روی پروژهٔ `slfvjrekgomgilbbiyed` اعمال و در مخزن ثبت شده است.
+- هشت جدول خصوصی شهر ایجاد شده و RLS برای همه فعال است.
+- تابع فعلی `junior-city-launch` هنوز به نشانی قدیمی `IMA_CITY_ORIGIN` وابسته است. تا زمان تکمیل و استقرار Edge Function جدید و انتقال فایل‌های وب به Storage، شهر آنلاین و قابل ورود نیست.
+- پس از آماده‌شدن API جدید، تابع ورود به آن متصل می‌شود و تنظیمات قدیمی میزبان Node حذف خواهند شد.
 
-در تنظیمات Secrets همان پروژه:
-- `IMA_CITY_ORIGIN`: همان نشانی HTTPS میزبان شهر، بدون مسیر اضافی.
-- `IMA_CITY_APP_KEY`: کلید تصادفی حداقل ۳۲ نویسه، مطابق دو متغیر سمت سرور بالا.
-- `GROQ_API_KEY`: کلید خصوصی Groq؛ فقط در Supabase.
-- `CLOUDFLARE_GROQ_GATEWAY_URL`: اختیاری؛ نشانی پایهٔ AI Gateway با قالب `https://gateway.ai.cloudflare.com/v1/<account_id>/<gateway_id>/groq`. اگر تنظیم شود، درخواست اول از Cloudflare AI Gateway عبور می‌کند و در صورت خطای Gateway، مسیر مستقیم Groq امتحان می‌شود.
-
-تابع `junior-city-ai` در حال حاضر فعال است و از خروجی سازگار با Chat Completions استفاده می‌کند. کلید Groq و کلیدهای سرور هرگز به WebView، JavaScript شهر یا APK فرستاده نمی‌شوند. اگر Gateway تنظیم نشده باشد، درخواست به Groq مستقیم می‌رود.
-
-### جریان نهایی درخواست
-
-1. کودک با همان حساب فعلی ایما جونیور وارد می‌شود.
-2. اپ `junior-city-launch` را با JWT همان نشست صدا می‌زند.
-3. تابع، حساب فعال را بررسی می‌کند و برای `room=main` و شناسهٔ پایدار عضو، بلیت کوتاه‌عمر صادر می‌کند.
-4. WebView داخل اپ، شهر را روی HTTPS باز می‌کند؛ ورود دوم ندارد.
-5. ساخت و ذخیره‌سازی روی سرور شهر انجام می‌شود؛ پیش‌نمایش و اعتبارسنجی سمت سرور حفظ می‌شود.
-6. برای ساخت متنی، سرور شهر `junior-city-ai` را صدا می‌زند؛ آن تابع از Cloudflare Gateway (در صورت تنظیم) و سپس Groq استفاده می‌کند.
-
-**وضعیت فعلی:** توابع Supabase مستقرند و اتصال اندروید به تابع ورود در کد وجود دارد؛ اما تا زمانی که یک میزبان Node با HTTPS و دیسک ماندگار برای شهر بالا نیاید و `IMA_CITY_ORIGIN` و `IMA_CITY_APP_KEY` در Secrets تنظیم نشوند، ورود واقعی شهر کامل نمی‌شود. این مرحله را نباید با صفحهٔ نمایشی یا ورود مهمان جایگزین کرد.
+این سند وضعیت واقعی را ثبت می‌کند؛ وجود جدول‌ها به‌تنهایی به معنی آماده‌بودن شهر یا فعال‌شدن ورود نیست.
 
 ## قرارداد اتصال مستقل از زبان
 
