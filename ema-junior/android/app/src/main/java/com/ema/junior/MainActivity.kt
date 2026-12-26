@@ -256,7 +256,7 @@ private fun JuniorApp(auth: AuthRepository) {
             Box(Modifier.fillMaxSize().padding(padding)) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Column(
-                Modifier.fillMaxSize().then(if (page in listOf("maker", "maker3d", "city", "wallet", "mentor", "chat")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("maker", "maker3d", "wallet")) Modifier else if (page == "mentor" || page == "chat") Modifier else if (page == "home") Modifier.padding(horizontal = 8.dp) else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "chat", "maker", "maker3d", "city", "wallet")) 4.dp else 18.dp),
+                Modifier.fillMaxSize().then(if (page in listOf("maker", "maker3d", "city", "wallet", "mentor", "chat")) Modifier else Modifier.verticalScroll(rememberScrollState())).then(if (page in listOf("maker", "maker3d", "city", "wallet")) Modifier else if (page == "mentor" || page == "chat") Modifier else if (page == "home") Modifier.padding(horizontal = 8.dp) else Modifier.padding(horizontal = 20.dp)).padding(vertical = if (page in listOf("home", "mentor", "chat", "maker", "maker3d", "city", "wallet")) 4.dp else 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (page in listOf("academy", "missions", "community", "rewards", "profile", "skills", "family")) {
