@@ -184,6 +184,65 @@ const admin = createClient(url, service, { auth: { persistSession: false, autoRe
  if (!profile) return reply({ error: "profile_setup_required" }, 403);
  let body: Record<string, unknown>; try { body = await req.json(); } catch { return reply({ error: "invalid_json" }, 400); }
  const action = typeof body.action === "string" ? body.action : "";
+ if (action === "design3d") {
+  if (!isUnlimitedTester) {
+   const now = new Date();
+   const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
+   const { count, error: countError } = await admin.from("junior_game_usage_events").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("action", "generate").gte("created_at", dayStart);
+   if (countError) return reply({ error: "usage_check_failed" }, 500);
+   if ((count ?? 0) >= 6) return reply({ error: "daily_limit_reached", action: "generate", limit: 6, used: count ?? 6 }, 429);
+  }
+  const designPrompt = [
+   "You are the AI game designer for EMA Junior's embedded GameMaker3D engine.",
+   "Return ONLY one JSON object. No markdown, no explanation, no HTML, no code.",
+   "Choose only values from these enums:",
+   "mode: jump|drive|run|flight|hunt; hero: fox|rabbit|bot|cat|bear|car|ship;",
+   "biome: forest|snow|dunes|city|cosmos; sky: day|dusk|night;",
+   "item: coin|gem|star; aim: collect|finish|defeat;",
+   "color: orange|white|red|blue|yellow|green|pink|purple|black|cyan;",
+   "layout: wave|zigzag|straight|wild.",
+   "Also return numeric goal 1..50, lives 1..7, seconds 0..600, speed 0.6..1.7, difficulty 1..3, boolean enemies, and a short Persian title (max 32 chars).",
+   "Infer the closest supported gameplay from the child's Persian or English request. Keep the requested character, world, objective and mood. Do not invent unsupported modes or features.",
+   "Child safety: do not produce weapons, graphic violence, sexual content, self-harm, drugs, gambling, hate, bullying or personal-data collection. If the brief is unsafe, return {\"error\":\"unsafe_game_request\"}.",
+   "User game idea: " + prompt
+  ].join("\\n");
+  try {
+   const generated = await requestCompletion([
+    { role: "system", content: "Return valid compact JSON only. You configure an existing safe 3D game engine; do not generate code." },
+    { role: "user", content: designPrompt }
+   ], 0.15, 900);
+   const cleaned = stripFence(generated.content);
+   const start = cleaned.indexOf("{"), end = cleaned.lastIndexOf("}");
+   if (start < 0 || end <= start) return reply({ error: "invalid_game_design" }, 502);
+   const raw = JSON.parse(cleaned.slice(start, end + 1)) as Record<string, unknown>;
+   if (raw.error === "unsafe_game_request") return reply({ error: "unsafe_game_request" }, 400);
+   const enums: Record<string,string[]> = {
+    mode:["jump","drive","run","flight","hunt"], hero:["fox","rabbit","bot","cat","bear","car","ship"],
+    biome:["forest","snow","dunes","city","cosmos"], sky:["day","dusk","night"], item:["coin","gem","star"],
+    aim:["collect","finish","defeat"], color:["orange","white","red","blue","yellow","green","pink","purple","black","cyan"],
+    layout:["wave","zigzag","straight","wild"]
+   };
+   const design: Record<string,unknown> = {};
+   for (const [key, values] of Object.entries(enums)) design[key] = values.includes(String(raw[key])) ? raw[key] : values[0];
+   const bounded = (key:string,min:number,max:number,fallback:number) => {
+    const value = Number(raw[key]);
+    return Number.isFinite(value) ? Math.min(max,Math.max(min,value)) : fallback;
+   };
+   design.goal = bounded("goal",1,50,12);
+   design.lives = bounded("lives",1,7,3);
+   design.seconds = bounded("seconds",0,600,0);
+   design.speed = bounded("speed",0.6,1.7,1);
+   design.difficulty = bounded("difficulty",1,3,2);
+   design.enemies = Boolean(raw.enemies);
+   design.title = typeof raw.title === "string" ? raw.title.replace(/[<>\\x00-\\x1F]/g,"").trim().slice(0,32) : "";
+   if (!isUnlimitedTester) await admin.from("junior_game_usage_events").insert({ user_id: user.id, action: "generate" });
+   return reply({ design, model: generated.model, provider: generated.provider });
+  } catch (error) {
+   console.error("junior-game-studio design3d_failed", error instanceof Error ? error.message : "unknown");
+   return reply({ error: "game_design_failed" }, 502);
+  }
+ }
+
  if (action === "list") {
   const { data, error } = await admin.from("junior_game_projects").select("id,title,current_version,genre,dimension,updated_at").eq("user_id", user.id).order("updated_at", { ascending: false }).limit(12);
   if (error) return reply({ error: "project_list_failed" }, 500);
