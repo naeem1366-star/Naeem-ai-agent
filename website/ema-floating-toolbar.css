@@ -710,3 +710,60 @@
   }
   body.chat-active #view-chat.active .msg{max-width:96%!important}
 }
+
+
+/* Mobile header: keep the live credit balance visible and make the tools drawer usable. */
+@media(max-width:700px){
+  body.chat-active .top{
+    display:flex!important;flex-direction:row!important;align-items:center!important;
+    justify-content:space-between!important;gap:6px!important;padding:3px 8px!important;
+  }
+  body.chat-active .topright{
+    display:flex!important;flex:1 1 auto!important;flex-direction:row!important;
+    flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;
+    min-width:0!important;width:auto!important;gap:5px!important;order:2!important;
+  }
+  body.chat-active .topright #creditBadge{
+    display:inline-flex!important;flex:0 1 auto!important;min-width:0!important;
+    max-width:48vw!important;white-space:nowrap!important;overflow:hidden!important;
+    text-overflow:ellipsis!important;font-size:10px!important;padding:6px 8px!important;
+    line-height:1.3!important;
+  }
+  body.chat-active .topright #adminEntry,
+  body.chat-active .topright #authBtn{
+    display:inline-flex!important;flex:0 1 auto!important;min-width:0!important;
+    white-space:nowrap!important;padding:6px 8px!important;font-size:10px!important;
+  }
+  body.chat-active .topright #connection,
+  body.chat-active .topright #installBtn{display:none!important}
+  body.chat-active .mobile-menu-btn{
+    display:inline-flex!important;flex:0 0 auto!important;order:1!important;
+    min-height:32px!important;padding:5px 8px!important;font-size:10px!important;
+  }
+  /* The drawer must override the chat's hidden-sidebar rule when explicitly opened. */
+  body.chat-active.drawer-open .side{
+    display:flex!important;visibility:visible!important;pointer-events:auto!important;
+    position:fixed!important;inset:0 0 0 auto!important;right:0!important;left:auto!important;
+    width:min(84vw,320px)!important;height:100dvh!important;max-height:100dvh!important;
+    padding:calc(18px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom))!important;
+    overflow-y:auto!important;overflow-x:hidden!important;z-index:140!important;
+    transform:translateX(0)!important;background:#0d0b16f5!important;
+    border-left:1px solid var(--line)!important;box-shadow:-18px 0 50px #0007!important;
+  }
+  body.chat-active.drawer-open .drawer-scrim{
+    display:block!important;position:fixed!important;inset:0!important;z-index:130!important;
+    opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+    background:rgba(0,0,0,.58)!important;
+  }
+  body.chat-active .side .nav{display:flex!important;flex-direction:column!important;
+    width:100%!important;min-width:0!important;overflow:visible!important}
+  body.chat-active .side .nav button{
+    display:flex!important;flex:0 0 auto!important;min-height:44px!important;
+    width:100%!important;justify-content:flex-start!important;padding:10px 12px!important;
+    font-size:13px!important;
+  }
+  body.chat-active .side .nav button .txt{display:inline!important;font-size:13px!important}
+  body.chat-active .side .brand,
+  body.chat-active .side .sidefoot{display:flex!important}
+  body.chat-active .side .mobile-drawer-close{display:inline-flex!important}
+}
