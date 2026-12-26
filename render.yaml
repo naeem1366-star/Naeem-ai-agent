@@ -1,6 +1,7 @@
 services:
   - type: web
     name: ema-junior-city
+    branch: ema-junior-development
     runtime: docker
     plan: starter
     dockerfilePath: ./ema-junior/city-engine/Dockerfile
@@ -23,7 +24,7 @@ services:
       - key: IMA_APP_KEY
         sync: false
       - key: IMA_ADMIN_KEY
-        sync: false
+        generateValue: true
     disk:
       name: ema-junior-city-data
       mountPath: /var/data
