@@ -139,7 +139,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
                         break
                     }
                 }
-                if (!finished) apkStatus = "ساخت APK ادامه دارد؛ لازم نیست صفحه را باز نگه داری."
+                if (!finished) apkStatus = "ساخت APK ادامه دارد؛ برای دریافت خودکار فایل، این صفحه را باز نگه دار."
             }
             if (!finished) {
                 apkStatus = "ساخت در سرور ادامه دارد. بعداً دوباره وضعیت APK را بررسی کن."
