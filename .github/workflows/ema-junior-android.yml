@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-debug-apk:
@@ -26,22 +26,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Install approved Junior artwork and launcher icon densities
-        run: |
-          mkdir -p ema-junior/android/app/src/main/res/drawable-nodpi
-          curl -fL "https://d2ol7oe51mr4n9.cloudfront.net/user_3LJBYNPO9aE8CSFfEtbq4j6U6fY/bc193cdd-944e-45e7-8ce5-3027f4fd1ea5.png" -o ema-junior/android/app/src/main/res/drawable-nodpi/junior_background.webp
-          curl -fL "https://d2ol7oe51mr4n9.cloudfront.net/user_3LJBYNPO9aE8CSFfEtbq4j6U6fY/e13d0132-3bbe-40b7-aa8e-473f6e25365a.png" -o ema-junior/android/app/src/main/res/drawable-nodpi/nik_avatar.png
-          for density in mdpi hdpi xhdpi xxhdpi; do
-            mkdir -p "ema-junior/android/app/src/main/res/mipmap-$density"
-            cp ema-junior/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp "ema-junior/android/app/src/main/res/mipmap-$density/ic_launcher.webp"
-          done
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ema-junior/android/app/src/main/res/drawable-nodpi/junior_background.webp ema-junior/android/app/src/main/res/drawable-nodpi/nik_avatar.png ema-junior/android/app/src/main/res/mipmap-*/ic_launcher.webp
-          if ! git diff --cached --quiet; then
-            git commit -m "Update EMA Junior approved artwork [skip ci]"
-            git push
-          fi
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
