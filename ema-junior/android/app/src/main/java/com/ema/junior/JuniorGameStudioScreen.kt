@@ -45,7 +45,7 @@ private val StudioCyan = Color(0xFF4A9DFF)
 private val StudioGold = Color(0xFFE8B95D)
 
 @Composable
-fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
+fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit, onOpenGameMaker3D: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var gamePrompt by remember { mutableStateOf("") }
@@ -291,7 +291,7 @@ fun JuniorGameStudioScreen(api: JuniorApi, onBack: () -> Unit) {
         }
 
         OutlinedButton(
-            onClick = { context.startActivity(Intent(context, GameMaker3DActivity::class.java)) },
+            onClick = onOpenGameMaker3D,
             modifier = Modifier.fillMaxWidth().height(54.dp),
             shape = RoundedCornerShape(15.dp),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = StudioGold),
