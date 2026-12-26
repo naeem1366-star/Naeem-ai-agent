@@ -73,7 +73,7 @@ Deno.serve(async (req: Request) => {
         room: "main",
         canBuild: true,
         canChat: true,
-        allowAI: false,
+        allowAI: true,
       }),
     });
 
