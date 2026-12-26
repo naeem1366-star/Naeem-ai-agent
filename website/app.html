@@ -154,8 +154,16 @@ body.authenticated .auth-gate{display:none!important}
 .parity-intro{margin-bottom:14px;padding:14px}.parity-filters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
 .parity-domain{grid-column:1/-1;background:rgba(17,26,48,.78);border:1px solid var(--line);border-radius:16px;padding:12px}
 .parity-domain-head{display:flex;justify-content:space-between;align-items:center;padding:2px 4px 10px}.parity-domain-head small,.parity-tool small{color:var(--muted)}
-.parity-tool{display:flex;align-items:center;gap:10px;width:100%;text-align:right;background:transparent;border:0;border-top:1px solid var(--line);padding:11px 5px;color:var(--text)}
+.parity-tool{display:flex;align-items:center;gap:10px;width:100%;text-align:right;background:transparent;border:0;border-top:1px solid var(--line);padding:11px 5px;color:var(--text);border-radius:11px;transition:background .18s,border-color .18s,opacity .18s}
 .parity-tool:hover{background:#ffffff08}.parity-symbol{width:34px;height:34px;flex:0 0 34px;border-radius:11px;display:grid;place-items:center;background:#6d8dff20;color:#a8b8ff;font-size:18px}
+.parity-tool.is-active{background:linear-gradient(100deg,#65e8d212,#6d8dff0b);border:1px solid #65e8d244;color:#f5fffd}
+.parity-tool.is-active .parity-symbol{background:#65e8d226;color:#8ff2dc;box-shadow:0 0 18px #65e8d21c}
+.parity-tool.is-active .parity-copy b{color:#eafffa}
+.parity-tool.is-inactive{opacity:.52;filter:saturate(.55)}
+.parity-tool.is-inactive .parity-symbol{background:#ffffff08;color:#7f8ba3}
+.parity-tool.is-inactive .parity-copy b{color:#aab4c7}
+.parity-status.active{color:#8ff2dc;background:#65e8d21c;border:1px solid #65e8d244}
+.parity-status.inactive{color:#8792a7;background:#ffffff08;border:1px solid #ffffff0c}
 .parity-copy{display:grid;gap:3px;flex:1;min-width:0}.parity-copy b{font-size:13px}.parity-copy small{font-size:11px;line-height:1.6}
 .parity-status{font-size:10px;white-space:nowrap;padding:5px 7px;border-radius:8px;background:#ffffff0b;color:#f1d49a}.parity-status.partial{color:#86e2c7;background:#65e8d21a}.parity-detail{margin-top:14px;padding:16px}
 @media(max-width:600px){.parity-tool{align-items:flex-start;flex-wrap:wrap}.parity-status{margin-right:44px}.parity-copy{width:calc(100% - 54px)}}
@@ -426,7 +434,7 @@ function parityRenderDomain(id){
  parityDomains.filter(d=>id==="all"||d[0]===id).forEach(d=>{
  const wrap=document.createElement("div");wrap.className="parity-domain";
  const head=document.createElement("div");head.className="parity-domain-head";head.innerHTML="<b></b><small></small>";head.querySelector("b").textContent=d[1];head.querySelector("small").textContent=d[2].length+" ابزار";wrap.appendChild(head);
- d[2].forEach(t=>{const b=document.createElement("button");b.className="parity-tool";b.innerHTML='<span class="parity-symbol">✦</span><span class="parity-copy"><b></b><small></small></span><span class="parity-status"></span>';b.querySelector(".parity-copy b").textContent=t[1];b.querySelector(".parity-copy small").textContent=t[2];const st=b.querySelector(".parity-status");st.textContent=t[3]?"بخشی از وب فعال":"در صف انتقال کامل";if(t[3])st.classList.add("partial");b.onclick=()=>parityOpen(t);wrap.appendChild(b)});
+ d[2].forEach(t=>{const b=document.createElement("button");const active=!!t[3];b.className="parity-tool "+(active?"is-active":"is-inactive");b.dataset.toolState=active?"active":"inactive";b.setAttribute("aria-label",t[1]+"؛ "+(active?"فعال":"هنوز فعال نشده"));b.innerHTML='<span class="parity-symbol">✦</span><span class="parity-copy"><b></b><small></small></span><span class="parity-status"></span>';b.querySelector(".parity-copy b").textContent=t[1];b.querySelector(".parity-copy small").textContent=t[2];const st=b.querySelector(".parity-status");st.textContent=active?"فعال":"هنوز فعال نشده";st.classList.add(active?"active":"inactive");b.onclick=()=>parityOpen(t);wrap.appendChild(b)});
  grid.appendChild(wrap)});
 }
 function parityOpen(t){
