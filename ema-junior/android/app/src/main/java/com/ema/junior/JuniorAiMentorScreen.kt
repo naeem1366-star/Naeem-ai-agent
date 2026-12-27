@@ -97,28 +97,36 @@ fun JuniorAiMentorScreen(
             )
         )
 
-        // Slim, fixed shortcut strip. Icon-only controls keep the chat clear and tappable.
+        // Prominent city entry with the other quick actions kept compact beside it.
         Surface(
             modifier = Modifier.align(Alignment.BottomCenter)
-                 .widthIn(max = 164.dp).padding(bottom = 88.dp)
-                .height(36.dp).zIndex(10f),
-            shape = RoundedCornerShape(22.dp),
+                .widthIn(max = 252.dp).padding(bottom = 88.dp)
+                .height(46.dp).zIndex(10f),
+            shape = RoundedCornerShape(24.dp),
             color = Color(0xF018202A),
-            border = BorderStroke(1.dp, Color(0x665D7894)),
-            shadowElevation = 12.dp
+            border = BorderStroke(1.dp, Color(0x8872C9FF)),
+            shadowElevation = 16.dp
         ) {
             Row(
-                Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                Modifier.fillMaxSize().padding(horizontal = 6.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
                     onClick = { toolsOpen = false; onNavigate("city") },
-                    shape = CircleShape, color = Color(0x332D83B8),
-                    modifier = Modifier.size(28.dp)
+                    shape = RoundedCornerShape(19.dp),
+                    color = Color(0xFF176B9D),
+                    border = BorderStroke(1.dp, Color(0xAA8AD8FF)),
+                    modifier = Modifier.height(36.dp).weight(1.7f)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.LocationCity, "ورود به شهر ایما", tint = JuniorSky, modifier = Modifier.size(16.dp))
+                    Row(
+                        Modifier.fillMaxSize().padding(horizontal = 9.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.LocationCity, "ورود به شهر ایما", tint = Color.White, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("ورود به شهر", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                     }
                 }
                 Surface(
