@@ -1,0 +1,131 @@
+name: Junior v4 safe integration and APK build
+
+on:
+  push:
+    branches: [junior-v4-integration]
+
+permissions:
+  contents: write
+
+jobs:
+  integrate-test-build:
+    if: github.event.head_commit.message != 'Integrate EMA Junior v4 engine and WebView multitouch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout integration branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+          cache: npm
+          cache-dependency-path: ema-junior/city-engine/package-lock.json
+
+      - name: Extract and selectively integrate v4 engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ima-junior-v4
+          unzip -q Ima-Junior-4-Beta.zip -d /tmp/ima-junior-v4
+          SRC=/tmp/ima-junior-v4/Ima-Junior-4
+          DST=ema-junior/city-engine
+          test -s "$SRC/src/input.js"
+          test -s "$SRC/server/journey.mjs"
+          test -s "$SRC/shared/trails.js"
+          for dir in src server shared public assets integration tests qa web docs; do
+            rm -rf "$DST/$dir"
+            cp -a "$SRC/$dir" "$DST/$dir"
+          done
+          for file in package.json package-lock.json build.mjs README.md ECONOMY.md; do
+            cp "$SRC/$file" "$DST/$file"
+          done
+          # Keep the existing deployment Dockerfile and Render configuration intact.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("ema-junior/android/app/src/main/java/com/ema/junior/JuniorCityScreen.kt")
+          s = p.read_text()
+          needle = "object : WebView(context) {\n                            override fun onSizeChanged"
+          insert = """object : WebView(context) {
+                              override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+                                  when (event.actionMasked) {
+                                      android.view.MotionEvent.ACTION_DOWN,
+                                      android.view.MotionEvent.ACTION_POINTER_DOWN ->
+                                          parent?.requestDisallowInterceptTouchEvent(true)
+                                  }
+                                  val handled = super.onTouchEvent(event)
+                                  if (event.actionMasked == android.view.MotionEvent.ACTION_UP ||
+                                      event.actionMasked == android.view.MotionEvent.ACTION_CANCEL || !handled) {
+                                      parent?.requestDisallowInterceptTouchEvent(false)
+                                  }
+                                  return handled
+                              }
+
+                              override fun onDetachedFromWindow() {
+                                  parent?.requestDisallowInterceptTouchEvent(false)
+                                  super.onDetachedFromWindow()
+                              }
+
+                              override fun onSizeChanged"""
+          if needle not in s:
+              raise SystemExit("Expected WebView integration point not found; refusing unsafe patch")
+          p.write_text(s.replace(needle, insert, 1))
+          PY
+          echo "Selective v4 integration complete."
+
+      - name: Install city engine dependencies
+        working-directory: ema-junior/city-engine
+        run: npm ci --no-audit --no-fund
+
+      - name: Run v4 automated tests
+        working-directory: ema-junior/city-engine
+        run: npm test
+
+      - name: Build v4 browser bundle
+        working-directory: ema-junior/city-engine
+        run: npm run build
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '20.0'
+          packages: platform-tools
+
+      - name: Install Android platform
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+
+      - name: Build EMA Junior debug APK
+        uses: gradle/gradle-build-action@v3
+        timeout-minutes: 20
+        with:
+          gradle-version: '8.10.2'
+          arguments: --no-daemon --stacktrace -p ema-junior/android assembleDebug
+
+      - name: Upload integrated source and APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMA-Junior-v4-integration
+          path: |
+            ema-junior/android/app/build/outputs/apk/debug/app-debug.apk
+            ema-junior/city-engine/public/index.html
+            ema-junior/city-engine/public/city.js
+            ema-junior/city-engine/public/skin.css
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Commit integrated source to the review branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ema-junior/city-engine ema-junior/android/app/src/main/java/com/ema/junior/JuniorCityScreen.kt
+          git commit -m "Integrate EMA Junior v4 engine and WebView multitouch"
+          git push origin junior-v4-integration
