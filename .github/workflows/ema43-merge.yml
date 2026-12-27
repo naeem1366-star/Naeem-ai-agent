@@ -75,19 +75,24 @@ jobs:
           rep("              : fa(m.price) + ' کردیت'","              : 'ویژه · به‌زودی'","catalogue premium label");
           rep("      !current.price ? 'رایگان' : own ? 'در گاراژ' : fa(current.price) + ' کردیت',","      !current.price ? 'رایگان' : own ? 'در گاراژ' : 'ویژه · به‌زودی',","premium price label");
           rep("      canBuy = eligible && data.pocket >= current.price;","      canBuy = eligible && data.purchaseEnabled === true && data.pocket >= current.price;","gate premium purchase");
-          const old=`    } else {
-      const need = current.price - data.pocket;
-      if (eligible && link.perm.academy)
-        btn(actions, 'پژوهش برای کردیت', () => open('life', 'daily'), 'mSchool');
-      else btn(actions, 'دیدن بانک', () => open('life', 'bank'), 'mSchool');
-      tip.textContent = eligible
-        ? fa(need) + ' کردیت دیگر لازم داری. تست در پیست رایگان است.'
-        : 'خرید در این حساب بسته است. می‌توانی رایگان تست کنی.';
-    }`;
-          const neu=`    } else {
-      tip.textContent = 'این خودرو فعلاً در پیست قابل آزمایش است. دریافت خودروهای ویژه پس از فعال‌شدن اعتبار خلاقیت امکان‌پذیر می‌شود.';
-    }`;
+          const old = [
+            "    } else {",
+            "      const need = current.price - data.pocket;",
+            "      if (eligible && link.perm.academy)",
+            "        btn(actions, 'پژوهش برای کردیت', () => open('life', 'daily'), 'mSchool');",
+            "      else btn(actions, 'دیدن بانک', () => open('life', 'bank'), 'mSchool');",
+            "      tip.textContent = eligible",
+            "        ? fa(need) + ' کردیت دیگر لازم داری. تست در پیست رایگان است.'",
+            "        : 'خرید در این حساب بسته است. می‌توانی رایگان تست کنی.';",
+            "    }"
+          ].join("\\n");
+          const neu = [
+            "    } else {",
+            "      tip.textContent = 'این خودرو فعلاً در پیست قابل آزمایش است. دریافت خودروهای ویژه پس از فعال‌شدن اعتبار خلاقیت امکان‌پذیر می‌شود.';",
+            "    }"
+          ].join("\\n");
           rep(old,neu,"remove legacy credit earning/bank flow");
+
           fs.writeFileSync(p,s);
           NODE
       - name: Set up Deno
