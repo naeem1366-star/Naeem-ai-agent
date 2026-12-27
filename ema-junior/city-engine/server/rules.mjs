@@ -27,14 +27,14 @@ export function looks(current, update) {
   for (const k of Object.keys(update)) {
     if (k === 'alias') {
       check(typeof update.alias === 'string', 'نام بازیکن معتبر نیست.');
-      const alias = update.alias.normalize('NFC').trim().replace(/\\s+/gu, ' ');
+      const alias = update.alias.normalize('NFC').trim().replace(/\s+/gu, ' ');
       const length = Array.from(alias).length;
       check(
         length >= 2 &&
           length <= 18 &&
-          /^[\\p{L}\\p{N} _-]+$/u.test(alias) &&
-          !/^\\p{N}+$/u.test(alias) &&
-          !/\\d{7,}/u.test(alias),
+          /^[\p{L}\p{N} _-]+$/u.test(alias) &&
+          !/^\p{N}+$/u.test(alias) &&
+          !/\d{7,}/u.test(alias),
         'نام باید ۲ تا ۱۸ حرف باشد؛ شماره، نشانی یا اطلاعات تماس وارد نکن.',
       );
       next.alias = alias;
