@@ -1,0 +1,134 @@
+
+> ima-junior@3.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: Training partner finds a bounded route around a house, not through its walls
+ok 1 - Training partner finds a bounded route around a house, not through its walls
+  ---
+  duration_ms: 8.798645
+  type: 'test'
+  ...
+# Subtest: Practice bot completes local mission without taking player objectives
+ok 2 - Practice bot completes local mission without taking player objectives
+  ---
+  duration_ms: 8.226074
+  type: 'test'
+  ...
+# (node:3077) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: All plots have distinct coordinates and valid starter layouts
+ok 3 - All plots have distinct coordinates and valid starter layouts
+  ---
+  duration_ms: 70.749844
+  type: 'test'
+  ...
+# Subtest: Compound Persian text, numbers and roof
+ok 4 - Compound Persian text, numbers and roof
+  ---
+  duration_ms: 33.911686
+  type: 'test'
+  ...
+# Subtest: Rules support mixtures of mechanics
+ok 5 - Rules support mixtures of mechanics
+  ---
+  duration_ms: 9.839408
+  type: 'test'
+  ...
+# Subtest: Membership and one-use launches, same member keeps original land
+ok 6 - Membership and one-use launches, same member keeps original land
+  ---
+  duration_ms: 16.108509
+  type: 'test'
+  ...
+# Subtest: Preview stays private, commit shared, no direct writes or editing a neighbour
+ok 7 - Preview stays private, commit shared, no direct writes or editing a neighbour
+  ---
+  duration_ms: 18.122852
+  type: 'test'
+  ...
+# Subtest: Data survives restart and external IDs never appear in public responses
+ok 8 - Data survives restart and external IDs never appear in public responses
+  ---
+  duration_ms: 31.804942
+  type: 'test'
+  ...
+# Subtest: Membership boundaries, disabled chat, view-only and maintenance
+ok 9 - Membership boundaries, disabled chat, view-only and maintenance
+  ---
+  duration_ms: 10.893377
+  type: 'test'
+  ...
+# Subtest: Fixed phrases, visibility, reporting and two-way block
+ok 10 - Fixed phrases, visibility, reporting and two-way block
+  ---
+  duration_ms: 6.231195
+  type: 'test'
+  ...
+# Subtest: Unsupported payload, bounds, quotas, collisions and private details
+ok 11 - Unsupported payload, bounds, quotas, collisions and private details
+  ---
+  duration_ms: 8.18519
+  type: 'test'
+  ...
+# Subtest: Fictional bots move on fixed routes, no live accounts
+ok 12 - Fictional bots move on fixed routes, no live accounts
+  ---
+  duration_ms: 2.491891
+  type: 'test'
+  ...
+# Subtest: Every primitive has nonempty geometry
+ok 13 - Every primitive has nonempty geometry
+  ---
+  duration_ms: 248.481867
+  type: 'test'
+  ...
+# (node:3084) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: Copy a challenge as local editable goals, leave the creator untouched
+ok 14 - Copy a challenge as local editable goals, leave the creator untouched
+  ---
+  duration_ms: 42.941599
+  type: 'test'
+  ...
+# Subtest: Local edits preserve meaning of relative changes and roof details
+ok 15 - Local edits preserve meaning of relative changes and roof details
+  ---
+  duration_ms: 3.834271
+  type: 'test'
+  ...
+# Subtest: Analog: centre, dead zone, range, diagonal and configurable gain
+ok 16 - Analog: centre, dead zone, range, diagonal and configurable gain
+  ---
+  duration_ms: 1.225729
+  type: 'test'
+  ...
+# Subtest: Raycast uses CSS-relative coordinates even in a scaled, inset canvas
+ok 17 - Raycast uses CSS-relative coordinates even in a scaled, inset canvas
+  ---
+  duration_ms: 1.140099
+  type: 'test'
+  ...
+# (node:3098) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: External app bridge, HTTP sessions, position, persona, chat and real shared gameplay blueprint
+ok 18 - External app bridge, HTTP sessions, position, persona, chat and real shared gameplay blueprint
+  ---
+  duration_ms: 177.292069
+  type: 'test'
+  ...
+# Subtest: Text model adapter with consent, private input minimization and local fallback
+ok 19 - Text model adapter with consent, private input minimization and local fallback
+  ---
+  duration_ms: 99.500464
+  type: 'test'
+  ...
+1..19
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1954.678527

@@ -1,0 +1,11 @@
+set search_path=ima_econ,pg_catalog;
+create table sale_reviews(sale uuid primary key references marketplace_sales,accepted boolean not null,op_id uuid unique not null references operations,created timestamptz not null default now());
+alter table sale_reviews enable row level security;
+create policy server_only on sale_reviews to ima_econ_backend using(true) with check(true);
+revoke all on sale_reviews from public;
+grant select,insert on sale_reviews to ima_econ_backend;
+create trigger append_only before update or delete or truncate on sale_reviews for each statement execute function immutable();
+do $$declare expr text;begin select pg_get_expr(conbin,conrelid) into expr from pg_constraint where conrelid='ima_econ.wallet_transactions'::regclass and conname='kind_shape';
+ alter table wallet_transactions drop constraint kind_shape;
+ execute format('alter table wallet_transactions add constraint kind_shape check ((%s) or (kind=''refund'' and gc>0 and ec=0 and ima=0 and held=0 and paid=0))',expr);end$$;
+reset search_path;
