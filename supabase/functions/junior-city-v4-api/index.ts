@@ -66,6 +66,16 @@ async function joinResident(userId: string) {
   check(r && !r.banned,"دسترسی به این شهر متوقف شده است.",403);
   return r;
 }
+
+async function issue(userId:string, opts:any) {
+  const r=await joinResident(userId);
+  const raw=token(), tokenHash=await hash(raw), c=center(r.resident_no);
+  const position={x:c.x+0.5,z:c.z+6,y:0,a:0,car:false,speed:0};
+  await query(db.from("city_sessions").delete().eq("room_key",ROOM).eq("user_id",userId));
+  await query(db.from("city_sessions").insert({token_hash:tokenHash,room_key:ROOM,user_id:userId,resident_no:r.resident_no,can_build:opts.build,can_chat:opts.chat,allow_ai:opts.ai,position,last_seen:new Date().toISOString(),expires_at:new Date(Date.now()+4*3600*1000).toISOString()}));
+  return {token:raw,user_id:userId,id:r.resident_no,room:ROOM,can_build:opts.build,can_chat:opts.chat,allow_ai:opts.ai,pos:position};
+}
+
 async function mine(userId: string) {
   const r = await resident(userId);
   check(r && !r.banned,"زمین پیدا نشد.",404);
