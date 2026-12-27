@@ -85,8 +85,8 @@ async function blocks(userId: string) {
   return ids;
 }
 async function permissions(s: any) {
-  const room = await query<any>(db.from("city_rooms").select("locked").eq("room_key",ROOM).maybeSingle());
-  return {build:s.can_build && !room?.locked,chat:s.can_chat,ai:s.allow_ai && ai.active};
+  const [room,life] = await Promise.all([query<any>(db.from("city_rooms").select("locked").eq("room_key",ROOM).maybeSingle()),query<any>(db.from("city_life_config").select("enabled,stage").eq("room_key",ROOM).maybeSingle())]);
+  return {build:s.can_build && !room?.locked,chat:s.can_chat,ai:s.allow_ai && ai.active,life:life?.enabled?Number(life.stage):0};
 }
 async function atlas(userId: string) {
   const residents = await query<any[]>(db.from("city_residents").select("user_id,resident_no,look,version,cursor,banned").eq("room_key",ROOM).eq("banned",false).order("resident_no"));
@@ -148,29 +148,62 @@ async function lifeAccount(userId:string, residentNo:number) {
 async function actLife(s:any,b:any) {
   const cfg=await query<any>(db.from("city_life_config").select("enabled,stage").eq("room_key",ROOM).single());
   check(cfg.enabled && cfg.stage>=1,"زندگی شهری ۴.۱ هنوز برای این شهر فعال نشده است.",403);
-  const a=await lifeAccount(s.user_id,s.id), now=Date.now(), day=dayOf(now), age=10;
+  let a=await lifeAccount(s.user_id,s.id);
+  const now=Date.now(), day=dayOf(now), age=10;
   const available=tasks.filter((v:any)=>age>=v.age);
   const daily=[0,1,2,3,4].map(group=>{
     const choices=available.filter((v:any)=>v.group===group);
     return choices[(day+s.id+group*2)%choices.length];
   });
+  const d=b.data||{};
   if(!b.action || b.action==="state") {
-    const today=await query<any[]>(db.from("city_life_reports").select("task,report,decision,submitted_at").eq("room_key",ROOM).eq("user_id",s.user_id).eq("day",day));
-    return {enabled:true,stage:cfg.stage,day,account:{state:a.state,pocket:a.pocket,vault:a.vault,bought:a.bought},daily,reports:today,reportLimit:3,realMoney:false};
+    const [today,ledger]=await Promise.all([
+      query<any[]>(db.from("city_life_reports").select("day,task,report,decision,reply,pay,submitted_at").eq("room_key",ROOM).eq("user_id",s.user_id).eq("day",day)),
+      query<any[]>(db.from("city_life_ledger").select("kind,amount,saved,pocket_balance,vault_balance,created_at").eq("room_key",ROOM).eq("user_id",s.user_id).order("id",{ascending:false}).limit(50))
+    ]);
+    const m=await mine(s.user_id);
+    const building=m.bp.items.some((o:any)=>["house","villa","tower","castle","cafe","shop","hospital","school","library"].includes(o.kind));
+    const totals={income:ledger.reduce((n:any,x:any)=>n+Math.max(x.amount+x.saved,0),0),cost:ledger.reduce((n:any,x:any)=>n+Math.max(-x.amount-x.saved,0),0)};
+    return {ref:"",duplicate:false,now,orders:[],neighbors:[],day,age,list:daily.map((v:any)=>v.id),stage:cfg.stage,cycle:0,building,profile:a.state,priceList:[],rows:today,linked:false,pocket:a.pocket,vault:a.vault,bought:a.bought,ledger,totals,deals:[],history:[],eligible:[],offers:[],board:[],garden:0,planted:false,reportLimit:3,realMoney:false};
   }
-  if(b.action==="report") {
-    shape(b,["action","task","report"]);
-    const task=number(b.task,0,tasks.length-1), report=number(b.report,0,3);
-    check(daily.some((v:any)=>v.id===task),"این فعالیت جزو پیشنهادهای امروز نیست.");
+  if(b.action==="save" || b.action==="take") {
+    shape(d,["amount"]);
+    const amount=number(d.amount,1,10000);
+    check(typeof b.key==="string" && /^[a-zA-Z0-9_-]{16,80}$/.test(b.key),"شناسهٔ درخواست معتبر نیست.");
+    const ref="life:"+s.user_id+":"+b.key;
+    const moved=await query<any>(db.rpc("city_life_bank_move",{p_room:ROOM,p_user:s.user_id,p_request_ref:ref,p_kind:b.action,p_amount:amount}));
+    a=await lifeAccount(s.user_id,s.id);
+  } else if(b.action==="report") {
+    shape(d,["task","report","day"]);
+    check(day===d.day && daily.some((v:any)=>v.id===d.task),"فهرست امروز عوض شده است.",409);
+    number(d.report,0,3);
     const today=await query<any[]>(db.from("city_life_reports").select("id").eq("room_key",ROOM).eq("user_id",s.user_id).eq("day",day));
-    check(today.length<3,"امروز سه گزارش ثبت کرده‌ای.",409);
-    const ins=await db.from("city_life_reports").insert({room_key:ROOM,user_id:s.user_id,day,task,report,decision:"practice",pay:0});
-    check(!ins.error,ins.error?.code==="23505"?"این فعالیت را قبلاً ثبت کرده‌ای.":"ثبت گزارش انجام نشد.",409);
-    return {ok:true,decision:"practice",reward:0,message:"گزارشت ثبت شد؛ این نسخه برای گزارش فعالیت بیرون از بازی پاداش خودکار نمی‌دهد."};
+    check(today.length<3,"سه گزارش برای امروز کافی است.",409);
+    const ins=await db.from("city_life_reports").insert({room_key:ROOM,user_id:s.user_id,day,task:d.task,report:d.report,decision:"practice",pay:0});
+    check(!ins.error,ins.error?.code==="23505"?"قبلاً ثبت شده است.":"ثبت گزارش انجام نشد.",409);
+  } else if(b.action==="intro") {
+    shape(d,["step"]); a.state={...a.state,intro:number(d.step,0,10)};
+    await query(db.from("city_life_users").update({state:a.state,version:a.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).eq("version",a.version));
+  } else if(b.action==="notify") {
+    shape(d,["on"]); check(typeof d.on==="boolean");
+    a.state={...a.state,notify:d.on};
+    await query(db.from("city_life_users").update({state:a.state,version:a.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).eq("version",a.version));
+  } else if(b.action==="theme") {
+    shape(d,["color"]); a.state={...a.state,theme:number(d.color,0,3)};
+    await query(db.from("city_life_users").update({state:a.state,version:a.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).eq("version",a.version));
+  } else {
+    check(false,"این قابلیت هنوز در مرحلهٔ بعدی اتصال موتور فعال می‌شود.",403);
   }
-  check(false,"درخواست زندگی شهری شناخته نشد.",400);
+  const [fresh,today,ledger]=await Promise.all([
+    query<any>(db.from("city_life_users").select("*").eq("room_key",ROOM).eq("user_id",s.user_id).single()),
+    query<any[]>(db.from("city_life_reports").select("day,task,report,decision,reply,pay,submitted_at").eq("room_key",ROOM).eq("user_id",s.user_id).eq("day",day)),
+    query<any[]>(db.from("city_life_ledger").select("kind,amount,saved,pocket_balance,vault_balance,created_at").eq("room_key",ROOM).eq("user_id",s.user_id).order("id",{ascending:false}).limit(50))
+  ]);
+  a=fresh;
+  const m=await mine(s.user_id), building=m.bp.items.some((o:any)=>["house","villa","tower","castle","cafe","shop","hospital","school","library"].includes(o.kind));
+  const totals={income:ledger.reduce((n:any,x:any)=>n+Math.max(x.amount+x.saved,0),0),cost:ledger.reduce((n:any,x:any)=>n+Math.max(-x.amount-x.saved,0),0)};
+  return {ref:b.key||"",duplicate:false,now,orders:[],neighbors:[],day,age,list:daily.map((v:any)=>v.id),stage:cfg.stage,cycle:0,building,profile:a.state,priceList:[],rows:today,linked:false,pocket:a.pocket,vault:a.vault,bought:a.bought,ledger,totals,deals:[],history:[],eligible:[],offers:[],board:[],garden:0,planted:false,reportLimit:3,realMoney:false};
 }
-
 async function issue(userId:string, opts:any) {
   const r=await joinResident(userId);
   const raw=token(), tokenHash=await hash(raw), c=center(r.resident_no);
