@@ -1,0 +1,30 @@
+name: Inspect Junior v4 archive
+on:
+  push:
+    branches: [v4-extract-inspection]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract v4 source archive
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/junior-v4
+          unzip -q Ima-Junior-4-Beta.zip -d /tmp/junior-v4
+          echo "=== ARCHIVE FILES ==="
+          find /tmp/junior-v4 -maxdepth 4 -type f | sort | head -500
+          echo "=== ARCHIVE ROOT ==="
+          ls -la /tmp/junior-v4
+          echo "=== PROJECT MANIFESTS ==="
+          find /tmp/junior-v4 -type f \( -name package.json -o -name settings.gradle -o -name build.gradle -o -name README.md -o -name '*.yml' \) -print
+      - uses: actions/upload-artifact@v4
+        with:
+          name: junior-v4-extracted-inspection
+          path: /tmp/junior-v4/
+          if-no-files-found: error
+          retention-days: 7
