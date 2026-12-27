@@ -1,0 +1,48 @@
+name: Stage EMA Junior Academy 4.2 browser assets
+on:
+  push:
+    branches: [ema-junior-development]
+    paths:
+      - '.github/workflows/stage-academy42-assets.yml'
+permissions:
+  contents: write
+concurrency:
+  group: stage-academy42-assets
+  cancel-in-progress: false
+jobs:
+  build-and-stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ema-junior-development
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+          cache: npm
+          cache-dependency-path: academy42/EMA-Junior-4.2/package-lock.json
+      - name: Extract package
+        run: |
+          mkdir -p academy42
+          unzip -q EMA-Junior-Academy-4.2.zip -d academy42
+          test -f academy42/EMA-Junior-4.2/public/city.js
+      - name: Install, test and build
+        working-directory: academy42/EMA-Junior-4.2
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Stage browser assets on an isolated branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c staging/academy42-assets-20261227
+          mkdir -p ema-junior/city-engine-v41-source-academy42/public
+          cp academy42/EMA-Junior-4.2/public/index.html ema-junior/city-engine-v41-source-academy42/public/
+          cp academy42/EMA-Junior-4.2/public/city.js ema-junior/city-engine-v41-source-academy42/public/
+          cp academy42/EMA-Junior-4.2/public/skin.css ema-junior/city-engine-v41-source-academy42/public/
+          cp academy42/EMA-Junior-4.2/public/font.woff2 ema-junior/city-engine-v41-source-academy42/public/
+          git add ema-junior/city-engine-v41-source-academy42/public
+          git commit -m "Stage Academy 4.2 browser assets for city integration"
+          git push origin HEAD:refs/heads/staging/academy42-assets-20261227
