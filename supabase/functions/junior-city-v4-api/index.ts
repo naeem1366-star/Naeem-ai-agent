@@ -370,6 +370,10 @@ async function actLife(s:any,b:any) {
   const ref=b.key?("life:"+s.user_id+":"+b.key):"";
   return await loadView(ref,false);
 }
+async function init(s:any) {
+  await lifeAccount(s.user_id,s.id);
+  return {token:s.token,mode:"app",...await snapshot(s,-1)};
+}
 async function api(path:string,b:any,auth:string,peer:string) {
   check(b && typeof b==="object" && !Array.isArray(b));
   if(path==="/launch") {
