@@ -23,7 +23,8 @@ footer{text-align:center;padding:24px;color:#7f8ea8;border-top:1px solid #ffffff
 </head>
 <body>
 <nav><a class="logo" href="index.html">EMA · CITY</a></nav>
-<section class="loginArea" id="login"></section>
+<section class="loginArea" id="login"><div class="loginCard"><div class="orb"></div><div class="brand">EMA · CITY</div><h2>ورود به شهر ایما</h2><p class="sub">ورود به شهر</p>
+<form id="cityForm"><label for="email">ایمیل حساب</label><input id="email" type="email" autocomplete="username" required placeholder="ایمیل"><label for="password">رمز عبور</label><input id="password" type="password" autocomplete="current-password" minlength="8" required placeholder="رمز عبور"><div class="actions"><button class="primary" id="loginBtn" type="submit">ورود</button><button class="secondary" id="signupBtn" type="button">ساخت حساب</button></div></form><p class="status" id="status" role="status" aria-live="polite"></p><a class="back" href="index.html">بازگشت</a></div></section>
 <script>
 const CITY_SUPABASE_URL="https://slfvjrekgomgilbbiyed.supabase.co";
 const CITY_SUPABASE_KEY="sb_publishable_iIcseg4lJ876pwpixiRVsQ_RazqY8Cp";
@@ -60,4 +61,5 @@ $("signupBtn").addEventListener("click",async()=>{
 });
 (async()=>{try{const {data:{session}}=await sb.auth.getSession();if(session)await enterCity(session)}catch(e){say("برای ورود، ایمیل و رمز عبور را وارد کن.",true)}})();
 </script>
+
 </body></html>
