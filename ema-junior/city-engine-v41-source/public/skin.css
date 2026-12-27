@@ -3570,3 +3570,17 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
+
+/* Keep the 4.1 life control clear of the mobile movement/action controls. */
+#pass {
+  top: clamp(92px, 15vh, 138px);
+  left: auto;
+  right: var(--margin);
+  z-index: 4;
+}
+@media (orientation: landscape) {
+  #pass {
+    top: clamp(76px, 12vh, 112px);
+    right: var(--margin);
+  }
+}
