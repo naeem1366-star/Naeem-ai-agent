@@ -89,6 +89,7 @@ rep("src/phone.js", """      if (a.state === 'pending')
         );""", "      if (a.state === 'pending') text(card, 'مدیر گزارش را می‌خواند. نیازی نیست در بازی بمانی.');", "remove family witness")
 rep("src/phone.js", "نوشته و عکس حذف می‌شوند. این کار برگشت‌پذیر نیست.", "نوشته حذف می‌شود. این کار برگشت‌پذیر نیست.", "remove photo wording")
 rep("src/phone.js", "گزارش برای مدیر و خانوادهٔ متصل خواندنی است.", "گزارش فقط برای مدیر مدرسه خواندنی است.", "remove family visibility")
+rep("src/expedition.js", "let book = link.book || bookDefault,\n    run = null,", "let book = link.book || bookDefault,\n    run = link.run || null,", "resume in-progress journey")
 
 write("src/editor.js", """import { add, btn } from './forms.js';
 import { fa } from '../shared/city.js';
