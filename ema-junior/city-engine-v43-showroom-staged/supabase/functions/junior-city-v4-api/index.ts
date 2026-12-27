@@ -542,6 +542,8 @@ async function api(path:string,b:any,auth:string,peer:string) {
   if(path==="/academy") { await hit("academy:"+s.user_id,60); return await actAcademy(s,b); }
   if(path==="/garage") {
     await hit("garage:"+s.user_id,30);
+    const access=await permissions(s);
+    check(access.academy || access.life>=2,"نمایشگاه برای این حساب فعال نیست.",403);
     const garageState=async()=>{
       const current=await resident(s.user_id), look=current.look||{};
       const car=freeCars.includes(look.car)?look.car:"sport";
@@ -558,7 +560,6 @@ async function api(path:string,b:any,auth:string,peer:string) {
     check(typeof b.key==="string" && /^[a-zA-Z0-9_-]{16,80}$/.test(b.key),"شناسهٔ درخواست معتبر نیست.",400);
     check(freeCars.includes(b.car),"این خودرو فعلاً فقط در پیست قابل آزمایش است.",403);
     check(typeof b.paint==="string" && Object.hasOwn(vehicleFinishes,b.paint),"رنگ خودرو معتبر نیست.",400);
-    check((await permissions(s)).build,"انتخاب خودرو برای این حساب فعال نیست.",403);
     const current=await resident(s.user_id), look={...current.look,car:b.car,paint:b.paint};
     await query(db.from("city_residents").update({look,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).select("user_id").single());
     await bump();
