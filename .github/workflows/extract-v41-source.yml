@@ -1,0 +1,30 @@
+name: Extract EMA Junior 4.1 source for Supabase port
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: supabase-v41-integration
+      - name: Extract the original 4.1 beta source
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ema41
+          unzip -q EMA-Junior-4.1-Beta.zip -d /tmp/ema41
+          test -f /tmp/ema41/EMA-Junior-4.1/server/living.mjs
+          mkdir -p ema-junior
+          rm -rf ema-junior/city-engine-v41-source
+          cp -a /tmp/ema41/EMA-Junior-4.1 ema-junior/city-engine-v41-source
+          find ema-junior/city-engine-v41-source -type f | wc -l
+      - name: Commit extracted source
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ema-junior/city-engine-v41-source
+          git commit -m "chore(junior): extract original 4.1 beta source for Supabase port"
+          git push origin supabase-v41-integration
