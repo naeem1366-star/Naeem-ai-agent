@@ -29,6 +29,7 @@ export function looks(current, update) {
       check(typeof update.alias === 'string', 'نام بازیکن معتبر نیست.');
       const alias = update.alias.normalize('NFC').trim().replace(/\s+/gu, ' ');
       const length = Array.from(alias).length;
+      const digits = alias.replace(/\\D/gu, '');
       check(
         length >= 2 &&
           length <= 18 &&
