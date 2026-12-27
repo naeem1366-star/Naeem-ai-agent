@@ -93,7 +93,7 @@ jobs:
       - name: Type-check the Supabase garage API
         run: deno check --no-lock ema-junior/supabase/functions/junior-city-v4-api/index.ts
       - name: Type-check the Supabase city web bridge
-        run: deno check --no-lock ema-junior/supabase/functions/junior-city-v4-web/index.ts
+        run: deno check --no-lock ema-junior/supabase/functions/junior-city-v4-web/index.ts && echo "Web bridge type-check passed"
       - name: Test and build merged 4.3 source
         shell: bash
         run: |
