@@ -1,0 +1,48 @@
+name: EMA Junior 4.3 compatibility with staged 4.2
+
+on:
+  push:
+    branches:
+      - feature/ema-43-showroom-integration
+    paths:
+      - .github/workflows/ema43-compatibility.yml
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.1
+      - name: Extract original 4.2 source and apply the supplied 4.3 patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$GITHUB_WORKSPACE/ema-junior/ema43-review"
+          mkdir -p "$RUNNER_TEMP/base42"
+          unzip -q "$ROOT/maintenance/EMA-Junior-Academy-4.2.zip" -d "$RUNNER_TEMP/base42"
+          PKG="$RUNNER_TEMP/base42/EMA-Junior-4.2"
+          test -f "$PKG/package.json"
+          cd "$PKG"
+          git apply --check "$ROOT/maintenance/from-4.2-to-4.3.patch"
+          git apply "$ROOT/maintenance/from-4.2-to-4.3.patch"
+          echo "PKG=$PKG" >> "$GITHUB_ENV"
+      - name: Install, test and build patched source
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PKG"
+          npm ci --no-audit --no-fund
+          npm test
+          npm run build
+      - name: Verify the supplied upgrade did not overwrite the 4.2 source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "$PKG/src/showroom.js"
+          test -s "$PKG/src/dealership.js"
+          test -s "$PKG/src/motor.js"
+          test -s "$PKG/public/city.js"
+          echo "The 4.3 patch applies cleanly to the embedded 4.2 source; tests and build completed."
