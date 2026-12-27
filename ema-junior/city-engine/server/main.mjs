@@ -15,6 +15,8 @@ export function launch(env) {
   })) {
     publicFiles['/' + name] = { type, body: readFileSync(new URL('../public/' + name, import.meta.url)) };
   }
+  const economyFiles={'/wallet':['wallet.html','text/html'],'/wallet.js':['wallet.js','text/javascript'],'/base.js':['base.js','text/javascript'],'/economy.css':['economy.css','text/css'],'/coin.svg':['coin.svg','image/svg+xml']};
+  if(env.IMA_ECONOMY==='sandbox')for(const [url,[file,mime]] of Object.entries(economyFiles))publicFiles[url]={body:readFileSync(new URL('../web/'+file,import.meta.url)),type:mime+'; charset=utf-8'};
   const parent = env.IMA_PARENT ? new URL(env.IMA_PARENT).origin : '';
   if (parent && !/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(parent))
     throw Error('HTTPS required');
@@ -34,7 +36,7 @@ export function launch(env) {
       const path = req.url.split('?')[0];
       if (
         req.method === 'GET' &&
-        ['/', '/index.html', '/city.js', '/skin.css', '/font.woff2'].includes(path)
+        (path==='/'||Object.hasOwn(publicFiles,path))
       ) {
         const f = publicFiles[path === '/' ? '/index.html' : path];
         return send(200, f.body, f.type);

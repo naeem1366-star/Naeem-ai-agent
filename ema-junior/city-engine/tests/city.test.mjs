@@ -141,10 +141,7 @@ test('Unsupported payload, bounds, quotas, collisions and private details', asyn
     { op: { action: 'add', parts: [{ kind: 'tree', script: 'no' }] } },
   ])
     await bad(s, '/plan', { ...house, ...p }, a.token);
-  const named = await s.api('/profile', { profile: { alias: '  نیک  ' } }, a.token);
-  assert.equal(named.me.profile.alias, 'نیک');
-  for (const alias of ['x', '۱۲۳۴۵۶۷۸۹', 'نام@نمونه', 'این یک نام بسیار طولانی‌تر از حد مجاز است'])
-    await bad(s, '/profile', { profile: { alias } }, a.token);
+  await bad(s, '/profile', { profile: { alias: 'custom text' } }, a.token);
 });
 test('Fictional bots move on fixed routes, no live accounts', () => {
   assert.equal(bots.length, 20);

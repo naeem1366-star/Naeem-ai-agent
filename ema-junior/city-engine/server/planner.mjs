@@ -184,7 +184,7 @@ export function sensitive(s) {
   );
 }
 export function planner(env) {
-  const url = env.IMA_AI_URL, model = env.IMA_AI_MODEL, key = env.IMA_AI_KEY || env.IMA_APP_KEY;
+  const { IMA_AI_URL: url, IMA_AI_MODEL: model, IMA_AI_KEY: key } = env;
   const active = !!(url && model);
   if (active) {
     const u = new URL(url);

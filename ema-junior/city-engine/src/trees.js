@@ -2,6 +2,8 @@ import { T, Form, group, TAU, PI, texture, put, tint, vec, bright, random } from
 export const S = 54,
   edge = 8.5;
 export function palm(b, x, z, h, v = 0) {
+  const previous = b.surface;
+  b.surface = 4;
   b.at(x, 0, z);
   let a = Math.cos(v) * 0.66;
   b.bar([0, -0.05, 0], [a * 0.7, h * 0.52, 0], 0.204, 0x684548, 7, 0.139).bar(
@@ -44,8 +46,11 @@ export function palm(b, x, z, h, v = 0) {
       }
   }
   b.at();
+  b.surface = previous;
 }
 export function pine(b, x, z, h) {
+  const previous = b.surface;
+  b.surface = 4;
   b.at(x, 0, z);
   b.tube(0, 0.27 * h, 0, 0.104, 0.159, h * 0.55, 6, 0x57403e);
   for (let i = 0; i < 3; i++)
@@ -62,4 +67,5 @@ export function pine(b, x, z, h) {
       i,
     );
   b.at();
+  b.surface = previous;
 }

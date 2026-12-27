@@ -1,3 +1,5 @@
+import { effects } from './fx.js';
+import { controls, prefs, apply, canvasPoint } from './input.js';
 import { T, Form, group, clear, clamp, PI, bright, vec, put, turn } from './core.js';
 import { skyline } from './skyline.js';
 import { terrain } from './terrain.js';
@@ -5,21 +7,6 @@ import { crowd } from './crowd.js';
 import { play } from './play.js';
 import { center, grid, landmarks, EDGE, STEP, size, distance } from '../shared/city.js';
 const $ = (s) => document.getElementById(s);
-const mapKeys = {
-  KeyW: 'up',
-  ArrowUp: 'up',
-  KeyS: 'down',
-  ArrowDown: 'down',
-  KeyA: 'left',
-  ArrowLeft: 'left',
-  KeyD: 'right',
-  ArrowRight: 'right',
-  KeyQ: 'ccw',
-  KeyE: 'cw',
-  ShiftLeft: 'run',
-  ShiftRight: 'run',
-  Space: 'action',
-};
 export function startWorld(link, ui, audio) {
   const el = $('world'),
     world = new T.Scene(),
@@ -35,6 +22,7 @@ export function startWorld(link, ui, audio) {
     pos = { x: 0, z: 0, y: 0, a: 0, car: false, speed: 0 };
   const S = {
     world,
+    prefs: prefs(),
     cam,
     land,
     build: true,
@@ -51,7 +39,8 @@ export function startWorld(link, ui, audio) {
     draft: null,
     avatar: null,
   };
-  const game = play(S, link, ui, audio),
+  const fx = effects(S),
+    game = play(S, link, ui, audio),
     marker = group(world),
     arrow = group(world),
     ray = new T.Raycaster(),
@@ -106,12 +95,18 @@ export function startWorld(link, ui, audio) {
     mark.material.color.set(S.draft ? 0xffce29 : 0x01ffc7);
   }
   let needsShadow = true,
+    lastShadow = 0,
     cx = 0,
     cz = 0;
   function sync(force = true) {
     const slots = link.atlas.lots;
-    S.limit =
-      Math.max(1, ...slots.flatMap((q) => [Math.abs(grid[q.id].x), Math.abs(grid[q.id].z)])) * STEP + 24;
+    // The v3 grid fits within this bound; recompute only on an atlas change.
+    if (S.slots !== slots) {
+      S.slots = slots;
+      S.limit =
+        Math.max(10, ...slots.flatMap((q) => [Math.abs(grid[q.id].x), Math.abs(grid[q.id].z)])) * STEP + 24;
+      S.plotIds = new Map(slots.map(({ id }) => [grid[id].x + ':' + grid[id].z, id]));
+    }
     const p = S.build ? center(link.me.id) : pos;
     const need = land.update(p.x, p.z, slots, link.designs, link.me.id, S.draft, force);
     if (need !== false) {
@@ -122,7 +117,7 @@ export function startWorld(link, ui, audio) {
     if (!S.build) {
       const x = Math.round(pos.x / STEP),
         z = Math.round(pos.z / STEP);
-      current = slots.find((v) => grid[v.id].x === x && grid[v.id].z === z)?.id || 0;
+      current = S.plotIds.get(x + ':' + z) || 0;
       if (!current) {
         let i = landmarks.findIndex((l) => l.x === x && l.z === z);
         if (i >= 0) current = -i - 1;
@@ -138,7 +133,7 @@ export function startWorld(link, ui, audio) {
     S.build = build;
     audio.rpm(null);
     game.reset();
-    keys.clear();
+    input.reset();
     const p = center(id);
     Object.assign(pos, {
       x: p.x + (build ? -0.82 : 0),
@@ -147,7 +142,7 @@ export function startWorld(link, ui, audio) {
       y: 0,
     });
     S.yaw = build ? 0.398 : 0;
-    S.pitch = build ? 0.47 : 0.247;
+    S.pitch = build ? 0.47 : 0.207;
     S.zoom = 1;
     S.place = id;
     if (!build) {
@@ -164,7 +159,20 @@ export function startWorld(link, ui, audio) {
       aspect = S.w / S.h;
     cam.aspect = aspect;
     const mine = center(link.me.id);
-    if (S.build) {
+    if (S.rideStart) {
+      const phase = Math.max(0, (1000 * t - S.rideStart) / 1000) * 0.39;
+      cam.fov = 63;
+      cam.position.set(-1 + Math.sin(phase) * 8.85, 12.4 - Math.cos(phase) * 9.1, -2.7);
+      cam.lookAt(
+        cam.position.x + Math.sin(a) * 16,
+        cam.position.y - 3.4 + Math.sin(S.pitch - 0.2) * 11,
+        cam.position.z + Math.cos(a) * 16,
+      );
+      if (phase >= Math.PI * 2) {
+        S.rideStart = 0;
+        ui.toast('یک دور کامل!');
+      }
+    } else if (S.build) {
       const phone = aspect < 0.89,
         ratio = clamp(0.96 / aspect, 1, 2.55),
         r = S.zoom * (phone ? 40 : 38.94) * ratio * 0.999;
@@ -180,7 +188,7 @@ export function startWorld(link, ui, audio) {
     } else {
       cam.fov = pos.car ? 62 : 57;
       const extra = clamp(1 - aspect, 0, 1),
-        len = (pos.car ? 8.83 : 5.71) * S.zoom * (1 + extra * 0.62);
+        len = (pos.car ? 9.6 : 7.65) * S.zoom * (1 + extra * 0.62);
       let r = len;
       for (let d = 0.53; d < len; d += 0.348) {
         const x = pos.x + Math.sin(a) * d,
@@ -197,7 +205,7 @@ export function startWorld(link, ui, audio) {
     land.hideObstructions(cam.position, S.build && distance(cam.position, mine) > 29, link.me.id);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
-    sky.move(S.build ? mine.x : pos.x, S.build ? mine.z : pos.z, t);
+    sky.move(S.build ? mine.x : pos.x, S.build ? mine.z : pos.z, t, S, link.now());
     if (marker.visible && !S.selected && !S.draft) {
       const clip = marker.position
         .clone()
@@ -210,7 +218,7 @@ export function startWorld(link, ui, audio) {
   }
   function choose(x, y) {
     if (!S.build || S.draft || !link.perm.build) return;
-    ray.setFromCamera({ x: (2 * x) / S.w - 1, y: 1 - (2 * y) / S.h }, cam);
+    ray.setFromCamera(canvasPoint({ clientX: x, clientY: y }, el.getBoundingClientRect()), cam);
     let me = land.get(link.me.id),
       hit = ray.intersectObjects(me.builds.children, true)[0];
     if (hit && !ui.moving()) {
@@ -235,28 +243,7 @@ export function startWorld(link, ui, audio) {
     ui.select(null);
     point();
   }
-  let drag = null;
-  el.onpointerdown = (e) => {
-    el.setPointerCapture(e.pointerId);
-    drag = [e.clientX, e.clientY, e.clientX, e.clientY];
-    el.focus({ preventScroll: true });
-  };
-  el.onpointermove = (e) => {
-    if (!drag) return;
-    let [x, y] = drag;
-    S.yaw -= (e.clientX - x) * 0.007;
-    S.pitch = clamp(S.pitch + (e.clientY - y) * 0.005, S.build ? 0.21 : 0.049, S.build ? 1.49 : 0.93);
-    drag[0] = e.clientX;
-    drag[1] = e.clientY;
-  };
-  el.onpointerup = (e) => {
-    if (drag && Math.hypot(drag[2] - e.clientX, drag[3] - e.clientY) < 6) {
-      if (S.build) choose(e.clientX, e.clientY);
-      else game.tools();
-    }
-    drag = null;
-  };
-  el.onlostpointercapture = () => (drag = null);
+  const input = controls(S, keys, game, ui, choose);
   function zoom(change) {
     S.zoom = change ? clamp(S.zoom + change, 0.57, 1.55) : 1;
     if (!change) {
@@ -269,50 +256,6 @@ export function startWorld(link, ui, audio) {
     zoom(Math.sign(e.deltaY) * 0.094);
   };
   el.oncontextmenu = (e) => e.preventDefault();
-  function press(k) {
-    keys.add(k);
-    if (k === 'action') keys.add('hop');
-  }
-  window.addEventListener('keydown', (e) => {
-    if ($('popup').open || e.target.matches('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey)
-      return;
-    const a = e.code;
-    if (a === 'Escape' && !e.repeat) {
-      ui.escape();
-      return;
-    }
-    if (!e.repeat) {
-      if (a === 'KeyM') ui.open('map');
-      if (a === 'KeyC') ui.open('avatar');
-      if (a === 'KeyB') ui.toggle();
-      if (a === 'KeyT') ui.open('talk');
-      if (a === 'KeyF') game.drive();
-      if (a === 'KeyR') game.tools();
-    }
-    if (!mapKeys[a]) return;
-    if (S.build && !['KeyQ', 'KeyE'].includes(a)) return;
-    e.preventDefault();
-    if (!e.repeat) press(mapKeys[a]);
-  });
-  window.addEventListener('keyup', (e) => keys.delete(mapKeys[e.code]));
-  window.addEventListener('blur', () => keys.clear());
-  for (const b of document.querySelectorAll('[data-key]')) {
-    const key = b.dataset.key;
-    b.onpointerdown = (e) => {
-      e.preventDefault();
-      b.setPointerCapture(e.pointerId);
-      press(key);
-      b.classList.add('down');
-    };
-    b.onpointerup =
-      b.onlostpointercapture =
-      b.onpointercancel =
-        () => {
-          keys.delete(key);
-          b.classList.remove('down');
-        };
-    b.oncontextmenu = (e) => e.preventDefault();
-  }
   let lastDraw = 0,
     slow = 0,
     quality = 1,
@@ -327,6 +270,7 @@ export function startWorld(link, ui, audio) {
     window.addEventListener(e, poke, true);
 
   function resize() {
+    if (!el.clientWidth || !el.clientHeight) return;
     if (
       S.w === el.clientWidth &&
       S.h === el.clientHeight &&
@@ -342,7 +286,7 @@ export function startWorld(link, ui, audio) {
   }
   function frame(now) {
     requestAnimationFrame(frame);
-    if (document.hidden || $('popup').open) {
+    if (!S.w || !S.h || document.hidden || $('popup').open || !$('splash').hidden) {
       lastDraw = 0;
       return;
     }
@@ -358,26 +302,45 @@ export function startWorld(link, ui, audio) {
       link.me.version,
       link.players.length,
     ].join('/');
-    const active = drag || keys.size || needsShadow || dirty || sceneKey !== previousView;
-    if (!active && now - lastDraw < (S.build ? (lowPower ? 4700 : 68) : lowPower && !pos.speed ? 1700 : 16))
+    const active =
+      S.rideStart ||
+      S.onRoute ||
+      input.active() ||
+      keys.size ||
+      needsShadow ||
+      dirty ||
+      sceneKey !== previousView;
+    if (!active && now - lastDraw < (S.build ? (lowPower ? 210 : 40) : lowPower && !pos.speed ? 60 : 16))
       return;
     if (lastDraw > 0 && now - lastDraw > 400 && !lowPower && now - lastDraw < 21000 && !active)
       lowPower = true;
     dirty = false;
     previousView = sceneKey;
-    const elapsed = (now - lastDraw) / 1000,
+    const elapsed = lastDraw ? (now - lastDraw) / 1000 : 0.016,
       dt = clamp(elapsed, 0.001, 0.142);
     lastDraw = now;
     if (!S.build && elapsed > 0.074) slow++;
     else slow = Math.max(slow - 1, 0);
-    if ((lowPower || slow > 7) && !S.build && quality > 0.69) {
-      quality = lowPower ? 0.61 : 0.68;
+    if (slow > 7) lowPower = true;
+    const q =
+      S.prefs.render === 'light'
+        ? 0.6
+        : S.prefs.render === 'high'
+          ? 1
+          : S.build
+            ? 0.94
+            : lowPower
+              ? 0.67
+              : 0.89;
+    if (quality !== q) {
+      quality = q;
       resize();
-      slow = 0;
     }
-    if (S.build && quality < 1) {
-      quality = 1;
-      resize();
+    if (
+      renderer.shadowMap.enabled !== (S.prefs.render !== 'light' && !(lowPower && S.prefs.render === 'auto'))
+    ) {
+      renderer.shadowMap.enabled = S.prefs.render !== 'light' && !(lowPower && S.prefs.render === 'auto');
+      needsShadow = true;
     }
     const t = now / 1000;
     if (keys.has('ccw') || keys.has('cw')) S.yaw += dt * (keys.has('ccw') ? 1 : -1) * 1.95;
@@ -385,20 +348,33 @@ export function startWorld(link, ui, audio) {
     sync(false);
     land.step(t);
     see(dt, t);
+    fx(t);
     people.step(S, dt, t);
-    if (needsShadow || (!S.build && Math.hypot(pos.x - cx, pos.z - cz) > 3)) {
+    world.userData.reflect =
+      renderer.extensions.has('EXT_color_buffer_float') &&
+      S.prefs.render !== 'light' &&
+      (!lowPower || S.prefs.render === 'high');
+    if (
+      needsShadow ||
+      (renderer.shadowMap.enabled &&
+        now - lastShadow > (S.prefs.render === 'high' ? 75 : lowPower ? 920 : 240)) ||
+      (!S.build && Math.hypot(pos.x - cx, pos.z - cz) > 2.5)
+    ) {
+      lastShadow = now;
       renderer.shadowMap.needsUpdate = true;
       needsShadow = false;
       cx = pos.x;
       cz = pos.z;
     }
+    input.diagnostic(now);
     ui.frame(S, game.goal(), t);
     renderer.render(world, cam);
   }
   link.onLand = () => sync();
   new ResizeObserver(resize).observe(el);
   resize();
-  visit(link.me.id, link.perm.build);
+  const editor = link.perm.build && new URLSearchParams(location.search).get('mode') === 'build';
+  visit(editor ? link.me.id : -1, editor);
   requestAnimationFrame(frame);
   return {
     S,
@@ -408,11 +384,14 @@ export function startWorld(link, ui, audio) {
     visit,
     point,
     people,
-    night: sky.night,
+    night(on) {
+      S.prefs.clock = on ? 'night' : 'day';
+      apply(S.prefs);
+    },
     position: () =>
       Object.fromEntries(Object.entries(pos).map(([k, v]) => [k, typeof v === 'number' ? +v.toFixed(2) : v])),
     stop() {
-      keys.clear();
+      input.reset();
       pos.speed = 0;
       audio.rpm(null);
     },

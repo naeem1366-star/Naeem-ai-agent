@@ -144,6 +144,7 @@ export const outfits = { racer: 'کاپشن', hood: 'هودی', tee: 'تی‌ش�
   cars = { sport: 'اسپرت', sedan: 'سدان', suv: 'شاسی‌بلند' };
 export const actors = ['arad', 'raha', 'kian', 'nika'];
 export const specs = {
+  alias: aliases,
   role: Object.keys(roles),
   actor: actors,
   hair: Object.keys(haircuts),
@@ -159,7 +160,7 @@ export const specs = {
 export function profile(n) {
   const i = (n - 1) % 4;
   return {
-    alias: '',
+    alias: aliases[(n - 1) % aliases.length],
     actor: actors[i],
     role: Object.keys(roles)[i],
     skin: [1, 0, 3, 2][i],
@@ -174,7 +175,7 @@ export function profile(n) {
   };
 }
 export function name(p) {
-  return p.profile.alias || 'بازیکن ' + fa(p.id);
+  return p.profile.alias + ' ' + fa(p.id);
 }
 // A deterministic outward spiral, with reserved civic parcels. Land never gets renumbered.
 export const landmarks = [
@@ -182,6 +183,15 @@ export const landmarks = [
   { x: -1, z: 0, label: 'باغ رنگین‌کمان', symbol: '🌳' },
   { x: 1, z: 0, label: 'باشگاه ستاره', symbol: '🏆' },
   { x: 0, z: -1, label: 'پایگاه فضا', symbol: '🚀' },
+  { x: -2, z: -10, label: 'بندر مرجان', symbol: '⛵' },
+  { x: -1, z: -10, label: 'بازار فانوس', symbol: '🏮' },
+  { x: 0, z: -10, label: 'درهٔ بلور', symbol: '💎' },
+  { x: 1, z: -10, label: 'رصدخانهٔ ماه', symbol: '🔭' },
+  { x: 2, z: -10, label: 'پیست شفق', symbol: '🏁' },
+  { x: 3, z: -10, label: 'بندر نیلی', symbol: '⚓' },
+  { x: 4, z: -10, label: 'باغ یخی', symbol: '❄️' },
+  { x: 5, z: -10, label: 'جنگل فانوس', symbol: '🏕️' },
+  { x: 6, z: -10, label: 'پیست آذرخش', symbol: '🏎️' },
 ];
 const reserved = (x, z) => landmarks.some((p) => p.x === x && p.z === z);
 export const grid = [{ x: 0, z: 0 }];

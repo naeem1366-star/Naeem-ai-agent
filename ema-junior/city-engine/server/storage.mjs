@@ -1,3 +1,4 @@
+import { journey } from './journey.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -167,6 +168,7 @@ export function store(path) {
     return { ok: true };
   }
   return {
+    journey: journey(db),
     row,
     mine,
     join,

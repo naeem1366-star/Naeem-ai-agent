@@ -91,7 +91,26 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
                         object : WebView(context) {
-                            override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
+                    override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+                        when (event.actionMasked) {
+                            android.view.MotionEvent.ACTION_DOWN,
+                            android.view.MotionEvent.ACTION_POINTER_DOWN ->
+                                parent?.requestDisallowInterceptTouchEvent(true)
+                        }
+                        val handled = super.onTouchEvent(event)
+                        if (event.actionMasked == android.view.MotionEvent.ACTION_UP ||
+                            event.actionMasked == android.view.MotionEvent.ACTION_CANCEL || !handled) {
+                            parent?.requestDisallowInterceptTouchEvent(false)
+                        }
+                        return handled
+                    }
+
+                    override fun onDetachedFromWindow() {
+                        parent?.requestDisallowInterceptTouchEvent(false)
+                        super.onDetachedFromWindow()
+                    }
+
+                    override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
                                 super.onSizeChanged(width, height, oldWidth, oldHeight)
                                 if (width > 0 && height > 0) {
                                     post {

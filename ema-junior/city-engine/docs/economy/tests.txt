@@ -1,0 +1,36 @@
+PASS 1 No real-money mode, hidden test rate, no privileges for clients or auditors
+PASS 2 Idempotent two-person deposit; no budget before review
+PASS 3 Activity ownership, safety and no duplicate content
+PASS 4 No unfunded reward; rollback preserves pending claim
+PASS 5 Reward concurrency and 10 distinct eligible categories
+PASS 6 Negative balances denied and GC cannot be converted
+PASS 7 One license only under concurrent buys, shares, private use and review
+PASS 8 Rejected sale refunds GC once, license disabled
+PASS 9 Concurrent conversion and immutable old rates
+PASS 10 Guardian, minimum, caps, immutable amount, hold concurrency
+PASS 11 Blocked, appeal, information, rejection and hold reversal
+PASS 12 Two actors for manual payment; same reference and double-payment rejected
+PASS 13 Suspension does not delete old ledger; appeal restores access
+PASS 14 Subscription allocation conserves cents; periodic financial statements
+PASS 15 20 simultaneous wallets and isolated statements
+PASS 16 Rewards rejected when unsafe, content report and takedown
+reconciliation {
+  funded: '8100',
+  committed: '226',
+  spent: '100',
+  paid: '98',
+  held: '0',
+  available: '7774',
+  remaining: '8000'
+}
+PASS 17 Backend SQL grants, append-only protection and full reconciliation
+FINANCIAL TEST GROUPS PASSED 17
+(node:3035) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS: 2 HTTP members and inaccessible staff or internal methods
+PASS: city blueprint from session -> moderation -> public metadata
+PASS: buy, licensed preview, install, rating, moderation, earnings, undo
+PASS: paid archive preview, owner only
+PASS: single item installation is additive
+PASS: logout, node restart and relogin preserve city, history and wallet
+PASS: no other wallet id or financial history in public state

@@ -7,6 +7,12 @@ export async function connect() {
   try {
     if (!ticket) token = sessionStorage.getItem('ima.session') || '';
   } catch {}
+  const timeout = (ms) => {
+    if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
+    const c = new AbortController();
+    setTimeout(() => c.abort(), ms);
+    return c.signal;
+  };
   async function call(path, body = {}, signal) {
     const res = await fetch('/v1/' + path, {
       method: 'POST',
@@ -14,7 +20,7 @@ export async function connect() {
       redirect: 'error',
       headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) },
       body: JSON.stringify(body),
-      signal: signal || AbortSignal.timeout(38000),
+      signal: signal || timeout(38000),
     });
     const result = await res.json();
     if (!res.ok) throw Object.assign(new Error(result.error || 'ارتباط برقرار نشد'), { status: res.status });
@@ -60,6 +66,7 @@ export async function connect() {
       if (!designs.has(me.id)) designs.set(me.id, { version: me.version, bp: me.bp });
     }
     online = r.players;
+    if (r.ball && (!link.ball || link.ball.at <= r.ball.at)) link.ball = r.ball;
     let messages = [];
     for (const p of online)
       if (p.speech && p.speech.time !== (seen.get(p.id) || 0)) {
@@ -97,6 +104,7 @@ export async function connect() {
     }
   }
   const link = {
+    book: snapshot.book,
     mode: snapshot.mode,
     chat,
     designs,
@@ -128,7 +136,7 @@ export async function connect() {
         let failure = false;
         try {
           const pos = position();
-          const r = await call('sync', { epoch, pos }, AbortSignal.timeout(32000));
+          const r = await call('sync', { epoch, pos }, timeout(32000));
           update(r);
           if (reconnect) connected(true);
           reconnect = false;

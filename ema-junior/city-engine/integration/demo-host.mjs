@@ -4,6 +4,7 @@ import { cityLink } from './bridge.mjs';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 const env = {
+  ...(process.env.IMA_ECONOMY==='sandbox'?{IMA_ECONOMY:'sandbox',IMA_DATABASE_URL:process.env.IMA_DATABASE_URL,IMA_DB_CA:process.env.IMA_DB_CA,PGHOST:process.env.PGHOST,PGPORT:process.env.PGPORT,PGUSER:process.env.PGUSER,PGPASSWORD:process.env.PGPASSWORD,PGDATABASE:process.env.PGDATABASE}:{}),
   IMA_DB: process.env.IMA_DEMO_DB || 'data/integration.sqlite',
   IMA_MODE: 'app',
   IMA_APP_KEY: randomBytes(40).toString('hex'),

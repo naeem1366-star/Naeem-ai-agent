@@ -1,11 +1,15 @@
+import { coast } from './coast.js';
+import { water } from './climate.js';
+import { bunting } from './fx.js';
+import { destination, streets } from './districts.js';
 import { T, Form, put, PI, TAU, group, random, clear, tint, bright } from './core.js';
-import { broad, bench, fountain, object, fence, flowers, lamp } from './props.js';
+import { broad, bench, fountain, object, fence, flowers, lamp, col } from './props.js';
 import { building, enamel, ink } from './homes.js';
 import { palm, pine } from './trees.js';
-import { STEP, landmarks, center, catalog, grid, make, challenges } from '../shared/city.js';
+import { STEP, landmarks, center, catalog, grid, make, challenges, size } from '../shared/city.js';
 export function applyShadow(parent, cast = true) {
   parent.traverse((o) => {
-    if (o.isMesh && o.material && !o.material.transparent) {
+    if (o.isMesh && o.material && !o.material.transparent && !o.userData.water) {
       o.castShadow = cast;
       o.receiveShadow = true;
     }
@@ -18,7 +22,7 @@ function ground(x, z, land, rich) {
   b.box(0, -0.458, 0, 46, 0.477, 46, 0x697288)
     .box(0, -0.247, 0, 36.98, 0.331, 36.98, 0xb4bbbf)
     .box(0, -0.12, 0, 36.51, 0.186, 36.51, 0xfce2c6);
-  b.box(0, -0.094, 0, 31.27, 0.184, 31.27, land ? 0x9fdb55 : 0x94cb53);
+  b.box(0, -0.094, 0, 31.27, 0.184, 31.27, land ? 0x94d36a : 0x80c864);
   for (let i of [-1, 1]) {
     b.box(20.074 * i, -0.208, 0, 0.117, 0.036, 37.023, 0xfff9ed).box(
       0,
@@ -85,6 +89,22 @@ function ground(x, z, land, rich) {
       let n = 0.133 + r() * 0.37;
       b.box(a, 0.006, d, n, 0.008, n * 0.568, i % 2 ? 0xb2e764 : 0x91d050);
     }
+  if (rich && (land || Math.abs(x) + Math.abs(z) < 2)) {
+    b.surface = 4;
+    for (let k = 0; k < 53; k++) {
+      const sx = r() * 29 - 14.5,
+        sz = r() * 29 - 14.5;
+      if (Math.abs(sx) < 9 && Math.abs(sz) < 13) continue;
+      for (let m = -1; m <= 1; m++)
+        b.poly(
+          [0x409347, 0x85bf2e, 0x90d146][m + 1],
+          [sx - 0.06, 0.015, sz],
+          [sx + 0.08, 0.015, sz + 0.06],
+          [sx + 0.113 * m, 0.13 + r() * 0.24, sz + 0.085],
+        );
+    }
+    b.surface = 0;
+  }
   if (land) {
     for (let i of [-1, 1]) {
       fence(b, i * 15.445, 0, true, 30.826);
@@ -162,10 +182,18 @@ export function monument(id, g, b) {
   const m = landmarks[-id - 1];
   let spin = null;
   let bonus = [];
-  if (id === -1) {
+  if (id <= -5 && id >= -9) {
+    ({ spin, bonus } = coast(id, g, b));
+  } else if (id <= -10) {
+    const out = destination(id, g, b);
+    spin = out.spin;
+    bonus = out.items;
+  } else if (id === -1) {
+    bunting(b);
     spin = wheel(g, -1, -4.74);
     b.at(-0.58, 0, 8.226);
     fountain(b);
+    water(g, 'fountain', -0.58, 8.226);
     b.at();
     for (let j of [-1, 1]) {
       palm(b, j * 12.5, 10.35, 6.2, j);
@@ -247,6 +275,49 @@ function skylineBlock(root, b, x, z, rich, civic) {
   }
 }
 // Lazy neighbourhoods: a plot is streamed when it enters a 5x5 window around the camera target.
+// Outer-ring resident parcels: batch a silhouette per object into a single mesh.
+// Full object identities, detail, and hit testing return on entering the inner ring.
+// Keep original item arrays for collision, gameplay and map. Never simplify the editor lot.
+export function distantParcel(b, items) {
+  for (const o of items) {
+    const [w, d] = size(o),
+      c = col(o.color);
+    b.at(o.x, 0, o.z);
+    if (catalog[o.kind][4]) {
+      const h = o.levels * 3.1 * o.scale;
+      b.box(0, h / 2, 0, w * 1.72, h, d * 1.72, c).box(0, h + 0.15, 0, w * 1.83, 0.32, d * 1.83, col(o.roof));
+      for (let k = 0; k < o.levels; k++)
+        b.box(0, (k * 3.1 + 1.6) * o.scale, 0, w * 1.735, 1.24 * o.scale, d * 1.735, 0x517998);
+    } else if (['tree', 'blossom', 'pine', 'palm'].includes(o.kind)) {
+      b.tube(0, 1.6 * o.scale, 0, 0.16, 0.23, 3.2 * o.scale, 5, 0x92513c).stone(
+        0,
+        4 * o.scale,
+        0,
+        w,
+        2.2 * o.scale,
+        d,
+        c,
+      );
+    } else if (['pool', 'court', 'path', 'pond', 'pad', 'boost'].includes(o.kind)) {
+      b.box(0, 0.067, 0, w * 1.9, 0.115, d * 1.9, c);
+    } else if (o.kind === 'rocket' || o.kind === 'mill') {
+      b.tube(0, 3 * o.scale, 0, w * 0.46, w * 0.66, 6 * o.scale, 7, c).tube(
+        0,
+        7 * o.scale,
+        0,
+        0,
+        w * 0.85,
+        2 * o.scale,
+        7,
+        col(o.roof),
+      );
+    } else {
+      const h = ['lamp', 'gate', 'arch', 'flag', 'target'].includes(o.kind) ? 3.52 : 1.1;
+      b.box(0, h * o.scale * 0.5, 0, 1.46 * w, h * o.scale, 1.46 * d, c);
+    }
+  }
+  b.at();
+}
 export function terrain(scene) {
   const cells = new Map(),
     solid = [],
@@ -304,7 +375,7 @@ export function terrain(scene) {
           spin.delete(hash);
         }
         const root = group(scene, i * STEP, 0, j * STEP),
-          b = ground(i, j, id > 0, rich),
+          b = j < -10 || Math.abs(i) > 10 || j > 10 ? new Form() : ground(i, j, id > 0, rich),
           builds = group(root);
         let items = bp?.items || [];
         if (id < 0) {
@@ -312,8 +383,18 @@ export function terrain(scene) {
           items = m.items;
           if (m.spin) spin.set(hash, m.spin);
         } else if (id > 0) {
-          for (let o of items) object(builds, o, rich);
+          if (rich || id === own) for (let o of items) object(builds, o, rich);
+          else if (items.length) {
+            const mesh = new Form();
+            distantParcel(mesh, items);
+            mesh.make(builds);
+          }
+        } else if (j < -10 || Math.abs(i) > 10 || j > 10) {
+          b.box(0, 0.13, 0, 45.999, 0.27, 45.999, 0x0ac5d2);
+        } else if ((i * 331 + j * 17) % 5 === 0 && Math.abs(j) + Math.abs(i) > 2) {
+          skylineBlock(root, b, i, j, rich, false);
         } else skylineBlock(root, b, i, j, rich, Math.abs(i) > 1 || Math.abs(j) > 1 || (i !== 0 && j !== 1));
+        if (rich && id >= -4 && Math.max(Math.abs(i), Math.abs(j)) <= 10) streets(b, i, j);
         b.make(root);
         applyShadow(root, rich);
         cells.set(hash, { root, builds, bp, items, id, rich });
@@ -327,8 +408,21 @@ export function terrain(scene) {
     solid.length = 0;
     for (let cell of cells.values()) {
       const p = cell.root.position;
+      if (cell.id === -13) solid.push([p.x, p.z, 6.6, 6.6]);
+      if (cell.id === -5) solid.push([p.x, p.z - 7, 3.44, 3.44]);
+      if (cell.id === -6)
+        for (const side of [-8, 8])
+          for (const offset of [-10, 0, 10]) solid.push([p.x + side, p.z + offset, 3.15, 2.56]);
+      if (cell.id === -8) solid.push([p.x, p.z - 6, 7.6, 7.45]);
+      if (cell.id === -10) solid.push([p.x - 12, p.z - 14, 1.66, 1.66]);
       if (cell.id === 0) {
-        if (Math.abs(p.x / STEP) > 1 || Math.abs(p.z / STEP) > 1 || (p.x !== 0 && p.z / STEP !== 1))
+        if (
+          !(
+            ((p.x / STEP) * 331 + (p.z / STEP) * 17) % 5 === 0 &&
+            Math.abs(p.x / STEP) + Math.abs(p.z / STEP) > 2
+          ) &&
+          (Math.abs(p.x / STEP) > 1 || Math.abs(p.z / STEP) > 1 || (p.x !== 0 && p.z / STEP !== 1))
+        )
           for (const k of [-7.6, 7.6]) for (const j of [-7.6, 7.6]) solid.push([p.x + k, p.z + j, 4.1, 4.1]);
         continue;
       }

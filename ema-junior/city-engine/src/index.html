@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#6348df" />
     <link rel="icon" href="data:," />
-    <title>ایما جونیور | شهر ما</title>
+    <title>ایما جونیور | فصل ماجراجویی</title>
     <link rel="stylesheet" href="/skin.css" />
     <script defer src="/city.js"></script>
   </head>
@@ -45,7 +45,15 @@
           ><button class="circle panel" id="audio" title="پخش صدا" aria-label="پخش صدا">
             {i:volume-x}{i:volume-2}</button
           ><button class="circle panel" id="night" title="تغییر روز و شب" aria-label="تغییر روز و شب">
-            {i:moon}{i:sun}
+            {i:moon}{i:sun}</button
+          ><button
+            class="circle panel"
+            id="settings"
+            data-open="controls"
+            title="کنترل‌ها و آسمان"
+            aria-label="تنظیمات"
+          >
+            {i:settings-2}
           </button>
         </div>
       </header>
@@ -57,6 +65,7 @@
         ><button data-open="talk" class="railBtn" id="talkTab">
           {i:message-circle-more}<span>گفت‌وگو</span><u hidden></u>
         </button>
+        <button id="myWallet" hidden class="railBtn">{i:wallet}<span>کیف من</span></button>
       </aside>
       <aside class="camera">
         <div class="panel pair">
@@ -113,18 +122,34 @@
           </div>
         </div>
       </section>
+      <div id="celebrate" aria-hidden="true"></div>
       <div id="walkTools">
+        <div id="diagnostic"></div>
+        <div id="scoreboard" hidden></div>
+        <button id="journey" class="panel" data-open="journey" title="مسیرها و مأموریت‌ها">
+          <i>{i:compass}</i><b>سفرها</b><small id="stampCount" dir="ltr">۰ / ۱۳</small>
+        </button>
+        <button id="cityClock" data-open="controls">{i:cloud-sun}<span id="cityTime"></span></button>
+        <div id="routeHud" hidden>
+          <button id="stopRoute" title="توقف مسیر" aria-label="توقف مسیر">{i:x}</button
+          ><span id="routeInfo"></span><b id="distance"></b><i id="bearing">{i:arrow-big-up}</i>
+        </div>
         <button id="radar" data-open="map" class="panel" aria-label="نقشهٔ شهر">
           <canvas width="260" height="260" id="mini"></canvas>
         </button>
+        <div id="stick" aria-label="جوی‌استیک حرکت" dir="ltr">
+          <i></i><i></i><i></i><i></i>
+          <div id="knob">{i:locate-fixed}</div>
+        </div>
         <div id="walkActions">
+          <button class="panel" id="run" data-key="run">{i:chevrons-up}<span>دویدن</span></button
+          ><button class="panel" id="interact">{i:hand}<span>تعامل</span></button>
           <button id="drive" class="panel">{i:car-front}<span>ماشین</span></button
           ><button id="tool" class="panel">{i:crosshair}<span>ابزار</span></button
           ><button id="jump" class="panel" data-key="action">{i:arrow-big-up}<span>پرش</span></button>
         </div>
         <div class="dpad" dir="ltr">
-          <button data-key="run" class="panel">دویدن</button
-          ><button data-key="up" class="panel" aria-label="جلو">{i:chevron-up}</button
+          <button data-key="up" class="panel" aria-label="جلو">{i:chevron-up}</button
           ><button data-key="left" class="panel" aria-label="چپ">{i:chevron-left}</button
           ><button data-key="down" class="panel" aria-label="عقب">{i:chevron-down}</button
           ><button data-key="right" class="panel" aria-label="راست">{i:chevron-right}</button>
