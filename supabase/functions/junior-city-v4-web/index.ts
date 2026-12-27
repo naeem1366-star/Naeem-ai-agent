@@ -23,6 +23,32 @@ async function asset(name:string) {
   if(name==="index.html") {
     let html=new TextDecoder().decode(body);
     html=html.replace('href="/skin.css"', 'href="'+BASE+'/skin.css?v=14"').replace('src="/city.js"', 'src="'+BASE+'/city.js?v=14"');
+
+    const diagnostic = `<script>
+(() => {
+  const send = (kind, e) => {
+    try {
+      const reason = e && (e.reason || e.error || e);
+      fetch("${API}client-error", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          kind,
+          message: String(reason && reason.message || reason || "unknown").slice(0, 400),
+          stack: String(reason && reason.stack || "").slice(0, 1200),
+          source: String(e && e.filename || "").slice(0, 160),
+          line: Number(e && e.lineno || 0),
+          column: Number(e && e.colno || 0),
+          ua: String(navigator.userAgent || "").slice(0, 140)
+        })
+      }).catch(() => {});
+    } catch (_) {}
+  };
+  addEventListener("error", e => send("error", e));
+  addEventListener("unhandledrejection", e => send("rejection", e));
+})();
+</script>`;
+    html=html.replace("</body>", diagnostic+"</body>");
     body=new TextEncoder().encode(html);
   } else if(name==="city.js") {
     let js=new TextDecoder().decode(body);
