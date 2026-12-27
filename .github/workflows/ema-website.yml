@@ -63,7 +63,25 @@ jobs:
             rest = rest.slice(close + 9);
           }
           scripts.forEach((source, i) => new vm.Script(source, { filename: 'app.html inline script ' + (i + 1) }));
-          console.log('EMA web JavaScript validation passed.');
+          const city = fs.readFileSync('website/city/index.html', 'utf8');
+          const cityScripts = [];
+          let cityRest = city;
+          while (cityRest.includes('<script')) {
+            const start = cityRest.indexOf('<script');
+            const openEnd = cityRest.indexOf('>', start);
+            const close = cityRest.indexOf('</script>', openEnd);
+            if (openEnd < 0 || close < 0) throw new Error('Malformed script tag in city/index.html');
+            if (!cityRest.slice(start, openEnd + 1).includes('src=')) cityScripts.push(cityRest.slice(openEnd + 1, close));
+            cityRest = cityRest.slice(close + 9);
+          }
+          if (cityScripts.length !== 1) throw new Error('Expected one inline city auth script');
+          new vm.Script(cityScripts[0], { filename: 'city/index.html inline auth script' });
+          for (const id of ['cityForm', 'email', 'password', 'loginBtn', 'signupBtn', 'verificationActions', 'resendVerificationBtn', 'backToLoginBtn']) {
+            if (!city.includes('id="' + id + '"')) throw new Error('Missing city auth control: ' + id);
+          }
+          if (!city.includes('sb.auth.signUp') || !city.includes('sb.auth.resend') || !city.includes('emailRedirectTo')) throw new Error('Missing email signup or verification flow');
+          if (city.includes('birth_year') || city.includes('guardian_approval_required')) throw new Error('Signup page must not collect age or require family approval');
+          console.log('EMA web and city auth JavaScript validation passed.');
           NODE
       - uses: actions/configure-pages@v5
         with:
