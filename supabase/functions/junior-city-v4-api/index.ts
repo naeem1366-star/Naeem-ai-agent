@@ -5,6 +5,7 @@ import { check, number, shape, looks, transform } from "./server/rules.mjs";
 import { planner } from "./server/planner.mjs";
 import { fresh as freshField, evolve as evolveField, kick as kickField, onPitch } from "./shared/field.js";
 import { trails, seals, festivalAt, inRange, blankLog } from "./shared/trails.js";
+import { tasks, dayOf } from "./shared/life.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SECRET_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -127,6 +128,49 @@ async function getSession(raw: string) {
   s.pos=s.position||{}; s.draft=s.draft||null; s.speech=s.speech||null;
   return {s,r};
 }
+
+const LIFE_DEFAULT = {intro:0,notify:true,interest:0,rank:2,finish:0,theme:0,slots:[0,1,null,null,null,null],bag:[0,0,0,0,0,0,1,1],shop:1,helper:false,sales:0,skills:{},real:[0,0,0,0,0],team:0,help:0,work:null,trade:false,showRoom:false};
+async function lifeAccount(userId:string, residentNo:number) {
+  let row=await query<any>(db.from("city_life_users").select("*").eq("room_key",ROOM).eq("user_id",userId).maybeSingle());
+  if(!row) {
+    const ins=await db.from("city_life_users").insert({room_key:ROOM,user_id:userId,resident_no:residentNo,state:LIFE_DEFAULT,pocket:80,vault:0,bought:0});
+    if(ins.error && ins.error.code!=="23505") throw new Error("city_life_enroll_failed");
+    row=await query<any>(db.from("city_life_users").select("*").eq("room_key",ROOM).eq("user_id",userId).single());
+  }
+  const ref="welcome:"+userId;
+  const entry=await query<any>(db.from("city_life_ledger").select("id").eq("room_key",ROOM).eq("user_id",userId).eq("request_ref",ref).maybeSingle());
+  if(!entry) {
+    const ins=await db.from("city_life_ledger").insert({room_key:ROOM,user_id:userId,request_ref:ref,kind:"start",amount:80,saved:0,pocket_balance:row.pocket,vault_balance:row.vault,source:"system"});
+    if(ins.error && ins.error.code!=="23505") throw new Error("city_life_ledger_init_failed");
+  }
+  return row;
+}
+async function actLife(s:any,b:any) {
+  const cfg=await query<any>(db.from("city_life_config").select("enabled,stage").eq("room_key",ROOM).single());
+  check(cfg.enabled && cfg.stage>=1,"زندگی شهری ۴.۱ هنوز برای این شهر فعال نشده است.",403);
+  const a=await lifeAccount(s.user_id,s.id), now=Date.now(), day=dayOf(now), age=10;
+  const available=tasks.filter((v:any)=>age>=v.age);
+  const daily=[0,1,2,3,4].map(group=>{
+    const choices=available.filter((v:any)=>v.group===group);
+    return choices[(day+s.id+group*2)%choices.length];
+  });
+  if(!b.action || b.action==="state") {
+    const today=await query<any[]>(db.from("city_life_reports").select("task,report,decision,submitted_at").eq("room_key",ROOM).eq("user_id",s.user_id).eq("day",day));
+    return {enabled:true,stage:cfg.stage,day,account:{state:a.state,pocket:a.pocket,vault:a.vault,bought:a.bought},daily,reports:today,reportLimit:3,realMoney:false};
+  }
+  if(b.action==="report") {
+    shape(b,["action","task","report"]);
+    const task=number(b.task,0,tasks.length-1), report=number(b.report,0,3);
+    check(daily.some((v:any)=>v.id===task),"این فعالیت جزو پیشنهادهای امروز نیست.");
+    const today=await query<any[]>(db.from("city_life_reports").select("id").eq("room_key",ROOM).eq("user_id",s.user_id).eq("day",day));
+    check(today.length<3,"امروز سه گزارش ثبت کرده‌ای.",409);
+    const ins=await db.from("city_life_reports").insert({room_key:ROOM,user_id:s.user_id,day,task,report,decision:"practice",pay:0});
+    check(!ins.error,ins.error?.code==="23505"?"این فعالیت را قبلاً ثبت کرده‌ای.":"ثبت گزارش انجام نشد.",409);
+    return {ok:true,decision:"practice",reward:0,message:"گزارشت ثبت شد؛ این نسخه برای گزارش فعالیت بیرون از بازی پاداش خودکار نمی‌دهد."};
+  }
+  check(false,"درخواست زندگی شهری شناخته نشد.",400);
+}
+
 async function issue(userId:string, opts:any) {
   const r=await joinResident(userId);
   const raw=token(), tokenHash=await hash(raw), c=center(r.resident_no);
@@ -259,6 +303,7 @@ async function api(path:string,b:any,auth:string,peer:string) {
   const {s,r}=await getSession(auth);
   await hit("req:"+s.user_id,750);
   if(path==="/logout") { await query(db.from("city_sessions").delete().eq("token_hash",await hash(auth))); return {ok:true}; }
+  if(path==="/life") { await hit("life:"+s.user_id,90); return await actLife(s,b); }
   if(path==="/sync") {
     if(b.pos) {
       const p=shape(b.pos,["x","z","y","a","car","speed"]);
