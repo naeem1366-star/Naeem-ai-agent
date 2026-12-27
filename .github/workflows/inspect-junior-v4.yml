@@ -2,6 +2,8 @@ name: Inspect Junior v4 archive
 on:
   push:
     branches: [v4-extract-inspection]
+  pull_request:
+    branches: [ema-junior-development]
   workflow_dispatch:
 permissions:
   contents: read
