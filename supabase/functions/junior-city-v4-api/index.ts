@@ -415,6 +415,13 @@ async function api(path:string,b:any,auth:string,peer:string) {
     await query(db.from("city_tickets").delete().eq("token_hash",th));
     return await init(await issue(t.user_id,{build:t.can_build,chat:t.can_chat,ai:t.allow_ai}));
   }
+  if(path==="/client-error") {
+    await hit("client-error:"+peer,8,60);
+    const message=String(b.message||"client_error").slice(0,400);
+    const stack=String(b.stack||"").slice(0,1200);
+    console.error("client_runtime",JSON.stringify({kind:String(b.kind||"error").slice(0,30),message,stack,source:String(b.source||"").slice(0,160),line:Number(b.line||0),column:Number(b.column||0),ua:String(b.ua||"").slice(0,140)}));
+    return {ok:true};
+  }
   const {s,r}=await getSession(auth);
   await hit("req:"+s.user_id,750);
   if(path==="/logout") { await query(db.from("city_sessions").delete().eq("token_hash",await hash(auth))); return {ok:true}; }
