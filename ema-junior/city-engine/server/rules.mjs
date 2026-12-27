@@ -29,13 +29,13 @@ export function looks(current, update) {
       check(typeof update.alias === 'string', 'نام بازیکن معتبر نیست.');
       const alias = update.alias.normalize('NFC').trim().replace(/\s+/gu, ' ');
       const length = Array.from(alias).length;
-      const digits = alias.replace(/\\D/gu, '');
+      const digits = alias.replace(/\D/gu, '');
       check(
         length >= 2 &&
           length <= 18 &&
           /^[\p{L}\p{N} _-]+$/u.test(alias) &&
-          !/^\p{N}+$/u.test(alias) &&
-          !/\d{7,}/u.test(alias),
+          /\p{L}/u.test(alias) &&
+          Array.from(digits).length < 7,
         'نام باید ۲ تا ۱۸ حرف باشد؛ شماره، نشانی یا اطلاعات تماس وارد نکن.',
       );
       next.alias = alias;
