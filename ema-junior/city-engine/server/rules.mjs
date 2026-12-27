@@ -22,9 +22,27 @@ export function number(v, a, b) {
   return v;
 }
 export function looks(current, update) {
-  shape(update, Object.keys(specs));
-  for (const k of Object.keys(update)) check(specs[k].includes(update[k]));
-  return { ...current, ...update };
+  shape(update, [...Object.keys(specs), 'alias']);
+  const next = { ...current, ...update };
+  for (const k of Object.keys(update)) {
+    if (k === 'alias') {
+      check(typeof update.alias === 'string', 'نام بازیکن معتبر نیست.');
+      const alias = update.alias.normalize('NFC').trim().replace(/\\s+/gu, ' ');
+      const length = Array.from(alias).length;
+      check(
+        length >= 2 &&
+          length <= 18 &&
+          /^[\\p{L}\\p{N} _-]+$/u.test(alias) &&
+          !/^\\p{N}+$/u.test(alias) &&
+          !/\\d{7,}/u.test(alias),
+        'نام باید ۲ تا ۱۸ حرف باشد؛ شماره، نشانی یا اطلاعات تماس وارد نکن.',
+      );
+      next.alias = alias;
+    } else {
+      check(specs[k].includes(update[k]));
+    }
+  }
+  return next;
 }
 export function anchor(p) {
   shape(p, ['x', 'z']);
