@@ -1,6 +1,6 @@
 // Stable IDs. Vehicle archetypes are fictional; all lengths and performance are game units.
 export const dealer = {
-  id: -43,
+  id: -14,
   x: -10,
   z: 9,
   key: 'motors',
