@@ -105,6 +105,16 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                             settings.safeBrowsingEnabled = true
                             webChromeClient = WebChromeClient()
+                            setOnTouchListener { touchedView, event ->
+                                when (event.actionMasked) {
+                                    android.view.MotionEvent.ACTION_DOWN,
+                                    android.view.MotionEvent.ACTION_MOVE,
+                                    android.view.MotionEvent.ACTION_POINTER_DOWN -> touchedView.parent?.requestDisallowInterceptTouchEvent(true)
+                                    android.view.MotionEvent.ACTION_UP,
+                                    android.view.MotionEvent.ACTION_CANCEL -> touchedView.parent?.requestDisallowInterceptTouchEvent(false)
+                                }
+                                false
+                            }
                             webViewClient = object : WebViewClient() {
                                 override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
                                     val uri = request?.url ?: return null
@@ -150,6 +160,7 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                                     view?.let { w ->
                                         val nativeLayout = "window.__IMA_NATIVE_LAYOUT__={width:" + w.getWidth() + ",height:" + w.getHeight() + ",measuredWidth:" + w.measuredWidth + ",measuredHeight:" + w.measuredHeight + ",parentWidth:" + ((w.parent as? View)?.getWidth() ?: -1) + ",parentHeight:" + ((w.parent as? View)?.getHeight() ?: -1) + "}"
                                         w.evaluateJavascript(nativeLayout, null)
+                                        w.evaluateJavascript("(function(){if(window.__EMA_NATIVE_CITY_TOUCH_FIX__)return;window.__EMA_NATIVE_CITY_TOUCH_FIX__=true;var s=document.createElement('style');s.id='EMA_NATIVE_CITY_TOUCH_FIX';s.textContent='#studio>header{display:none!important}body[data-layout] #walkTools .dpad{left:max(12px,env(safe-area-inset-left))!important;right:auto!important;z-index:30!important;pointer-events:auto!important;touch-action:none!important}body[data-layout] #walkActions{left:auto!important;right:max(12px,env(safe-area-inset-right))!important;z-index:29!important;pointer-events:none!important}body[data-layout] #walkActions button,#walkTools .dpad button{pointer-events:auto!important;touch-action:none!important}#walkTools{pointer-events:none!important}#walkTools #radar,#walkTools .dpad,#walkTools #walkActions{pointer-events:none!important}#walkTools #radar,#walkTools .dpad button,#walkTools #walkActions button{pointer-events:auto!important}';(document.head||document.documentElement).appendChild(s);var m={up:['ArrowUp','ArrowUp'],down:['ArrowDown','ArrowDown'],left:['ArrowLeft','ArrowLeft'],right:['ArrowRight','ArrowRight'],run:['ShiftLeft','Shift'],action:['Space',' ']};document.querySelectorAll('[data-key]').forEach(function(b){if(b.dataset.emaNativeTouchBound)return;b.dataset.emaNativeTouchBound='1';var p=null;b.addEventListener('touchstart',function(e){var k=m[b.dataset.key];if(!k||p)return;if(e.cancelable)e.preventDefault();p=k;window.dispatchEvent(new KeyboardEvent('keydown',{code:k[0],key:k[1],bubbles:true,cancelable:true}));},{passive:false});var up=function(e){if(!p)return;if(e&&e.cancelable)e.preventDefault();window.dispatchEvent(new KeyboardEvent('keyup',{code:p[0],key:p[1],bubbles:true,cancelable:true}));p=null;};b.addEventListener('touchend',up,{passive:false});b.addEventListener('touchcancel',up,{passive:false});});return true;})();", null)
                                     }
                                 }
                                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
