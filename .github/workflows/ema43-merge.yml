@@ -1,0 +1,100 @@
+name: EMA Junior 4.3 merge into current 4.2 city
+
+on:
+  push:
+    branches:
+      - feature/ema-43-showroom-merged
+    paths:
+      - .github/workflows/ema43-merge.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/ema-43-showroom-merged
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.1
+      - name: Fetch the verified 4.3 package and upgrade patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin feature/ema-43-showroom-integration
+          mkdir -p "$RUNNER_TEMP/ema43"
+          git show origin/feature/ema-43-showroom-integration:ema-junior/ema43-review/maintenance/EMA-Junior-Academy-4.2.zip > "$RUNNER_TEMP/ema43/EMA-Junior-Academy-4.2.zip"
+          git show origin/feature/ema-43-showroom-integration:ema-junior/ema43-review/maintenance/from-4.2-to-4.3.patch > "$RUNNER_TEMP/ema43/from-4.2-to-4.3.patch"
+          mkdir -p "$RUNNER_TEMP/ema43/base42"
+          unzip -q "$RUNNER_TEMP/ema43/EMA-Junior-Academy-4.2.zip" -d "$RUNNER_TEMP/ema43/base42"
+          PKG="$RUNNER_TEMP/ema43/base42/EMA-Junior-4.2"
+          test -f "$PKG/package.json"
+          cd "$PKG"
+          git apply --check "$RUNNER_TEMP/ema43/from-4.2-to-4.3.patch"
+          git apply "$RUNNER_TEMP/ema43/from-4.2-to-4.3.patch"
+          python "$GITHUB_WORKSPACE/tools/ema42-stage-patch.py" "$PKG"
+          echo "PKG=$PKG" >> "$GITHUB_ENV"
+      - name: Adapt showroom access to the existing academy permission
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const p=process.env.PKG+'/src/ui.js';
+          let s=fs.readFileSync(p,'utf8');
+          const old="if (id === 'motors' && link.perm.life >= 2)";
+          if (!s.includes(old)) throw new Error('showroom permission gate not found');
+          s=s.replace(old,"if (id === 'motors' && (link.perm.life >= 2 || link.perm.academy))");
+          const oldMap="if (id === 'map' && link.perm.life >= 2)";
+          if (!s.includes(oldMap)) throw new Error('map showroom link not found');
+          s=s.replace(oldMap,"if (id === 'map' && (link.perm.life >= 2 || link.perm.academy))");
+          fs.writeFileSync(p,s);
+          NODE
+      - name: Test and build merged 4.3 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PKG"
+          npm ci --no-audit --no-fund
+          npm test
+          npm run build
+      - name: Stage browser assets and reviewed source
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEST="ema-junior/city-engine-v43-showroom-staged"
+          mkdir -p "$DEST/public" "$DEST/source"
+          cp "$PKG/public/city.js" "$DEST/public/city.js"
+          cp "$PKG/public/index.html" "$DEST/public/index.html"
+          cp "$PKG/public/skin.css" "$DEST/public/skin.css"
+          cp "$PKG/public/font.woff2" "$DEST/public/font.woff2"
+          cp "$PKG/public/motors.webp" "$DEST/public/motors.webp"
+          cp -R "$PKG/src" "$DEST/source/src"
+          cp -R "$PKG/shared" "$DEST/source/shared"
+          cp -R "$PKG/server" "$DEST/source/server"
+          cp "$PKG/package.json" "$DEST/source/package.json"
+          cp "$PKG/README.md" "$DEST/README.md"
+          cp "$PKG/docs/MOTORS.md" "$DEST/MOTORS.md"
+          cat > "$DEST/INTEGRATION-STATUS.md" <<'EOF'
+          # EMA Junior 4.3 merged staging build
+
+          Built from the supplied 4.2-to-4.3 patch on top of the current EMA 4.2 source baseline, then re-applied the academy-specific changes (no legacy family approval flow and no legacy automatic study credits).
+          The browser build is isolated from production. The SQLite motorStore has NOT been deployed; the live API is Supabase/Postgres and requires a separate compatible garage handler.
+          Premium car purchases remain disabled until a creator-earned credit wallet is integrated. Free cars, garage selection and test-drive track are intended to be available.
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$DEST"
+          git commit -m "Stage EMA Junior 4.3 showroom on current 4.2 academy baseline"
+          git push origin HEAD:feature/ema-43-showroom-merged
+      - name: Upload merged build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMA-Junior-4.3-Merged-Staging
+          path: ema-junior/city-engine-v43-showroom-staged
+          retention-days: 14
