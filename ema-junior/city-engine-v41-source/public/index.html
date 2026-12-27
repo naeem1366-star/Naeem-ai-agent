@@ -972,5 +972,20 @@
       <p id="splashText">در حال آماده کردن شهر…</p>
       <button class="primary" id="retry" hidden>تلاش دوباره</button>
     </div>
+    <script>
+      (() => {
+        let pending = false;
+        const enterGameFullscreen = () => {
+          if (document.fullscreenElement || pending || !document.documentElement.requestFullscreen) return;
+          pending = true;
+          document.documentElement.requestFullscreen({ navigationUI: "hide" })
+            .catch(() => {})
+            .finally(() => { pending = false; });
+        };
+        document.addEventListener("pointerdown", (event) => {
+          if (event.target.closest("#world, #walkTab, #buildTab, #stick, #walkActions, .dpad")) enterGameFullscreen();
+        }, { passive: true });
+      })();
+    </script>
   </body>
 </html>
