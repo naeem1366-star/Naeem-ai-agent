@@ -66,6 +66,30 @@ async function joinResident(userId: string) {
   check(r && !r.banned,"دسترسی به این شهر متوقف شده است.",403);
   return r;
 }
+
+async function issue(userId:string, opts:any) {
+  const r=await joinResident(userId);
+  const raw=token(), tokenHash=await hash(raw), c=center(r.resident_no);
+  const position={x:c.x+0.5,z:c.z+6,y:0,a:0,car:false,speed:0};
+  await query(db.from("city_sessions").delete().eq("room_key",ROOM).eq("user_id",userId));
+  await query(db.from("city_sessions").insert({token_hash:tokenHash,room_key:ROOM,user_id:userId,resident_no:r.resident_no,can_build:opts.build,can_chat:opts.chat,allow_ai:opts.ai,can_research:opts.research!==false,can_photo:false,can_publish:opts.publish!==false,position,last_seen:new Date().toISOString(),expires_at:new Date(Date.now()+4*3600*1000).toISOString()}));
+  return {token:raw,user_id:userId,id:r.resident_no,room:ROOM,can_build:opts.build,can_chat:opts.chat,allow_ai:opts.ai,can_research:opts.research!==false,can_photo:false,can_publish:opts.publish!==false,pos:position};
+}
+async function journeyRow(userId:string) {
+  let row=await query<any>(db.from("city_journey_state").select("*").eq("room_key",ROOM).eq("user_id",userId).maybeSingle());
+  if(!row) {
+    const body=blankLog();
+    const ins=await db.from("city_journey_state").insert({room_key:ROOM,user_id:userId,body,race:null,version:0});
+    if(ins.error && ins.error.code!=="23505") throw new Error("journey_state_create_failed");
+    row=await query<any>(db.from("city_journey_state").select("*").eq("room_key",ROOM).eq("user_id",userId).single());
+  }
+  return row;
+}
+async function init(s:any) {
+  const journey=await journeyRow(s.user_id);
+  return {token:s.token,book:journey.body,mode:"app",...await snapshot(s,-1)};
+}
+
 async function mine(userId: string) {
   const r = await resident(userId);
   check(r && !r.banned,"زمین پیدا نشد.",404);
@@ -73,7 +97,7 @@ async function mine(userId: string) {
   check(design,"نسخهٔ زمین پیدا نشد.",500);
   const steps = await query<any[]>(db.from("city_designs").select("step").eq("room_key",ROOM).eq("user_id",userId));
   const low = Math.min(...steps.map(x=>x.step)), high = Math.max(...steps.map(x=>x.step));
-  return {id:r.resident_no,version:r.version,profile:r.look,bp:design.body,undo:low<r.cursor,redo:high>r.cursor};
+  return {id:r.resident_no,version:r.version,profile:r.look,name:r.display_name||null,bp:design.body,undo:low<r.cursor,redo:high>r.cursor};
 }
 async function blocks(userId: string) {
   const a = await query<any[]>(db.from("city_reactions").select("target_resident_no").eq("room_key",ROOM).eq("viewer_user_id",userId).eq("kind","block"));
@@ -86,10 +110,10 @@ async function blocks(userId: string) {
 }
 async function permissions(s: any) {
   const [room,life] = await Promise.all([query<any>(db.from("city_rooms").select("locked").eq("room_key",ROOM).maybeSingle()),query<any>(db.from("city_life_config").select("enabled,stage").eq("room_key",ROOM).maybeSingle())]);
-  return {build:s.can_build && !room?.locked,chat:s.can_chat,ai:s.allow_ai && ai.active,life:life?.enabled?Number(life.stage):0};
+  return {build:s.can_build && !room?.locked,chat:s.can_chat,ai:s.allow_ai && ai.active,life:life?.enabled?Number(life.stage):0,academy:s.can_research===true};
 }
 async function atlas(userId: string) {
-  const residents = await query<any[]>(db.from("city_residents").select("user_id,resident_no,look,version,cursor,banned").eq("room_key",ROOM).eq("banned",false).order("resident_no"));
+  const residents = await query<any[]>(db.from("city_residents").select("user_id,resident_no,look,display_name,version,cursor,banned").eq("room_key",ROOM).eq("banned",false).order("resident_no"));
   const designs = await query<any[]>(db.from("city_designs").select("user_id,step,body").eq("room_key",ROOM).in("user_id",residents.map(x=>x.user_id)));
   const current = new Map(designs.map(x=>[x.user_id+":"+x.step,x.body]));
   const likes = await query<any[]>(db.from("city_reactions").select("viewer_user_id,target_resident_no,kind").eq("room_key",ROOM).in("kind",["like","block"]));
@@ -100,7 +124,7 @@ async function atlas(userId: string) {
   const muted = likes.filter(x=>x.viewer_user_id===userId && x.kind==="block").map(x=>x.target_resident_no);
   const lots = residents.map(p=>{
     const bp=current.get(p.user_id+":"+p.cursor) || {items:[]};
-    return {id:p.resident_no,profile:p.look,version:p.version,playable:bp.items.some((o:any)=>challenges.includes(o.kind)),likes:counts.get(p.resident_no)||0};
+    return {id:p.resident_no,profile:p.look,name:p.display_name||null,version:p.version,playable:bp.items.some((o:any)=>challenges.includes(o.kind)),likes:counts.get(p.resident_no)||0};
   });
   const room = await query<any>(db.from("city_rooms").select("locked").eq("room_key",ROOM).maybeSingle());
   return {lots,liked,muted,locked:!!room?.locked};
@@ -176,6 +200,24 @@ async function lifeAccount(userId:string, residentNo:number) {
   }
   return row;
 }
+
+const AC_FEEDBACK=["آفرین! پاسخ روشنی نوشتی.","مثال بیشتری از مشاهدهٔ خودت بیاور.","با زبان خودت توضیح بده چه فهمیدی.","یک منبع مناسب هم معرفی کن.","اطلاعات شخصی را حذف کن.","موضوع یا تصویر با گزارش هماهنگ نیست.","تمرینت را دقیق‌تر توضیح بده.","پژوهش قبلاً ثبت شده است."];
+const AC_CATALOG=[
+"ستارهٔ قطبی|ماه|سیارهٔ زحل|سحابی جبار|کهکشان راه شیری|ستارهٔ شباهنگ|مریخ|شهاب‌سنگ|هلال ماه|دنباله‌دار هالی|ایستگاه فضایی|خوشهٔ پروین|تلسکوپ فضایی|خورشیدگرفتگی|فضاپیما|مشتری|ستارهٔ سهیل|قمر اروپا|حلقه‌های زحل|کوتولهٔ سفید",
+"گل آفتابگردان|کاکتوس|درخت چنار|گل لاله|سرخس|درخت سرو|گل بنفشه|گیاه نعناع|گل نرگس|درخت انار|گیاه ریحان|درخت نخل|نیلوفر آبی|بذر لوبیا|گل محمدی|درخت بلوط|گیاه بامبو|گل زعفران|گیاه پیچک|درخت کاج",
+"سنگ گرانیت|سنگ مرمر|سنگ پا|بلور نمک|سنگ آهک|سنگ‌های رودخانه|شن ساحل|بلور کوارتز|سنگ فیروزه|خاک رس|سنگ بازالت|سنگ لوح|سنگ ماسه‌ای|سنگ گچ|کانی میکا|سنگ عقیق|سنگ‌های آتشفشانی|سنگ تراورتن|بلور یخ|سنگ چخماق",
+"چرخ دوچرخه|بادبادک|پل معلق|توربین بادی|قطب‌نما|ساعت شنی|دوچرخهٔ برقی|آینه|دوربین عکاسی|قایق بادبانی|چرخ‌دنده|پنل خورشیدی|ذره‌بین|آسانسور|چتر نجات|هواپیما|ربات جاروبرقی|قطار سریع‌السیر|میکروفون|قایق پارویی",
+"کاشی‌کاری|شاهنامه|نوروز|بادگیرهای یزد|گلیم|باغ ایرانی|خط نستعلیق|سفال لالجین|پل خواجو|مینیاتور|شب یلدا|ارگ بم|گنبد سلطانیه|خاتم‌کاری|تالار آینه|قنات|گنبد قابوس|فرش ایرانی|نقالی|نقش جهان"].map(x=>x.split("|"));
+const AC_ANGLES=[["از کجا می‌شناسیم؟","دو ویژگی پیدا کن و بگو کدام سرنخ به شناخت آن کمک می‌کند."],["یک پرسش تازه","یک سؤال چرا بنویس؛ جوابش را پیدا کن و با یک مثال توضیح بده."],["زیر ذره‌بین","یک جزئیات جالب را نقاشی کن و با کلمات خودت توضیح بده چه چیزی کشف کردی."],["دو شباهت، یک تفاوت","یک نمونهٔ مشابه را پیدا کن. دو شباهت و یک تفاوت را با زبان خودت بگو."],["کلاس کوچک من","اگر معلم بودی این موضوع را چطور با مثالی ساده به یک دوست یاد می‌دادی؟"],["باور یا واقعیت؟","قبل از تحقیق چه فکر می‌کردی؟ حالا چه چیزی را با دلیل می‌دانی؟"],["راهنمای نمایشگاه","برای بازدیدکنندهٔ موزه یک توضیح کوتاه بنویس و دو نکتهٔ جالب را بگو."],["دو منبع","از دو منبع آموزشی کمک بگیر. کدام نکته مشترک بود؟ چه چیز تازه‌ای پیدا کردی؟"],["سه سرنخ","سه نشانه پیدا کن و با آن‌ها یک معما بنویس. جواب را هم توضیح بده."],["از نگاه یک پژوهشگر","یک نکتهٔ شگفت‌آور و یک سؤال که هنوز داری را بنویس."]];
+const AC_MOVE=[["قدم‌های آرام",10,"در یک فضای امن با همراهی بزرگ‌تر آرام قدم بزن. چه صداهایی شنیدی؟"],["کشش نشسته",3,"روی صندلی ثابت، دست‌ها را آرام باز و بسته کن و استراحت بده. چه چیزی برایت راحت‌تر بود؟"],["توپ سبک",5,"یک توپ نرم را در فضای باز و امن با یک همراه قل بده. چطور جهت آن را کنترل کردی؟"],["حرکت با ریتم",4,"نشسته یا ایستاده با ضرب‌آهنگ دلخواه دست بزن و آرام حرکت کن. چه الگویی ساختی؟"],["قدم و مکث",5,"در خانه با همراهی بزرگ‌تر چند قدم آرام راه برو و گاهی مکث کن. تجربه‌ات را توصیف کن."],["حرکت انگشت‌ها",3,"نشسته با انگشت‌هایت شکل بساز. استراحت کن و شکل بعدی را امتحان کن. چه شکل‌هایی ساختی؟"]];
+function acBoard(day:number,overrides:any[]=[]){const a:any[]=[];for(let n=0;n<20;n++){const g=n%5,j=Math.floor(n/5),subject=AC_CATALOG[g][(day*4+j+g*3)%20],[angle,prompt]=AC_ANGLES[(Math.floor(day/5)+j+g)%10],x=overrides.find((z:any)=>z.slot===n),tier=[0,1,0,2][j];a.push({slot:n,group:g,title:x?.title||subject+"؛ "+angle,prompt:x?.prompt||prompt,photo:g===1||g===2,minutes:[8,12,18][tier],pay:[10,20,30][tier]});}for(let i=0;i<3;i++){const [title,minutes,prompt]=AC_MOVE[(day*3+i)%AC_MOVE.length];a.push({slot:20+i,title,minutes,prompt,group:5,pay:minutes>=10?20:10,photo:false});}return a;}
+function acSafe(v:any,min:number,max:number){check(typeof v==="string","نوشته را بررسی کن.");const t=v.normalize("NFKC").trim().replace(/\s+/g," ");check(t.length>=min&&t.length<=max&&/\p{L}/u.test(t),"طول یا محتوای نوشته مناسب نیست.");check(!/[<>@\u0000-\u001f\u007f\u200b\u200d-\u200f\u202a-\u202e\u2066-\u2069]|https?:|www\.|[a-z]\.[a-z]|شماره.?تماس|تلفن|آدرس|اسم من|نام خانوادگی|محل زندگی|کد ملی|تلگرام|واتساپ|اینستاگرام/iu.test(t)&&!/\d{7}/.test(t.replace(/\p{N}/gu,"1").replace(/[^1]/g,"")),"نام، نشانی، شماره، لینک و اطلاعات شخصی ننویس.");return t;}
+async function acDigest(v:string){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join("");}
+function acRow(x:any){return {id:x.id,day:x.day,slot:x.slot,title:x.title,prompt:x.prompt,grp:x.grp,minutes:x.minutes,pay:x.pay,opened:Date.parse(x.opened_at),state:x.state,submitted:x.submitted_at?Date.parse(x.submitted_at):null,reviewed:x.reviewed_at?Date.parse(x.reviewed_at):null,reply:x.reply,opt:x.opt,published:!!x.published,note:x.state==="draft"?x.body:"",witnessed:false};}
+async function acTopics(room:string,day:number){let rows=await query<any[]>(db.from("city_academy_topics").select("*").eq("room_key",room).eq("day",day));if(!rows.length){const payload=acBoard(day).map(t=>({room_key:room,day,slot:t.slot,title:t.title,prompt:t.prompt,grp:t.group,minutes:t.minutes,pay:t.pay,accepted:true}));const r=await db.from("city_academy_topics").upsert(payload,{onConflict:"room_key,day,slot",ignoreDuplicates:true});if(r.error)throw new Error("academy_seed_failed");rows=await query<any[]>(db.from("city_academy_topics").select("*").eq("room_key",room).eq("day",day));}return rows;}
+async function acState(s:any){const now=Date.now(),day=dayOf(now),topics=await acTopics(s.room,day),items=acBoard(day,topics.filter((x:any)=>x.accepted).map((x:any)=>({slot:x.slot,title:x.title,prompt:x.prompt})));for(const t of items){const x=topics.find((z:any)=>z.slot===t.slot);if(x)t.pay=x.pay;t.photo=!!s.can_photo&&t.photo;}const w=await query<any[]>(db.from("city_academy_work").select("*").eq("room_key",s.room).eq("user_id",s.user_id).order("opened_at",{ascending:false}).limit(60));const ar=await query<any[]>(db.from("city_academy_articles").select("work_id,excerpt,published_at").eq("room_key",s.room).eq("live",true).order("published_at",{ascending:false}).limit(250));const ids=ar.map((x:any)=>x.work_id),pub=ids.length?await query<any[]>(db.from("city_academy_work").select("id,title,grp").in("id",ids).eq("state","yes")):[];const library=ar.map((x:any)=>{const a=pub.find((z:any)=>z.id===x.work_id);return a?{title:a.title,grp:a.grp,excerpt:x.excerpt,at:Date.parse(x.published_at)}:null;}).filter(Boolean);const mine=w.map(acRow);for(const x of mine)x.published=ar.some((z:any)=>z.work_id===x.id);return {now,day,items,mine,used:w.filter((x:any)=>x.submit_day===day&&x.submitted_at).length,library,write:!!s.can_research,photo:!!s.can_photo,publish:!!s.can_publish,linked:false};}
+async function actAcademy(s:any,b:any){check(s&&s.room===ROOM,"نشست شهر معتبر نیست.",401);const now=Date.now(),day=dayOf(now),d=b.data||{},admin=!!(await query<any>(db.from("city_academy_admins").select("user_id").eq("user_id",s.user_id).maybeSingle()));if(b.action==="managerState")return {admin};if(admin&&["list","read","review","reward","topic","publish","remove"].includes(b.action)){if(b.action==="list"){const filter=b.filter||"pending",offset=Number(b.offset||0);check(["pending","yes","no","live"].includes(filter)&&Number.isInteger(offset)&&offset>=0);let q=db.from("city_academy_work").select("*",{count:"exact"}).eq("room_key",s.room);q=filter==="live"?q.eq("state","yes").eq("published",true):q.eq("state",filter);const r=await q.order("submitted_at",{ascending:filter==="pending"}).range(offset,offset+19);if(r.error)throw new Error("academy_list_failed");const tomorrow=await acTopics(s.room,day+1);return {day,items:(r.data||[]).map(acRow),total:r.count||0,offset,filter,tomorrow:acBoard(day+1,tomorrow).map((x:any)=>({...x,pay:tomorrow.find((z:any)=>z.slot===x.slot)?.pay||x.pay,accepted:tomorrow.find((z:any)=>z.slot===x.slot)?.accepted!==false})),ideas:tomorrow.filter((x:any)=>!x.accepted)};}if(b.action==="reward"){check(d.day===day+1&&Number.isInteger(d.slot)&&d.slot>=0&&d.slot<=22&&[10,20,30,40,50].includes(d.pay));await acTopics(s.room,day+1);await query(db.from("city_academy_topics").update({pay:d.pay}).eq("room_key",s.room).eq("day",d.day).eq("slot",d.slot).select("slot").single());return {ok:true};}if(b.action==="topic"){check(d.day===day+1&&Number.isInteger(d.slot)&&d.slot>=0&&d.slot<20&&typeof d.accept==="boolean");await acTopics(s.room,day+1);await query(db.from("city_academy_topics").update({accepted:d.accept}).eq("room_key",s.room).eq("day",d.day).eq("slot",d.slot).select("slot").single());return {ok:true};}check(typeof b.id==="string");const a=await query<any>(db.from("city_academy_work").select("*").eq("room_key",s.room).eq("id",b.id).maybeSingle());check(a,"گزارش پیدا نشد.",404);if(b.action==="read"){const article=await query<any>(db.from("city_academy_articles").select("excerpt").eq("work_id",a.id).eq("live",true).maybeSingle());return {item:{...acRow(a),body:a.body},live:article?.excerpt||"",witnessed:false,hasPhoto:false};}if(b.action==="review"){check(a.state==="pending"&&a.submitted_at&&Date.parse(a.submitted_at)>now-7*86400000,"گزارش قبلاً بررسی شده یا مهلتش تمام شده.",409);check(typeof b.approve==="boolean"&&Number.isInteger(b.reply)&&b.reply>=0&&b.reply<AC_FEEDBACK.length);check(b.approve?b.reply===0:b.reply!==0,"نتیجه با بازخورد هم‌خوانی ندارد.");return await query(db.rpc("city_academy_review",{p_room:s.room,p_work:a.id,p_admin:s.user_id,p_approve:b.approve,p_reply:b.reply}));}if(b.action==="publish"){check(a.state==="yes"&&a.opt&&a.grp!==5&&a.body&&a.reviewed_at&&Date.parse(a.reviewed_at)>now-7*86400000&&b.checked===true,"این پژوهش مجوز انتشار ندارد.",403);const excerpt=acSafe(b.excerpt,40,900),old=await query<any>(db.from("city_academy_articles").select("id").eq("work_id",a.id).maybeSingle());check(!old,"قبلاً منتشر شده است.",409);await query(db.from("city_academy_articles").insert({room_key:s.room,work_id:a.id,excerpt,live:true}));await query(db.from("city_academy_work").update({body:"",published:true}).eq("id",a.id));return {ok:true};}if(b.action==="remove"){await query(db.from("city_academy_articles").delete().eq("work_id",a.id));await query(db.from("city_academy_work").update({published:false}).eq("id",a.id));return {ok:true};}}check(b.action==="state"||s.can_research,"این بخش برای این حساب فعال نیست.",403);if(b.action==="state")return acState(s);check(typeof b.key==="string"&&/^[a-zA-Z0-9_-]{16,80}$/.test(b.key),"شناسهٔ درخواست معتبر نیست.");const st=await acState(s);if(b.action==="start"){shape(d,["day","slot"]);check(d.day===day,"برنامهٔ روز عوض شده است.",409);const t=st.items.find((x:any)=>x.slot===d.slot);check(t,"موضوع در دسترس نیست.",404);check(!st.mine.some((x:any)=>x.day===day&&x.slot===d.slot),"این موضوع را قبلاً انتخاب کرده‌ای.",409);check(st.mine.filter((x:any)=>x.state==="draft").length<3,"سه یادداشت باز داری.");await query(db.from("city_academy_work").insert({room_key:s.room,user_id:s.user_id,day,slot:t.slot,title:t.title,prompt:t.prompt,grp:t.group,minutes:t.minutes,pay:t.pay,state:"draft"}));return acState(s);}check(typeof d.id==="string");const a=await query<any>(db.from("city_academy_work").select("*").eq("room_key",s.room).eq("id",d.id).maybeSingle());check(a&&a.user_id===s.user_id,"اجازه نداری.",403);if(b.action==="withdraw"){check(["draft","pending","yes"].includes(a.state));await query(db.from("city_academy_articles").delete().eq("work_id",a.id));await query(db.from("city_academy_work").update({body:"",opt:false,published:false,state:a.state==="yes"?"yes":"cancel"}).eq("id",a.id));return acState(s);}check(a.state==="draft"&&Date.parse(a.opened_at)>now-7*86400000,"یادداشت بسته شده است.",409);if(b.action==="save"){shape(d,["id","body"]);await query(db.from("city_academy_work").update({body:d.body===""?"":acSafe(d.body,1,1200)}).eq("id",a.id));return acState(s);}check(b.action==="send");shape(d,["id","body","opt","source","photo"]);check(d.photo===undefined,"ارسال عکس در این مرحله فعال نیست.",403);const moving=a.grp===5;check(!moving||now-Date.parse(a.opened_at)>=a.minutes*60000,"زمان تمرین هنوز تمام نشده.");check(st.used<3,"امروز سه گزارش فرستادی.");const body=acSafe(d.body,moving?24:60,1200);check(body.split(/\s+/).length>=(moving?4:10),"چند جمله با کلمه‌های خودت بنویس.");check(typeof d.opt==="boolean"&&(!d.opt||(!moving&&s.can_publish)),"اشتراک مجاز نیست.",403);if(moving)check(d.source===4);else check(Number.isInteger(d.source)&&d.source>=0&&d.source<=3);const fp=await acDigest(body.replace(/[^\p{L}]/gu,"").toLowerCase()),dup=await query<any>(db.from("city_academy_work").select("id").eq("room_key",s.room).eq("user_id",s.user_id).eq("text_fingerprint",fp).gt("submitted_at",new Date(now-30*86400000).toISOString()).maybeSingle());check(!dup,"این متن را قبلاً فرستاده‌ای.");const changed=await query<any[]>(db.from("city_academy_work").update({body,text_fingerprint:fp,source:d.source,opt:d.opt,state:"pending",submitted_at:new Date().toISOString(),submit_day:day,updated_at:new Date().toISOString()}).eq("id",a.id).eq("state","draft").select("id"));check(changed.length===1,"یادداشت هم‌زمان تغییر کرده است.",409);return acState(s);}
+
 async function actLife(s:any,b:any) {
   const cfg=await query<any>(db.from("city_life_config").select("enabled,stage").eq("room_key",ROOM).single());
   check(cfg.enabled && cfg.stage>=1,"زندگی شهری ۴.۱ هنوز برای این شهر فعال نشده است.",403);
@@ -370,16 +412,31 @@ async function actLife(s:any,b:any) {
   const ref=b.key?("life:"+s.user_id+":"+b.key):"";
   return await loadView(ref,false);
 }
+async function publish(s:any,r:any,what:string,body:any) {
+  const next=r.cursor+(what==="undo"?-1:1);
+  if(what==="commit") {
+    await query(db.from("city_designs").delete().eq("room_key",ROOM).eq("user_id",s.user_id).gt("step",r.cursor));
+    await query(db.from("city_designs").delete().eq("room_key",ROOM).eq("user_id",s.user_id).lt("step",next-20));
+    await query(db.from("city_designs").insert({room_key:ROOM,user_id:s.user_id,step:next,body}));
+  } else {
+    const existing=await query(db.from("city_designs").select("step").eq("room_key",ROOM).eq("user_id",s.user_id).eq("step",next).maybeSingle());
+    check(existing,"این مرحله در تاریخچه نیست.");
+  }
+  const changed=await query<any[]>(db.from("city_residents").update({cursor:next,version:r.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).eq("version",r.version).select("user_id"));
+  check(changed.length===1,"نسخهٔ زمین عوض شده؛ دوباره تلاش کن.",409);
+  await bump();
+  return await mine(s.user_id);
+}
 async function api(path:string,b:any,auth:string,peer:string) {
   check(b && typeof b==="object" && !Array.isArray(b));
   if(path==="/launch") {
     check(safeEqual(auth,APP_KEY) && APP_KEY.length>=32,"Backend authorization required.",403);
-    shape(b,["room","member","canBuild","canChat","allowAI"]);
+    shape(b,["room","member","canBuild","canChat","allowAI","canResearch","canPhoto","canPublish"]);
     check(typeof b.member==="string" && /^[0-9a-f-]{36}$/i.test(b.member) && b.room==="main","Invalid member or room.");
-    for(const k of ["canBuild","canChat","allowAI"]) check(b[k]===undefined || typeof b[k]==="boolean");
+    for(const k of ["canBuild","canChat","allowAI","canResearch","canPhoto","canPublish"]) check(b[k]===undefined || typeof b[k]==="boolean");
     await hit("launch:"+b.member,8);
     const t=token(), th=await hash(t);
-    await query(db.from("city_tickets").insert({token_hash:th,room_key:ROOM,user_id:b.member,can_build:b.canBuild!==false,can_chat:b.canChat===true,allow_ai:b.allowAI===true,expires_at:new Date(Date.now()+60000).toISOString()}));
+    await query(db.from("city_tickets").insert({token_hash:th,room_key:ROOM,user_id:b.member,can_build:b.canBuild!==false,can_chat:b.canChat===true,allow_ai:b.allowAI===true,can_research:b.canResearch!==false,can_photo:false,can_publish:b.canPublish!==false,expires_at:new Date(Date.now()+60000).toISOString()}));
     return {ticket:t,expiresIn:60};
   }
   if(path==="/join") {
@@ -389,10 +446,38 @@ async function api(path:string,b:any,auth:string,peer:string) {
     const t=await query<any>(db.from("city_tickets").select("*").eq("token_hash",th).gt("expires_at",new Date().toISOString()).maybeSingle());
     check(t,"مجوز ورود استفاده شده یا منقضی است.",401);
     await query(db.from("city_tickets").delete().eq("token_hash",th));
-    return await init(await issue(t.user_id,{build:t.can_build,chat:t.can_chat,ai:t.allow_ai}));
+    return await init(await issue(t.user_id,{build:t.can_build,chat:t.can_chat,ai:t.allow_ai,research:t.can_research,publish:t.can_publish}));
+  }
+  if(path==="/client-error") {
+    await hit("client-error:"+peer,8,60);
+    const message=String(b.message||"client_error").slice(0,400);
+    const stack=String(b.stack||"").slice(0,1200);
+    console.error("client_runtime",JSON.stringify({kind:String(b.kind||"error").slice(0,30),message,stack,source:String(b.source||"").slice(0,160),line:Number(b.line||0),column:Number(b.column||0),ua:String(b.ua||"").slice(0,140)}));
+    return {ok:true};
   }
   const {s,r}=await getSession(auth);
   await hit("req:"+s.user_id,750);
+  if(path==="/academy") { await hit("academy:"+s.user_id,60); return await actAcademy(s,b); }
+  if(path==="/name") {
+    const name=String(b.name||"").normalize("NFC").trim();
+    check([...name].length>=2 && [...name].length<=24 && /^[\p{L}\p{M}][\p{L}\p{M}\s‌-]*$/u.test(name),"نام باید ۲ تا ۲۴ حرف باشد و فقط از حروف تشکیل شود.",400);
+    const duplicate=await query<any>(db.from("city_residents").select("user_id").eq("room_key",ROOM).ilike("display_name",name).neq("user_id",s.user_id).maybeSingle());
+    check(!duplicate,"این نام قبلاً در شهر انتخاب شده است.",409);
+    await query(db.from("city_residents").update({display_name:name,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id));
+    await bump();
+    return {ok:true,name,...await snapshot(s,-1)};
+  }
+  if(path==="/reset") {
+    await hit("reset:"+s.user_id,2,60);
+    const look=profile(s.id), design=starter(s.id), c=center(s.id);
+    const position={x:c.x+0.5,z:c.z+6,y:0,a:0,car:false,speed:0};
+    await query(db.rpc("city_player_reset",{
+      p_room:ROOM,p_user:s.user_id,p_look:look,p_design:design,
+      p_journey:blankLog(),p_life_state:{...LIFE_DEFAULT,trade:true},p_position:position
+    }));
+    await bump();
+    return await snapshot({...s,pos:position},-1);
+  }
   if(path==="/logout") { await query(db.from("city_sessions").delete().eq("token_hash",await hash(auth))); return {ok:true}; }
   if(path==="/life") { await hit("life:"+s.user_id,90); return await actLife(s,b); }
   if(path==="/sync") {
