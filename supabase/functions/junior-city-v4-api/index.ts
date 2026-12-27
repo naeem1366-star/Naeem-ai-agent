@@ -136,7 +136,8 @@ async function issue(userId:string, opts:any) {
   return {token:raw,user_id:userId,id:r.resident_no,room:ROOM,can_build:opts.build,can_chat:opts.chat,allow_ai:opts.ai,pos:position};
 }
 async function init(s:any) {
-  return {token:s.token,mode:"app",...await snapshot(s,-1)};
+  const journey=await journeyRow(s.user_id);
+  return {token:s.token,book:journey.body,mode:"app",...await snapshot(s,-1)};
 }
 async function publish(s:any,r:any,what:string,body:any) {
   const next=r.cursor+(what==="undo"?-1:1);
