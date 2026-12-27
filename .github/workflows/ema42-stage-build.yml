@@ -44,6 +44,14 @@ jobs:
         working-directory: ${{ env.PKG_DIR }}
         run: npm test
 
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check the staged Supabase city API
+        run: deno check --no-lock ema-junior/supabase/functions/junior-city-v4-api/index.ts
+
       - name: Check JavaScript syntax
         working-directory: ${{ env.PKG_DIR }}
         shell: bash
