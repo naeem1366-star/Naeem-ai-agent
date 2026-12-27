@@ -56,6 +56,9 @@ jobs:
           const oldAvatar="if (link.perm.life >= 2) {\n        add(host, 'p', 'info', 'در حال باز کردن گاراژ…');";
           if (!s.includes(oldAvatar)) throw new Error('avatar garage permission gate not found');
           s=s.replace(oldAvatar,"if (link.perm.life >= 2 || link.perm.academy) {\n        add(host, 'p', 'info', 'در حال باز کردن گاراژ…');");
+          const oldFallback="catch(() => display([...new Set(['sport', 'sedan', 'suv', mine().profile.car])]));";
+          if (!s.includes(oldFallback)) throw new Error('fallback vehicle list not found');
+          s=s.replace(oldFallback,"catch(() => display([...new Set(['hatch', 'sport', 'sedan', 'suv', mine().profile.car])]));");
           const oldMap="if (id === 'map' && link.perm.life >= 2)";
           if (!s.includes(oldMap)) throw new Error('map showroom link not found');
           s=s.replace(oldMap,"if (id === 'map' && (link.perm.life >= 2 || link.perm.academy))");
