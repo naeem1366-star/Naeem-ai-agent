@@ -37,7 +37,7 @@ test('External app bridge, HTTP sessions, position, persona, chat and real share
   const pos = { x: -1, z: 49, y: 0, a: 3.14, car: false, speed: 4 };
   await post(origin, 'sync', { pos }, A.token);
   await post(origin, 'say', { line: 0 }, A.token);
-  await post(origin, 'profile', { profile: { hair: 'curls', role: 'artist' } }, A.token);
+  await post(origin, 'profile', { profile: { alias: 'آراد', hair: 'curls', role: 'artist' } }, A.token);
   const bp = await (
     await post(
       origin,
@@ -54,6 +54,7 @@ test('External app bridge, HTTP sessions, position, persona, chat and real share
   assert.equal(view.players[0].speech.line, 0);
   assert.equal(view.players[0].z, 49);
   assert.equal(view.atlas.lots[0].profile.role, 'artist');
+  assert.equal(view.atlas.lots[0].profile.alias, 'آراد');
   const { designs } = await (await post(origin, 'lots', { ids: [1] }, B.token)).json();
   assert.equal(designs[0].bp.rule.seconds, 60);
   assert.equal(designs[0].bp.items.filter((o) => o.kind === 'target').length, 2);
