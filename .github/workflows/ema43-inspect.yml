@@ -1,0 +1,77 @@
+name: EMA Junior 4.3 package inspection
+
+on:
+  push:
+    branches:
+      - feature/ema-43-showroom-integration
+    paths:
+      - EMA-Junior-Motors-4.3.zip
+      - EMA-Junior-Maintenance-4.3.zip
+      - .github/workflows/ema43-inspect.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract both 4.3 packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/motors" "$RUNNER_TEMP/maintenance"
+          unzip -q EMA-Junior-Motors-4.3.zip -d "$RUNNER_TEMP/motors"
+          unzip -q EMA-Junior-Maintenance-4.3.zip -d "$RUNNER_TEMP/maintenance"
+          mkdir -p ema-junior/ema43-review/motors ema-junior/ema43-review/maintenance
+          rsync -a --exclude=node_modules --exclude=.git "$RUNNER_TEMP/motors/" ema-junior/ema43-review/motors/
+          rsync -a --exclude=node_modules --exclude=.git "$RUNNER_TEMP/maintenance/" ema-junior/ema43-review/maintenance/
+          {
+            echo "# EMA Junior 4.3 package inspection"
+            echo
+            echo "Both uploaded ZIP archives were extracted on an isolated feature branch."
+            echo
+            echo "## Motors package files"
+            find ema-junior/ema43-review/motors -type f | sort
+            echo
+            echo "## Maintenance package files"
+            find ema-junior/ema43-review/maintenance -type f | sort
+            echo
+            echo "## Package manifests"
+            find ema-junior/ema43-review -name package.json -not -path '*/node_modules/*' -print
+          } > ema-junior/ema43-review/INSPECTION.md
+      - name: Validate package manifests and available tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r manifest; do
+            dir="$(dirname "$manifest")"
+            node -e "const p=require('./$manifest'); console.log(JSON.stringify({name:p.name,version:p.version,scripts:p.scripts||{}},null,2))"
+            if [ -f "$dir/package-lock.json" ]; then
+              (cd "$dir" && npm ci --no-audit --no-fund)
+            fi
+            if node -e "process.exit(require('./$manifest').scripts?.test ? 0 : 1)"; then
+              (cd "$dir" && npm test)
+            fi
+            if node -e "process.exit(require('./$manifest').scripts?.build ? 0 : 1)"; then
+              (cd "$dir" && npm run build)
+            fi
+          done < <(find ema-junior/ema43-review -name package.json -not -path '*/node_modules/*' -print)
+      - name: Commit extracted source for integration review
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ema-junior/ema43-review
+          git commit -m "Extract EMA Junior 4.3 motors and maintenance packages for review"
+          git push origin HEAD:feature/ema-43-showroom-integration
+      - name: Upload source review archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMA-Junior-4.3-Review
+          path: ema-junior/ema43-review
+          if-no-files-found: error
+          retention-days: 14
