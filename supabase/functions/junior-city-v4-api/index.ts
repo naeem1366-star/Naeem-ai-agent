@@ -226,7 +226,7 @@ async function actLife(s:any,b:any) {
     const amount=12+Math.min(6,Math.floor(skill/2)*2);
     const bag=Array.isArray(a.state.bag)?[...a.state.bag]:[0,0,0,0,0,0,1,1];
     bag[job.product]=Number(bag[job.product]||0)+1;
-    const next={...a.state,work:null,bag,skills:{...(a.state.skills||{}),[work.job]:skill+1},lastDay:day,shifts:shifts+1};
+    const next={...a.state,work:null,bag,skills:{...(a.state.skills||{}),[work.job]:skill+1},lastDay:day,shifts:shifts+1,intro:Math.max(Number(a.state.intro||0),4)};
     const paid=await db.rpc("city_life_job_finish",{p_room:ROOM,p_user:s.user_id,p_request_ref:"job:"+s.user_id+":"+b.key,p_job_key:work.job,p_amount:amount,p_state:next});
     if(paid.error){const msg=String(paid.error.message||"");if(msg.includes("city_life_wallet_limit"))check(false,"کیف پول به سقف مجاز رسیده است.",409);throw new Error("city_life_job_payout_failed");}
     a=await lifeAccount(s.user_id,s.id);
