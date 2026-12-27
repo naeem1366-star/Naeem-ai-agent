@@ -162,7 +162,7 @@ async function actJourney(s:any,b:any) {
 }
 async function init(s:any) {
   const journey=await journeyRow(s.user_id);
-  return {token:s.token,book:journey.body,mode:"app",...await snapshot(s,-1)};
+  return {token:s.token,book:journey.body,run:journey.race||null,mode:"app",...await snapshot(s,-1)};
 }
 
 async function mine(userId: string) {
