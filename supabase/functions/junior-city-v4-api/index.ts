@@ -426,7 +426,7 @@ async function api(path:string,b:any,auth:string,peer:string) {
   await hit("req:"+s.user_id,750);
   if(path==="/name") {
     const name=String(b.name||"").normalize("NFC").trim();
-    check([...name].length>=2 && [...name].length<=24 && /^[\\p{L}\\p{M}][\\p{L}\\p{M}\\s‌-]*$/u.test(name),"نام باید ۲ تا ۲۴ حرف باشد و فقط از حروف تشکیل شود.",400);
+    check([...name].length>=2 && [...name].length<=24 && /^[\p{L}\p{M}][\p{L}\p{M}\s‌-]*$/u.test(name),"نام باید ۲ تا ۲۴ حرف باشد و فقط از حروف تشکیل شود.",400);
     const duplicate=await query<any>(db.from("city_residents").select("user_id").eq("room_key",ROOM).ilike("display_name",name).neq("user_id",s.user_id).maybeSingle());
     check(!duplicate,"این نام قبلاً در شهر انتخاب شده است.",409);
     await query(db.from("city_residents").update({display_name:name,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id));
