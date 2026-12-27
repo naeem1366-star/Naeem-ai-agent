@@ -55,6 +55,7 @@ async function asset(name:string) {
     let js=new TextDecoder().decode(body);
     js=js.replaceAll('fetch("/v1/', 'fetch("'+API);
     js=js.replace('function gi(s){return s.profile.alias+" "+se(s.id)}','function gi(s){return s.name||s.profile.alias+" "+se(s.id)}');
+    js=js.replace('(s.atlas.lots.find(t=>t.id===e)?.profile.alias||"شهروند")+" "+se(e)', '(s.atlas.lots.find(t=>t.id===e)?.name||s.atlas.lots.find(t=>t.id===e)?.profile.alias||"شهروند")');
     js=js.replace('f("سلام، "+_.me.profile.alias+"!",B)','f("سلام، "+(_.me.name||_.me.profile.alias)+"!",B)');
     js=js.replace('f||gt(s,"خروج از شهر",t.logout,"secondary")', 'f||gt(s,"خروج از حساب",t.logout,"secondary"),gt(s,"تغییر نام",t.rename,"secondary"),gt(s,"شروع از صفر",()=>{const c=ge(s,"div","accountResetConfirm");ge(c,"p","info","آموزش، طراحی زمین، پیشرفت، موجودی مجازی و املاک این حساب از ابتدا تنظیم می‌شوند. حساب ورود و شهر مشترک دست‌نخورده می‌مانند.");gt(c,"بله، شروع از صفر",t.reset,"danger");gt(c,"انصراف",()=>c.remove(),"soft")},"secondary")');
     js=js.replace('logout:async()=>{await e.call("logout"),sessionStorage.removeItem("ima.session"),location.replace("/")}})', 'logout:async()=>{await e.call("logout"),sessionStorage.removeItem("ima.session"),location.replace("/")},rename:()=>window.__emaNameDialog?.(),reset:async()=>{try{await e.call("reset",{});location.reload()}catch(k){Xc(k)}}})');
