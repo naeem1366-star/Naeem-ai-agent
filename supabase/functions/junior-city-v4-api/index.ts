@@ -132,23 +132,35 @@ async function getSession(raw: string) {
 const LIFE_DEFAULT = {intro:0,notify:true,interest:0,rank:2,finish:0,theme:0,slots:[0,1,null,null,null,null],bag:[0,0,0,0,0,0,1,1],shop:1,helper:false,sales:0,skills:{},real:[0,0,0,0,0],team:0,help:0,work:null,trade:false,showRoom:false};
 
 const LIFE_JOBS:any = {
+  shop:{x:-10,z:-6,correct:1,product:0},
   post:{x:-10,z:-5,correct:2,product:2},
   garden:{x:-10,z:-4,correct:0,product:1},
   clinic:{x:-10,z:-3,correct:1,product:4},
   school:{x:-10,z:-2,correct:2,product:4},
-  lab:{x:-10,z:-1,correct:1,product:3},
-  cafe:{x:-10,z:0,correct:0,product:1},
-  art:{x:-10,z:1,correct:2,product:5},
-  garage:{x:-10,z:2,correct:0,product:3},
-  fire:{x:-10,z:4,correct:2,product:3}
+  library:{x:-10,z:-1,correct:0,product:4},
+  lab:{x:-10,z:0,correct:1,product:3},
+  cafe:{x:-10,z:1,correct:0,product:1},
+  art:{x:-10,z:2,correct:2,product:5},
+  garage:{x:-10,z:3,correct:0,product:3},
+  hotel:{x:-10,z:4,correct:1,product:0},
+  fire:{x:-10,z:5,correct:2,product:3},
+  build:{x:-10,z:6,correct:0,product:2},
+  sports:{x:-10,z:7,correct:1,product:0},
+  hall:{x:-10,z:8,correct:2,product:5}
 };
 
 async function lifeAccount(userId:string, residentNo:number) {
   let row=await query<any>(db.from("city_life_users").select("*").eq("room_key",ROOM).eq("user_id",userId).maybeSingle());
   if(!row) {
-    const ins=await db.from("city_life_users").insert({room_key:ROOM,user_id:userId,resident_no:residentNo,state:LIFE_DEFAULT,pocket:80,vault:0,bought:0});
+    const initial={...LIFE_DEFAULT,trade:true};
+    const ins=await db.from("city_life_users").insert({room_key:ROOM,user_id:userId,resident_no:residentNo,state:initial,pocket:80,vault:0,bought:0});
     if(ins.error && ins.error.code!=="23505") throw new Error("city_life_enroll_failed");
     row=await query<any>(db.from("city_life_users").select("*").eq("room_key",ROOM).eq("user_id",userId).single());
+  }
+  if(!row.state.trade) {
+    const state={...row.state,trade:true};
+    const changed=await query<any[]>(db.from("city_life_users").update({state,version:row.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",userId).eq("version",row.version).select("user_id"));
+    if(changed.length===1) row={...row,state,version:row.version+1};
   }
   const ref="welcome:"+userId;
   const entry=await query<any>(db.from("city_life_ledger").select("id").eq("room_key",ROOM).eq("user_id",userId).eq("request_ref",ref).maybeSingle());
@@ -156,253 +168,208 @@ async function lifeAccount(userId:string, residentNo:number) {
     const ins=await db.from("city_life_ledger").insert({room_key:ROOM,user_id:userId,request_ref:ref,kind:"start",amount:80,saved:0,pocket_balance:row.pocket,vault_balance:row.vault,source:"system"});
     if(ins.error && ins.error.code!=="23505") throw new Error("city_life_ledger_init_failed");
   }
+  const cfg=await query<any>(db.from("city_life_config").select("stage").eq("room_key",ROOM).single());
+  if(cfg.stage>=2) {
+    const seed=Array.from({length:12},(_,i)=>({room_key:ROOM,property_id:i+1,rank:1,mode:"sale",price:35+(i%4)*10}));
+    const ins=await db.from("city_life_properties").upsert(seed,{onConflict:"room_key,property_id",ignoreDuplicates:true});
+    if(ins.error) throw new Error("city_life_property_seed_failed");
+  }
   return row;
 }
 async function actLife(s:any,b:any) {
   const cfg=await query<any>(db.from("city_life_config").select("enabled,stage").eq("room_key",ROOM).single());
   check(cfg.enabled && cfg.stage>=1,"زندگی شهری ۴.۱ هنوز برای این شهر فعال نشده است.",403);
   let a=await lifeAccount(s.user_id,s.id);
-  const now=Date.now(), day=dayOf(now), age=10;
+  const now=Date.now(), day=dayOf(now), age=10, stage=Number(cfg.stage), cycle=stage>=4?Math.floor(day/28):0;
   const available=tasks.filter((v:any)=>age>=v.age);
-  const daily=[0,1,2,3,4].map(group=>{
-    const choices=available.filter((v:any)=>v.group===group);
-    return choices[(day+s.id+group*2)%choices.length];
-  });
+  const daily=[0,1,2,3,4].map(group=>{const choices=available.filter((v:any)=>v.group===group);return choices[(day+s.id+group*2)%choices.length];});
+  if(stage>=4) daily.sort((x:any,y:any)=>Number(y.group===a.state.interest)-Number(x.group===a.state.interest));
   const d=b.data||{};
-  if(!b.action || b.action==="state") {
-    const [today,ledger]=await Promise.all([
-      query<any[]>(db.from("city_life_reports").select("day,task,report,decision,reply,pay,submitted_at").eq("room_key",ROOM).eq("user_id",s.user_id).eq("day",day)),
-      query<any[]>(db.from("city_life_ledger").select("request_ref,kind,amount,saved,pocket_balance,vault_balance,created_at").eq("room_key",ROOM).eq("user_id",s.user_id).order("id",{ascending:false}).limit(50))
+  const reqRef=()=>{check(typeof b.key==="string"&&/^[a-zA-Z0-9_-]{16,80}$/.test(b.key),"شناسهٔ درخواست معتبر نیست.");return "life:"+s.user_id+":"+b.key;};
+  const allowedWithoutBuild=["state","save","take","report","intro","notify"];
+  if(!allowedWithoutBuild.includes(b.action||"state")) check((await permissions(s)).build,"این بخش برای این حساب فعال نیست.",403);
+  const apply=async(state:any,kind:string|null=null,amount=0,peer:string|null=null,peerState:any=null,userId=s.user_id,version=a.version)=>{
+    const ref=reqRef();
+    const out=await db.rpc("city_life_state_apply",{p_room:ROOM,p_user:userId,p_request_ref:ref,p_expected_version:version,p_state:state,p_kind:kind,p_amount:amount,p_peer:peer,p_peer_state:peerState});
+    if(out.error){const msg=String(out.error.message||"");if(msg.includes("life_wallet_balance")||msg.includes("life_transfer_balance"))check(false,"موجودی کیف برای این کار کافی نیست.",409);if(msg.includes("life_state_conflict"))check(false,"وضعیت هم‌زمان تغییر کرد؛ دوباره تلاش کن.",409);throw new Error("city_life_action_failed");}
+    return out.data;
+  };
+  const loadView=async(ref="",duplicate=false)=>{
+    a=await lifeAccount(s.user_id,s.id);
+    const [today,ledger,propertyRows,offerRows,orderRows,allUsers,gardenRows,historyRows]=await Promise.all([
+      query<any[]>(db.from("city_life_reports").select("day,task,report,decision,reply,pay,submitted_at").eq("room_key",ROOM).eq("user_id",s.user_id).order("submitted_at",{ascending:false}).limit(30)),
+      query<any[]>(db.from("city_life_ledger").select("request_ref,kind,amount,saved,pocket_balance,vault_balance,created_at").eq("room_key",ROOM).eq("user_id",s.user_id).order("id",{ascending:false}).limit(50)),
+      stage>=2?query<any[]>(db.from("city_life_properties").select("*").eq("room_key",ROOM).order("property_id")):Promise.resolve([]),
+      stage>=2?query<any[]>(db.from("city_life_offers").select("*").eq("room_key",ROOM).gt("qty",0)):Promise.resolve([]),
+      stage>=2?query<any[]>(db.from("city_life_orders").select("*").eq("room_key",ROOM).eq("is_open",true)):Promise.resolve([]),
+      stage>=2?query<any[]>(db.from("city_life_users").select("user_id,resident_no,state").eq("room_key",ROOM)):Promise.resolve([]),
+      stage>=3?query<any[]>(db.from("city_life_gardens").select("team,user_id").eq("room_key",ROOM).eq("cycle",cycle)):Promise.resolve([]),
+      stage>=2?query<any[]>(db.from("city_life_titles").select("*").eq("room_key",ROOM).or("seller_user_id.eq."+s.user_id+",buyer_user_id.eq."+s.user_id).order("id",{ascending:false}).limit(30)):Promise.resolve([])
     ]);
-    const m=await mine(s.user_id);
-    const building=m.bp.items.some((o:any)=>["house","villa","tower","castle","cafe","shop","hospital","school","library"].includes(o.kind));
-    const totals={income:ledger.reduce((n:any,x:any)=>n+Math.max(x.amount+x.saved,0),0),cost:ledger.reduce((n:any,x:any)=>n+Math.max(-x.amount-x.saved,0),0)};
-    return {ref:"",duplicate:false,now,orders:[],neighbors:[],day,age,list:daily.map((v:any)=>v.id),stage:cfg.stage,cycle:0,building,profile:a.state,priceList:[],rows:today,linked:false,pocket:a.pocket,vault:a.vault,bought:a.bought,ledger:ledger.map((x:any)=>({ref:x.request_ref,kind:x.kind,amount:x.amount,saved:x.saved,balance:x.pocket_balance,bank:x.vault_balance,at:Date.parse(x.created_at),peer:null})),totals,deals:[],history:[],eligible:[],offers:[],board:[],garden:0,planted:false,reportLimit:3,realMoney:false};
-  }
-  if(b.action==="save" || b.action==="take") {
-    shape(d,["amount"]);
-    const amount=number(d.amount,1,10000);
-    check(typeof b.key==="string" && /^[a-zA-Z0-9_-]{16,80}$/.test(b.key),"شناسهٔ درخواست معتبر نیست.");
-    const ref="life:"+s.user_id+":"+b.key;
+    const ids=[...new Set([...propertyRows.map((x:any)=>x.owner_user_id),...propertyRows.map((x:any)=>x.tenant_user_id),...offerRows.map((x:any)=>x.user_id),...orderRows.map((x:any)=>x.customer_user_id),...allUsers.map((x:any)=>x.user_id)].filter(Boolean))];
+    const residents=ids.length?await query<any[]>(db.from("city_residents").select("user_id,resident_no,banned").eq("room_key",ROOM).in("user_id",ids)): [];
+    const no=(id:string|null)=>id?residents.find((x:any)=>x.user_id===id)?.resident_no||0:0;
+    const myDesign=await mine(s.user_id);
+    const building=myDesign.bp.items.some((o:any)=>["house","villa","tower","castle","cafe","shop","hospital","school","library"].includes(o.kind));
+    const totals={income:ledger.reduce((n:number,x:any)=>n+Math.max(x.amount+x.saved,0),0),cost:ledger.reduce((n:number,x:any)=>n+Math.max(-x.amount-x.saved,0),0)};
+    const deals=propertyRows.map((x:any)=>({pid:x.property_id,owner:no(x.owner_user_id),tenant:no(x.tenant_user_id),until:x.lease_until?Date.parse(x.lease_until):0,rank:x.rank,finish:x.finish_at?Date.parse(x.finish_at):0,mode:x.mode,price:x.price,want:x.want,rev:x.revision,allowed:!x.owner_user_id||x.owner_user_id===s.user_id||!!residents.find((r:any)=>r.user_id===x.owner_user_id&&!r.banned)}));
+    const offers=offerRows.filter((x:any)=>x.user_id===s.user_id||!!residents.find((r:any)=>r.user_id===x.user_id&&!r.banned)).map((x:any)=>({uid:no(x.user_id),sku:x.sku,qty:x.qty,price:x.price,rev:x.revision}));
+    const orders=orderRows.filter((x:any)=>x.customer_user_id===s.user_id||!!residents.find((r:any)=>r.user_id===x.customer_user_id&&!r.banned)).map((x:any)=>({customer:no(x.customer_user_id),job:x.job_key,fee:x.fee,rev:x.revision}));
+    const neighbors=allUsers.filter((x:any)=>x.user_id!==s.user_id&&x.state?.showRoom&&residents.find((r:any)=>r.user_id===x.user_id&&!r.banned)).map((x:any)=>({uid:x.resident_no,theme:x.state.theme,slots:x.state.slots,rank:x.state.rank}));
+    const eligible=allUsers.filter((x:any)=>x.user_id!==s.user_id&&x.state?.trade&&residents.find((r:any)=>r.user_id===x.user_id&&!r.banned)).map((x:any)=>x.resident_no);
+    const board=[0,1,2].map(team=>({team,n:gardenRows.filter((x:any)=>x.team===team).length})).filter((x:any)=>x.n>0);
+    const planted=gardenRows.some((x:any)=>x.user_id===s.user_id);
+    return {ref,duplicate,now,orders,neighbors,day,age,list:daily.map((v:any)=>v.id),stage,cycle,building,profile:a.state,priceList:[14,6,12,8,15,10,5,3].map((n,i)=>stage>=4?n+((i+day)%3)-1:n),rows:today,linked:false,pocket:a.pocket,vault:a.vault,bought:a.bought,ledger:ledger.map((x:any)=>({ref:x.request_ref,kind:x.kind,amount:x.amount,saved:x.saved,balance:x.pocket_balance,bank:x.vault_balance,at:Date.parse(x.created_at),peer:null})),totals,deals,history:historyRows.map((x:any)=>({pid:x.property_id,kind:x.kind,seller:no(x.seller_user_id),buyer:no(x.buyer_user_id),at:Date.parse(x.created_at),amount:x.amount,ref:x.request_ref})),eligible,offers,board,garden:gardenRows.length,planted,reportLimit:3,realMoney:false};
+  };
+  if(!b.action||b.action==="state") return await loadView();
+  if(b.action==="save"||b.action==="take") {
+    shape(d,["amount"]);const amount=number(d.amount,1,10000),ref=reqRef();
     const moved=await db.rpc("city_life_bank_move",{p_room:ROOM,p_user:s.user_id,p_request_ref:ref,p_kind:b.action,p_amount:amount});
-    if(moved.error) { const msg=String(moved.error.message||""); if(msg.includes("insufficient_pocket")) check(false,"موجودی کیف کافی نیست.",409); if(msg.includes("insufficient_vault")) check(false,"موجودی پس‌انداز کافی نیست.",409); throw new Error("city_life_bank_failed"); }
-    a=await lifeAccount(s.user_id,s.id);
-
+    if(moved.error){const msg=String(moved.error.message||"");if(msg.includes("insufficient_pocket"))check(false,"موجودی کیف کافی نیست.",409);if(msg.includes("insufficient_vault"))check(false,"موجودی پس‌انداز کافی نیست.",409);throw new Error("city_life_bank_failed");}
   } else if(b.action==="begin") {
-    shape(d,["job"]);
-    const job=LIFE_JOBS[d.job];
-    check(job,"این شغل در دسترس نیست.",404);
-    check(!a.state.work,"اول کار قبلی را تمام یا لغو کن.",409);
-    const shifts=a.state.lastDay===day?Number(a.state.shifts||0):0;
-    check(shifts<3,"برای امروز سه کار کافی است.",429);
-    const next={...a.state,work:{job:d.job,step:0,at:now}};
-    const changed=await query<any[]>(db.from("city_life_users").update({state:next,version:a.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).eq("version",a.version).select("user_id"));
-    check(changed.length===1,"وضعیت شغلت هم‌زمان تغییر کرد؛ دوباره تلاش کن.",409);
-    a={...a,state:next,version:a.version+1};
+    shape(d,["job"]);const job=LIFE_JOBS[d.job];check(job,"این شغل در دسترس نیست.",404);check(!a.state.work,"اول کار قبلی را تمام یا لغو کن.",409);
+    const shifts=a.state.lastDay===day?Number(a.state.shifts||0):0;check(shifts<3,"برای امروز سه کار کافی است.",429);
+    await apply({...a.state,work:{job:d.job,step:0,at:now}});
   } else if(b.action==="checkpoint") {
-    shape(d,["step","x","z"]);
-    const work=a.state.work, job=work&&LIFE_JOBS[work.job];
-    check(work&&job,"اول یک شغل انتخاب کن.");
-    const step=number(d.step,0,2);
-    check(work.step===step,"مرحله عوض شده است.",409);
-    const offset=coords[step];
-    const targetX=job.x*46+offset[0], targetZ=job.z*46+offset[1];
-    check(Number.isFinite(s.pos?.x)&&Number.isFinite(s.pos?.z)&&Math.hypot(s.pos.x-targetX,s.pos.z-targetZ)<=2.6,"به حلقهٔ فیروزه‌ای نزدیک‌تر شو.");
-    check(now-work.at>=600,"کمی صبر کن.",429);
-    const next={...a.state,work:{...work,step:step+1,at:now}};
-    const changed=await query<any[]>(db.from("city_life_users").update({state:next,version:a.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).eq("version",a.version).select("user_id"));
-    check(changed.length===1,"مرحله هم‌زمان تغییر کرد؛ دوباره تلاش کن.",409);
-    a={...a,state:next,version:a.version+1};
+    shape(d,["step","x","z"]);const w=a.state.work,job=w&&LIFE_JOBS[w.job];check(w&&job,"اول یک شغل انتخاب کن.");
+    const step=number(d.step,0,2);check(w.step===step,"مرحله عوض شده است.",409);const offset=coords[step];
+    const tx=job.x*46+offset[0],tz=job.z*46+offset[1];check(Number.isFinite(s.pos?.x)&&Number.isFinite(s.pos?.z)&&Math.hypot(s.pos.x-tx,s.pos.z-tz)<=2.6,"به حلقهٔ فیروزه‌ای نزدیک‌تر شو.");
+    check(now-w.at>=600,"کمی صبر کن.",429);await apply({...a.state,work:{...w,step:step+1,at:now}});
   } else if(b.action==="answer") {
-    shape(d,["answer"]);
-    const work=a.state.work, job=work&&LIFE_JOBS[work.job];
-    check(work&&job&&work.step===3,"اول سه مرحلهٔ شغل را کامل کن.");
-    const answer=number(d.answer,0,2);
-    check(answer===job.correct,"پاسخ درست نبود؛ یک بار دیگر فکر کن.");
-    check(typeof b.key==="string"&&/^[a-zA-Z0-9_-]{16,80}$/.test(b.key),"شناسهٔ درخواست معتبر نیست.");
-    const shifts=a.state.lastDay===day?Number(a.state.shifts||0):0;
-    check(shifts<3,"برای امروز سه کار کافی است.",429);
-    const skill=Number(a.state.skills?.[work.job]||0);
-    const amount=12+Math.min(6,Math.floor(skill/2)*2);
-    const bag=Array.isArray(a.state.bag)?[...a.state.bag]:[0,0,0,0,0,0,1,1];
-    bag[job.product]=Number(bag[job.product]||0)+1;
-    const next={...a.state,work:null,bag,skills:{...(a.state.skills||{}),[work.job]:skill+1},lastDay:day,shifts:shifts+1,intro:Math.max(Number(a.state.intro||0),4)};
-    const paid=await db.rpc("city_life_job_finish",{p_room:ROOM,p_user:s.user_id,p_request_ref:"job:"+s.user_id+":"+b.key,p_job_key:work.job,p_amount:amount,p_state:next});
+    shape(d,["answer"]);reqRef();const w=a.state.work,job=w&&LIFE_JOBS[w.job];check(w&&job&&w.step===3,"اول سه مرحلهٔ شغل را کامل کن.");
+    check(number(d.answer,0,2)===job.correct,"پاسخ درست نبود؛ یک بار دیگر فکر کن.");const shifts=a.state.lastDay===day?Number(a.state.shifts||0):0;check(shifts<3,"برای امروز سه کار کافی است.",429);
+    const skill=Number(a.state.skills?.[w.job]||0),amount=12+Math.min(6,Math.floor(skill/2)*2)+(a.state.helper?4:0);
+    const bag=Array.isArray(a.state.bag)?[...a.state.bag]:[0,0,0,0,0,0,1,1];bag[job.product]=Number(bag[job.product]||0)+1;
+    const next={...a.state,work:null,bag,skills:{...(a.state.skills||{}),[w.job]:skill+1},lastDay:day,shifts:shifts+1,intro:Math.max(Number(a.state.intro||0),4)};
+    const paid=await db.rpc("city_life_job_finish",{p_room:ROOM,p_user:s.user_id,p_request_ref:"job:"+s.user_id+":"+b.key,p_job_key:w.job,p_amount:amount,p_state:next});
     if(paid.error){const msg=String(paid.error.message||"");if(msg.includes("city_life_wallet_limit"))check(false,"کیف پول به سقف مجاز رسیده است.",409);throw new Error("city_life_job_payout_failed");}
-    a=await lifeAccount(s.user_id,s.id);
   } else if(b.action==="quit") {
-    shape(d,[]);
-    check(a.state.work,"کار فعالی برای لغو نداری.",409);
-    const next={...a.state,work:null};
-    const changed=await query<any[]>(db.from("city_life_users").update({state:next,version:a.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).eq("version",a.version).select("user_id"));
-    check(changed.length===1,"وضعیت شغلت هم‌زمان تغییر کرد؛ دوباره تلاش کن.",409);
-    a={...a,state:next,version:a.version+1};
-  } else if(b.action==="report") {
-    shape(d,["task","report","day"]);
-    check(day===d.day && daily.some((v:any)=>v.id===d.task),"فهرست امروز عوض شده است.",409);
-    number(d.report,0,3);
-    const today=await query<any[]>(db.from("city_life_reports").select("id").eq("room_key",ROOM).eq("user_id",s.user_id).eq("day",day));
-    check(today.length<3,"سه گزارش برای امروز کافی است.",409);
-    const ins=await db.from("city_life_reports").insert({room_key:ROOM,user_id:s.user_id,day,task:d.task,report:d.report,decision:"practice",pay:0});
-    check(!ins.error,ins.error?.code==="23505"?"قبلاً ثبت شده است.":"ثبت گزارش انجام نشد.",409);
+    shape(d,[]);check(a.state.work,"کار فعالی برای لغو نداری.",409);await apply({...a.state,work:null});
   } else if(b.action==="intro") {
-    shape(d,["step"]); a.state={...a.state,intro:number(d.step,0,10)};
-    await query(db.from("city_life_users").update({state:a.state,version:a.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).eq("version",a.version));
+    shape(d,["step"]);await apply({...a.state,intro:number(d.step,0,10)});
   } else if(b.action==="notify") {
-    shape(d,["on"]); check(typeof d.on==="boolean");
-    a.state={...a.state,notify:d.on};
-    await query(db.from("city_life_users").update({state:a.state,version:a.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).eq("version",a.version));
+    shape(d,["on"]);check(typeof d.on==="boolean");await apply({...a.state,notify:d.on});
+  } else if(b.action==="interest") {
+    shape(d,["group"]);check(stage>=4);await apply({...a.state,interest:number(d.group,0,4)});
   } else if(b.action==="theme") {
-    shape(d,["color"]); a.state={...a.state,theme:number(d.color,0,3)};
-    const changed=await query<any[]>(db.from("city_life_users").update({state:a.state,version:a.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).eq("version",a.version).select("user_id"));
-    check(changed.length===1,"وضعیت خانه هم‌زمان تغییر کرد؛ دوباره تلاش کن.",409);
-  } else if(b.action==="upgrade" || b.action==="collect" || b.action==="speed") {
-    shape(d,["rank","useBrick"]);
-    const m=await mine(s.user_id);
-    const building=m.bp.items.some((o:any)=>["house","villa","tower","castle","cafe","shop","hospital","school","library"].includes(o.kind));
-    check(building,"اول در کارگاه یک ساختمان بساز.");
-    check(a.state.rank<5 && a.state.rank===d.rank,"سطح فعلی را بررسی کن.",409);
-    if(b.action==="upgrade") {
-      check(!a.state.finish,"ارتقا آغاز شده است.",409);
-      const real=(a.state.real||[]).reduce((x:number,y:number)=>x+y,0);
-      check(a.state.rank===2 || real >= (a.state.rank===3?1:3),"برای این سطح به فعالیت واقعی بیشتری نیاز داری.");
-      if(d.useBrick) { check(a.state.bag?.[6]>0,"مصالح کافی نداری."); a.state.bag[6]--; }
-      a.state.finish=now+(d.useBrick?43200000:86400000);
+    shape(d,["color"]);await apply({...a.state,theme:number(d.color,0,3)});
+  } else if(b.action==="shareRoom"||b.action==="hideRoom") {
+    shape(d,[]);if(b.action==="shareRoom")check(stage>=2&&a.state.trade,"اشتراک خانه در دسترس نیست.",403);
+    await apply({...a.state,showRoom:b.action==="shareRoom"});
+  } else if(b.action==="place") {
+    shape(d,["slot","sku","was"]);const slot=number(d.slot,0,Math.min(5,a.state.rank)),slots=[...a.state.slots],bag=[...a.state.bag],old=slots[slot];
+    check(old===d.was,"چیدمان تغییر کرده است.",409);if(d.sku!==null){const sku=number(d.sku,0,5);check(bag[sku]>0,"وسیله در کوله نیست.");bag[sku]--;}if(old!==null)bag[old]++;slots[slot]=d.sku;
+    await apply({...a.state,slots,bag});
+  } else if(b.action==="upgrade"||b.action==="collect"||b.action==="speed") {
+    shape(d,["rank","useBrick"]);const m=await mine(s.user_id),building=m.bp.items.some((o:any)=>["house","villa","tower","castle","cafe","shop","hospital","school","library"].includes(o.kind));
+    check(building,"اول در کارگاه یک ساختمان بساز.");check(a.state.rank<5&&a.state.rank===d.rank,"سطح فعلی را بررسی کن.",409);
+    const next={...a.state,bag:[...a.state.bag]};
+    if(b.action==="upgrade"){check(!next.finish,"ارتقا آغاز شده است.",409);if(d.useBrick){check(next.bag[6]>0,"مصالح کافی نداری.");next.bag[6]--;}next.finish=now+(d.useBrick?43200000:86400000);}
+    else {check(next.finish>0,"ارتقایی برای تحویل وجود ندارد.",409);if(b.action==="speed"){check(now<next.finish,"بدون هزینه تحویل بگیر.");next.finish=now+1;}else check(now>=next.finish,"هنوز آماده نشده.",409);next.finish=0;next.rank++;next.bag[(next.rank+1)%6]=(next.bag[(next.rank+1)%6]||0)+1;}
+    if(b.action==="speed") await apply(next,"speed",10); else await apply(next);
+  } else if(b.action==="supply") {
+    shape(d,["sku","price"]);const sku=number(d.sku,0,7),base=[14,6,12,8,15,10,5,3][sku],price=stage>=4?base+((sku+day)%3)-1:base;check(d.price===price,"قیمت امروز عوض شده است.",409);
+    const bag=[...a.state.bag];check(bag[sku]<99,"ظرفیت این وسیله پر است.");bag[sku]++;await apply({...a.state,bag},"supply",price);
+  } else if(b.action==="grow"||b.action==="helper") {
+    shape(d,["rank"]);const next={...a.state};check(next.shop===d.rank&&next.shop<=next.rank,"سطح فروشگاه را بررسی کن.",409);
+    if(b.action==="grow"){check(next.shop<5&&next.shop<next.rank,"اول خانه‌ات را ارتقا بده.");next.shop++;await apply(next,"grow",12*(next.shop-1));}
+    else {check(!next.helper&&next.shop>=2,"برای دستیار به فروشگاه سطح دو نیاز داری.");next.helper=true;await apply(next,"helper",18);}
+  } else if(b.action==="gift") {
+    shape(d,["to","amount"]);check(stage>=2);const amount=number(d.amount,1,15);const recipient=await residentNo(number(d.to,1,CAP));check(recipient&&!recipient.banned&&recipient.user_id!==s.user_id,"بازیکن پیدا نشد.");
+    await apply(a.state,"gift",amount,recipient.user_id);
+  } else if(b.action==="list"||b.action==="develop"||b.action==="completeProperty"||b.action==="buyProperty"||b.action==="swap") {
+    check(stage>=2,"املاک هنوز باز نشده است.",403);shape(d,b.action==="list"?["pid","rev","mode","price","want"]:["pid","rev",...(b.action==="swap"?["otherRev"]:b.action==="buyProperty"?["price","mode"]:[])]);
+    const pid=number(d.pid,1,12),prop=await query<any>(db.from("city_life_properties").select("*").eq("room_key",ROOM).eq("property_id",pid).single());
+    check(prop.revision===d.rev,"فهرست تغییر کرده؛ تازه‌سازی کن.",409);const lease=prop.lease_until?Date.parse(prop.lease_until):0,finish=prop.finish_at?Date.parse(prop.finish_at):0;
+    if(b.action==="list"){
+      check(prop.owner_user_id===s.user_id&&!finish,"مالک نیستی یا ارتقا در جریان است.",403);
+      check(["","sale","rent","swap"].includes(d.mode));if(d.mode)check(a.state.trade,"تبادل فعال نیست.",403);
+      const price=(d.mode==="sale"||d.mode==="rent")?number(d.price,1,d.mode==="rent"?25:1000):0;
+      const updated=await query<any[]>(db.from("city_life_properties").update({mode:d.mode,price,want:d.mode==="swap"?number(d.want,1,12):0,revision:prop.revision+1}).eq("room_key",ROOM).eq("property_id",pid).eq("revision",d.rev).select("property_id"));
+      check(updated.length===1,"ملک هم‌زمان تغییر کرد.",409);
+    } else if(b.action==="develop"||b.action==="completeProperty"){
+      check(prop.owner_user_id===s.user_id&&!prop.mode&&prop.rank<5,"ملک باید آزاد و متعلق به تو باشد.");
+      const next={...a.state,bag:[...a.state.bag]};let finishAt:any=null,rank=prop.rank;
+      if(b.action==="develop"){check(!finish&&next.bag[6]>0,"یک بسته مصالح لازم داری.");next.bag[6]--;finishAt=new Date(now+86400000).toISOString();}
+      else {check(finish&&finish<=now,"هنوز آماده نیست.");rank++;finishAt=null;}
+      await apply(next);
+      const changed=await query<any[]>(db.from("city_life_properties").update({rank,finish_at:finishAt,revision:prop.revision+1}).eq("room_key",ROOM).eq("property_id",pid).eq("revision",d.rev).select("property_id"));
+      check(changed.length===1,"ملک هم‌زمان تغییر کرد.",409);
+    } else if(b.action==="buyProperty"){
+      check(!finish&&prop.owner_user_id!==s.user_id&&lease<=now,"ملک فعلاً آزاد نیست.",409);
+      check(["sale","rent"].includes(prop.mode)&&prop.mode===d.mode&&prop.price===d.price,"قرارداد عوض شده است.",409);
+      const owner=prop.owner_user_id;let peer=null,peerState=null;
+      if(owner){const peerRow=await lifeAccount(owner,(await resident(owner)).resident_no);peer=owner;peerState={...peerRow.state,sales:Number(peerRow.state.sales||0)+1};}
+      const updated=await query<any[]>(db.from("city_life_properties").update(d.mode==="rent"?{tenant_user_id:s.user_id,lease_until:new Date(now+86400000).toISOString(),mode:"",price:0,want:0,revision:prop.revision+1}:{owner_user_id:s.user_id,tenant_user_id:null,lease_until:null,mode:"",price:0,want:0,revision:prop.revision+1}).eq("room_key",ROOM).eq("property_id",pid).eq("revision",d.rev).select("property_id"));
+      check(updated.length===1,"ملک هم‌زمان تغییر کرد.",409);
+      try { await apply(a.state,d.mode,prop.price,peer,peerState); } catch(e) { await db.from("city_life_properties").update({owner_user_id:prop.owner_user_id,tenant_user_id:prop.tenant_user_id,lease_until:prop.lease_until,mode:prop.mode,price:prop.price,want:prop.want,revision:prop.revision+2}).eq("room_key",ROOM).eq("property_id",pid); throw e; }
+      await query(db.from("city_life_titles").insert({room_key:ROOM,property_id:pid,kind:d.mode,seller_user_id:owner,buyer_user_id:s.user_id,amount:prop.price,request_ref:reqRef()}));
     } else {
-      check(a.state.finish>0,"ارتقایی برای تحویل وجود ندارد.",409);
-      if(b.action==="speed") {
-        check(now<a.state.finish,"می‌توانی بدون هزینه تحویل بگیری.");
-        check(typeof b.key==="string" && /^[a-zA-Z0-9_-]{16,80}$/.test(b.key),"شناسهٔ درخواست معتبر نیست.");
-        const ref="life:"+s.user_id+":"+b.key;
-        const spent=await db.rpc("city_life_spend",{p_room:ROOM,p_user:s.user_id,p_request_ref:ref,p_kind:"speed",p_amount:10});
-        if(spent.error) { const msg=String(spent.error.message||""); if(msg.includes("insufficient_pocket")) check(false,"موجودی کیف برای تکمیل زودتر کافی نیست.",409); throw new Error("city_life_spend_failed"); }
-        a=await lifeAccount(s.user_id,s.id);
-      } else check(now>=a.state.finish,"هنوز آماده نشده.",409);
-      a.state.finish=0; a.state.rank++; a.state.bag[(a.state.rank+1)%6]=(a.state.bag[(a.state.rank+1)%6]||0)+1;
+      check(prop.mode==="swap"&&prop.owner_user_id&&prop.owner_user_id!==s.user_id&&!finish&&lease<=now,"این ملک برای معاوضه آزاد نیست.");
+      const mineProp=await query<any>(db.from("city_life_properties").select("*").eq("room_key",ROOM).eq("property_id",number(prop.want,1,12)).single());
+      check(mineProp.owner_user_id===s.user_id&&mineProp.revision===d.otherRev&&!mineProp.mode&&!mineProp.finish_at,"ملک پیشنهادی آزاد نیست.");
+      const peerOwner=prop.owner_user_id;
+      const up1=await query<any[]>(db.from("city_life_properties").update({owner_user_id:s.user_id,mode:"",price:0,want:0,revision:prop.revision+1}).eq("room_key",ROOM).eq("property_id",pid).eq("revision",d.rev).select("property_id"));
+      check(up1.length===1,"ملک هم‌زمان تغییر کرد.",409);
+      const up2=await db.from("city_life_properties").update({owner_user_id:peerOwner,revision:mineProp.revision+1}).eq("room_key",ROOM).eq("property_id",mineProp.property_id).eq("revision",mineProp.revision);
+      if(up2.error){await db.from("city_life_properties").update({owner_user_id:peerOwner,mode:"swap",want:prop.want,revision:prop.revision+2}).eq("room_key",ROOM).eq("property_id",pid);throw new Error("city_life_swap_conflict");}
+      await query(db.from("city_life_titles").insert([{room_key:ROOM,property_id:pid,kind:"swap",seller_user_id:peerOwner,buyer_user_id:s.user_id,amount:0,request_ref:reqRef()},{room_key:ROOM,property_id:mineProp.property_id,kind:"swap",seller_user_id:s.user_id,buyer_user_id:peerOwner,amount:0,request_ref:reqRef()+":2"}]));
     }
-    const changed=await query<any[]>(db.from("city_life_users").update({state:a.state,version:a.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).eq("version",a.version).select("user_id"));
-    check(changed.length===1,"وضعیت خانه هم‌زمان تغییر کرد؛ دوباره تلاش کن.",409);
+  } else if(b.action==="offer") {
+    check(stage>=2&&a.state.trade);shape(d,["sku","price","qty","rev"]);const sku=number(d.sku,0,7),qty=number(d.qty,0,Math.max(1,2*a.state.shop)),price=number(d.price,1,30);
+    const old=await query<any>(db.from("city_life_offers").select("*").eq("room_key",ROOM).eq("user_id",s.user_id).eq("sku",sku).maybeSingle());
+    if(old?.qty)check(old.revision===d.rev,"موجودی تغییر کرده است.",409);else check(!d.rev&&qty>0);
+    const bag=[...a.state.bag];bag[sku]+=Number(old?.qty||0)-qty;check(bag[sku]>=0,"موجودی کافی نیست.");
+    await apply({...a.state,bag});
+    const up=await db.from("city_life_offers").upsert({room_key:ROOM,user_id:s.user_id,sku,qty,price,revision:(old?.revision||0)+1},{onConflict:"room_key,user_id,sku"});
+    if(up.error)throw new Error("city_life_offer_failed");
+  } else if(b.action==="buy") {
+    check(stage>=2);shape(d,["seller","sku","price","rev"]);const seller=await residentNo(number(d.seller,1,CAP));check(seller&&!seller.banned&&seller.user_id!==s.user_id);
+    const sku=number(d.sku,0,7),offer=await query<any>(db.from("city_life_offers").select("*").eq("room_key",ROOM).eq("user_id",seller.user_id).eq("sku",sku).single());
+    check(offer.qty>0&&offer.revision===d.rev&&offer.price===d.price,"آگهی تغییر کرده است.",409);
+    const sellerLife=await lifeAccount(seller.user_id,seller.resident_no),buyerBag=[...a.state.bag],sellerState={...sellerLife.state,sales:Number(sellerLife.state.sales||0)+1};buyerBag[sku]++;
+    const updated=await query<any[]>(db.from("city_life_offers").update({qty:offer.qty-1,revision:offer.revision+1}).eq("room_key",ROOM).eq("user_id",seller.user_id).eq("sku",sku).eq("revision",offer.revision).select("sku"));
+    check(updated.length===1,"آگهی هم‌زمان تغییر کرد.",409);
+    await apply({...a.state,bag:buyerBag},"trade",offer.price,seller.user_id,sellerState);
+  } else if(b.action==="request") {
+    check(stage>=2&&a.state.trade);shape(d,["job","fee"]);check(LIFE_JOBS[d.job],"این سفارش شناخته‌شده نیست.");const fee=number(d.fee,1,20);
+    const old=await query<any>(db.from("city_life_orders").select("*").eq("room_key",ROOM).eq("customer_user_id",s.user_id).maybeSingle());
+    check(!old?.is_open,"از قبل سفارش فعالی داری.",409);
+    const up=await db.from("city_life_orders").upsert({room_key:ROOM,customer_user_id:s.user_id,job_key:d.job,fee,revision:(old?.revision||0)+1,is_open:true,updated_at:new Date().toISOString()},{onConflict:"room_key,customer_user_id"});
+    if(up.error)throw new Error("city_life_order_failed");
+    await apply(a.state);
+  } else if(b.action==="withdrawOrder") {
+    shape(d,["rev"]);const old=await query<any>(db.from("city_life_orders").select("*").eq("room_key",ROOM).eq("customer_user_id",s.user_id).single());
+    check(old.is_open&&old.revision===d.rev,"سفارش دیگر باز نیست.",409);
+    await query(db.from("city_life_orders").update({is_open:false,revision:old.revision+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("customer_user_id",s.user_id).eq("revision",d.rev));
+    await apply(a.state);
+  } else if(b.action==="fulfill") {
+    check(stage>=2&&a.state.trade);shape(d,["customer","rev","fee","job"]);const customer=await residentNo(number(d.customer,1,CAP));check(customer&&!customer.banned&&customer.user_id!==s.user_id);
+    const order=await query<any>(db.from("city_life_orders").select("*").eq("room_key",ROOM).eq("customer_user_id",customer.user_id).single());
+    check(order.is_open&&order.revision===d.rev&&order.job_key===d.job&&order.fee===d.fee,"سفارش دیگر باز نیست.",409);
+    const sku=({shop:0,post:2,garden:1,clinic:4,school:4,library:4,lab:3,cafe:1,art:5,garage:3,hotel:0,fire:3,build:2,sports:0,hall:5} as any)[d.job];
+    const sellerBag=[...a.state.bag];check((a.state.skills?.[d.job]||0)>0&&sellerBag[sku]>0,"اول این شغل را انجام بده و محصولش را بردار.");
+    const customerLife=await lifeAccount(customer.user_id,customer.resident_no),customerState={...customerLife.state,bag:[...customerLife.state.bag]};customerState.bag[sku]++;
+    sellerBag[sku]--;const sellerState={...a.state,bag:sellerBag,sales:Number(a.state.sales||0)+1};
+    await apply(customerState,"order",order.fee,s.user_id,sellerState,customer.user_id,customerLife.version);
+    await query(db.from("city_life_orders").update({is_open:false,revision:order.revision+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("customer_user_id",customer.user_id).eq("revision",order.revision));
+  } else if(b.action==="plant") {
+    check(stage>=3);shape(d,["team"]);const team=number(d.team,0,2),bag=[...a.state.bag];check(bag[7]>0,"یک بذر لازم داری.");bag[7]--;
+    const ins=await db.from("city_life_gardens").insert({room_key:ROOM,cycle,user_id:s.user_id,team,day});
+    if(ins.error)check(false,"امروز یک بذر کاشته‌ای.",409);
+    await apply({...a.state,bag,team,help:Number(a.state.help||0)+1});
+  } else if(b.action==="report") {
+    shape(d,["task","report","day"]);check(day===d.day&&daily.some((v:any)=>v.id===d.task),"فهرست امروز عوض شده است.",409);number(d.report,0,3);
+    const today=await query<any[]>(db.from("city_life_reports").select("id").eq("room_key",ROOM).eq("user_id",s.user_id).eq("day",day));check(today.length<3,"سه گزارش برای امروز کافی است.",409);
+    const ins=await db.from("city_life_reports").insert({room_key:ROOM,user_id:s.user_id,day,task:d.task,report:d.report,decision:"practice",pay:0});
+    check(!ins.error,"ثبت گزارش انجام نشد.",409);
+    await apply(a.state);
   } else {
-    check(false,"این قابلیت هنوز در مرحلهٔ بعدی اتصال موتور فعال می‌شود.",403);
+    check(false,"این قابلیت هنوز در دسترس نیست.",403);
   }
-  const [fresh,today,ledger]=await Promise.all([
-    query<any>(db.from("city_life_users").select("*").eq("room_key",ROOM).eq("user_id",s.user_id).single()),
-    query<any[]>(db.from("city_life_reports").select("day,task,report,decision,reply,pay,submitted_at").eq("room_key",ROOM).eq("user_id",s.user_id).eq("day",day)),
-    query<any[]>(db.from("city_life_ledger").select("request_ref,kind,amount,saved,pocket_balance,vault_balance,created_at").eq("room_key",ROOM).eq("user_id",s.user_id).order("id",{ascending:false}).limit(50))
-  ]);
-  a=fresh;
-  const m=await mine(s.user_id), building=m.bp.items.some((o:any)=>["house","villa","tower","castle","cafe","shop","hospital","school","library"].includes(o.kind));
-  const totals={income:ledger.reduce((n:any,x:any)=>n+Math.max(x.amount+x.saved,0),0),cost:ledger.reduce((n:any,x:any)=>n+Math.max(-x.amount-x.saved,0),0)};
-  return {ref:b.key||"",duplicate:false,now,orders:[],neighbors:[],day,age,list:daily.map((v:any)=>v.id),stage:cfg.stage,cycle:0,building,profile:a.state,priceList:[],rows:today,linked:false,pocket:a.pocket,vault:a.vault,bought:a.bought,ledger:ledger.map((x:any)=>({ref:x.request_ref,kind:x.kind,amount:x.amount,saved:x.saved,balance:x.pocket_balance,bank:x.vault_balance,at:Date.parse(x.created_at),peer:null})),totals,deals:[],history:[],eligible:[],offers:[],board:[],garden:0,planted:false,reportLimit:3,realMoney:false};
+  const ref=b.key?("life:"+s.user_id+":"+b.key):"";
+  return await loadView(ref,false);
 }
-async function issue(userId:string, opts:any) {
-  const r=await joinResident(userId);
-  const raw=token(), tokenHash=await hash(raw), c=center(r.resident_no);
-  const position={x:c.x+0.5,z:c.z+6,y:0,a:0,car:false,speed:0};
-  await query(db.from("city_sessions").delete().eq("room_key",ROOM).eq("user_id",userId));
-  await query(db.from("city_sessions").insert({token_hash:tokenHash,room_key:ROOM,user_id:userId,resident_no:r.resident_no,can_build:opts.build,can_chat:opts.chat,allow_ai:opts.ai,position,last_seen:new Date().toISOString(),expires_at:new Date(Date.now()+4*3600*1000).toISOString()}));
-  return {token:raw,user_id:userId,id:r.resident_no,room:ROOM,can_build:opts.build,can_chat:opts.chat,allow_ai:opts.ai,pos:position};
-}
-async function init(s:any) {
-  const journey=await journeyRow(s.user_id);
-  return {token:s.token,book:journey.body,mode:"app",...await snapshot(s,-1)};
-}
-async function publish(s:any,r:any,what:string,body:any) {
-  const next=r.cursor+(what==="undo"?-1:1);
-  if(what==="commit") {
-    await query(db.from("city_designs").delete().eq("room_key",ROOM).eq("user_id",s.user_id).gt("step",r.cursor));
-    await query(db.from("city_designs").delete().eq("room_key",ROOM).eq("user_id",s.user_id).lt("step",next-20));
-    await query(db.from("city_designs").insert({room_key:ROOM,user_id:s.user_id,step:next,body}));
-  } else {
-    const existing=await query(db.from("city_designs").select("step").eq("room_key",ROOM).eq("user_id",s.user_id).eq("step",next).maybeSingle());
-    check(existing,"این مرحله در تاریخچه نیست.");
-  }
-  const changed=await query<any[]>(db.from("city_residents").update({cursor:next,version:r.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).eq("version",r.version).select("user_id"));
-  check(changed.length===1,"نسخهٔ زمین عوض شده؛ دوباره تلاش کن.",409);
-  await bump();
-  return await mine(s.user_id);
-}
-
-async function journeyRow(userId:string) {
-  let row=await query<any>(db.from("city_journey_state").select("*").eq("room_key",ROOM).eq("user_id",userId).maybeSingle());
-  if(!row) {
-    const body=blankLog();
-    const ins=await db.from("city_journey_state").insert({room_key:ROOM,user_id:userId,body,race:null,version:0});
-    if(ins.error && ins.error.code!=="23505") throw new Error("journey_state_create_failed");
-    row=await query<any>(db.from("city_journey_state").select("*").eq("room_key",ROOM).eq("user_id",userId).single());
-  }
-  return row;
-}
-async function saveJourney(userId:string,row:any,body:any,race:any) {
-  const changed=await query<any[]>(db.from("city_journey_state").update({body,race,version:row.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",userId).eq("version",row.version).select("user_id"));
-  check(changed.length===1,"وضعیت سفر هم‌زمان تغییر کرد؛ دوباره تلاش کن.",409);
-}
-async function actJourney(s:any,b:any) {
-  shape(b,["action","id","step","pos"]);
-  const row=await journeyRow(s.user_id), book=row.body||blankLog();
-  let race=row.race||null, changed=false, now=Date.now();
-  const index=(n:number)=>number(b.id,0,n-1);
-  if(b.action==="start") {
-    const tr=trails[index(trails.length)];
-    check(inRange(s.pos,tr.pts[0],4.5),"به نشان شروع نزدیک‌تر شو.");
-    race={id:tr.id,next:1,start:now,last:now,until:now+tr.seconds*1000}; changed=true;
-  } else if(b.action==="stop") {
-    if(!race||b.step===undefined||(race.id===b.id&&race.start===b.step)){race=null;changed=true;}
-  } else if(b.action==="gate") {
-    check(race&&race.id===b.id,"مسیر را از ابتدا شروع کن.",409);
-    if(Number.isInteger(b.step)&&b.step<race.next) return {run:{...race}};
-    check(now<=race.until&&b.step===race.next,"زمان یا ترتیب مسیر تغییر کرده است.",409);
-    const tr=trails[race.id],point=tr.pts[race.next];
-    check(inRange(point,s.pos,3.75),"به حلقه نزدیک‌تر شو.");
-    check(!tr.mode||s.pos.car===(tr.mode==="car"),"وسیلهٔ مناسب را انتخاب کن.");
-    check(now-race.last>=140,"کمی صبر کن.",429);
-    race={...race,last:now,next:race.next+1}; changed=true;
-    if(race.next>=tr.pts.length) {
-      const elapsed=now-race.start, first=!book.scores[race.id], reward=first?tr.reward:10;
-      book.scores={...book.scores,[race.id]:Math.min(book.scores[race.id]??Infinity,elapsed)};
-      book.points+=reward; race=null;
-      await saveJourney(s.user_id,row,book,race);
-      return {book,reward,elapsed};
-    }
-  } else if(b.action==="seal") {
-    const id=index(seals.length),event=festivalAt(now);
-    check(inRange(seals[id],s.pos,4.8),"به ستون نور نزدیک شو.");
-    let reward=0;
-    if(!book.seals.includes(id)){book.seals=[...book.seals,id];reward+=25;}
-    if(event.site===id&&book.event!==event.epoch){reward+=40;book.event=event.epoch;book.stars++;}
-    book.points+=reward; changed=reward>0;
-  } else check(false);
-  if(changed) await saveJourney(s.user_id,row,book,race);
-  return {book,...(race?{run:{...race}}:{})};
-}
-async function ballRow() {
-  let row=await query<any>(db.from("city_field_state").select("*").eq("room_key",ROOM).maybeSingle());
-  if(!row) {
-    const body=freshField(Date.now());
-    const ins=await db.from("city_field_state").insert({room_key:ROOM,body,version:0});
-    if(ins.error&&ins.error.code!=="23505") throw new Error("field_state_create_failed");
-    row=await query<any>(db.from("city_field_state").select("*").eq("room_key",ROOM).single());
-  }
-  return row;
-}
-async function saveBall(row:any,body:any) {
-  const changed=await query<any[]>(db.from("city_field_state").update({body,version:row.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("version",row.version).select("room_key"));
-  return changed.length===1;
-}
-async function liveBall() {
-  const row=await ballRow(), body=evolveField({...row.body},Date.now());
-  if(JSON.stringify(body)!==JSON.stringify(row.body)) {
-    if(!await saveBall(row,body)) return (await ballRow()).body;
-  }
-  return body;
-}
-async function setBall(s:any,b:any) {
-  const row=await ballRow(), body=evolveField({...row.body},Date.now());
-  check(kickField(body,s.pos,b.yaw,Date.now()),"برای شوت، پیاده به توپ نزدیک شو.");
-  check(await saveBall(row,body),"توپ هم‌زمان تغییر کرد؛ دوباره تلاش کن.",409);
-  return body;
-}
-
 async function api(path:string,b:any,auth:string,peer:string) {
   check(b && typeof b==="object" && !Array.isArray(b));
   if(path==="/launch") {
