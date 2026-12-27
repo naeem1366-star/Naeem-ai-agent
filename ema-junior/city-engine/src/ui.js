@@ -548,6 +548,7 @@ async function main() {
     else toast(ok ? 'دوباره وصل شدی.' : 'اتصال قطع شد. در حال تلاش دوباره…');
   });
   $('splash').hidden = true;
+  if (!mine().profile.alias) open('avatar');
 }
 main().catch((e) => {
   console.error(e);
