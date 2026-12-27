@@ -213,6 +213,7 @@ async function actLife(s:any,b:any) {
         const ref="life:"+s.user_id+":"+b.key;
         const spent=await db.rpc("city_life_spend",{p_room:ROOM,p_user:s.user_id,p_request_ref:ref,p_kind:"speed",p_amount:10});
         if(spent.error) { const msg=String(spent.error.message||""); if(msg.includes("insufficient_pocket")) check(false,"موجودی کیف برای تکمیل زودتر کافی نیست.",409); throw new Error("city_life_spend_failed"); }
+        a=await lifeAccount(s.user_id,s.id);
       } else check(now>=a.state.finish,"هنوز آماده نشده.",409);
       a.state.finish=0; a.state.rank++; a.state.bag[(a.state.rank+1)%6]=(a.state.bag[(a.state.rank+1)%6]||0)+1;
     }
