@@ -6,7 +6,7 @@ import { planner } from "./server/planner.mjs";
 import { fresh as freshField, evolve as evolveField, kick as kickField, onPitch } from "./shared/field.js";
 import { trails, seals, festivalAt, inRange, blankLog } from "./shared/trails.js";
 import { tasks, dayOf, coords } from "./shared/life.js";
-import { freeCars, model as vehicleModel, finishes as vehicleFinishes } from "./shared/fleet.js";
+import { freeCars, finishes as vehicleFinishes } from "./shared/fleet.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SECRET_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -544,8 +544,8 @@ async function api(path:string,b:any,auth:string,peer:string) {
     await hit("garage:"+s.user_id,30);
     const garageState=async()=>{
       const current=await resident(s.user_id), look=current.look||{};
-      const car=vehicleModel(look.car)&&vehicleFinishes[look.paint]?look.car:"sport";
-      const paint=vehicleFinishes[look.paint]?look.paint:"blue";
+      const car=freeCars.includes(look.car)?look.car:"sport";
+      const paint=Object.hasOwn(vehicleFinishes,look.paint)?String(look.paint):"blue";
       return {owned:[...freeCars],titles:[],car,paint,pocket:0,purchaseEnabled:false};
     };
     if(b.action==="state") {
