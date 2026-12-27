@@ -560,7 +560,7 @@ async function api(path:string,b:any,auth:string,peer:string) {
     check(typeof b.paint==="string" && Object.hasOwn(vehicleFinishes,b.paint),"رنگ خودرو معتبر نیست.",400);
     check((await permissions(s)).build,"انتخاب خودرو برای این حساب فعال نیست.",403);
     const current=await resident(s.user_id), look={...current.look,car:b.car,paint:b.paint};
-    await query(db.from("city_residents").update({look,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id));
+    await query(db.from("city_residents").update({look,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).select("user_id").single());
     await bump();
     return {garage:await garageState(),...await snapshot(s,-1)};
   }
