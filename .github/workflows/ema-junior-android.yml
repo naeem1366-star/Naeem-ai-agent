@@ -43,6 +43,31 @@ jobs:
           packages: platform-tools
       - name: Install Android platform
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Install image tooling
+        run: python -m pip install --quiet Pillow
+      - name: Center EMA Junior launcher logo
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageDraw
+          files = sorted(Path("ema-junior/android/app/src/main/res").glob("mipmap-*/ic_launcher.webp"))
+          if len(files) != 5:
+              raise SystemExit(f"Expected 5 launcher icon densities, found {len(files)}")
+          for path in files:
+              image = Image.open(path).convert("RGBA")
+              width, height = image.size
+              bounds = (round(width * 0.14), round(height * 0.25), round(width * 0.94), round(height * 0.90))
+              crop = image.crop(bounds)
+              mask = crop.convert("L").point(lambda value: 255 if value > 14 else 0)
+              foreground = crop.copy()
+              foreground.putalpha(mask)
+              base = image.copy()
+              black = Image.new("RGBA", image.size, (0, 0, 0, 255))
+              base.paste(black, (bounds[0], bounds[1]), mask)
+              base.alpha_composite(foreground, (bounds[0], bounds[1] - round(height * 0.075)))
+              base.save(path, "WEBP", lossless=True, method=6)
+              print(f"Centered logo in {path} ({width}x{height})")
+          PY
       - name: Build EMA Junior debug APK
         uses: gradle/gradle-build-action@v3
         timeout-minutes: 20
