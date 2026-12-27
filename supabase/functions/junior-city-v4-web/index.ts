@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
-const RAW = "https://raw.githubusercontent.com/naeem1366-star/Naeem-ai-agent/supabase-v4-city-port/ema-junior/city-engine/public/";
+const RAW = "https://raw.githubusercontent.com/naeem1366-star/Naeem-ai-agent/supabase-v41-integration/ema-junior/city-engine-v41-source/public/";
 const BASE = "/functions/v1/junior-city-v4-web";
 const API = "/functions/v1/junior-city-v4-api/v1/";
 const headers = {
@@ -8,12 +8,14 @@ const headers = {
   "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
   "Cache-Control": "public, max-age=300",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
 };
 const cache = new Map<string, {at:number, body:Uint8Array, type:string}>();
 async function asset(name:string) {
   const prior=cache.get(name);
   if(prior && Date.now()-prior.at<300000) return prior;
-  const response=await fetch(RAW+name);
+  const response=await fetch(RAW+name,{redirect:"error"});
   if(!response.ok) throw new Error("asset_unavailable:"+name);
   let body=new Uint8Array(await response.arrayBuffer());
   let type=name.endsWith(".css")?"text/css; charset=utf-8":name.endsWith(".js")?"text/javascript; charset=utf-8":name.endsWith(".woff2")?"font/woff2":"text/html; charset=utf-8";
@@ -23,7 +25,7 @@ async function asset(name:string) {
     body=new TextEncoder().encode(html);
   } else if(name==="city.js") {
     let js=new TextDecoder().decode(body);
-    js=js.replaceAll('fetch("/v1/"', 'fetch("'+API+'"');
+    js=js.replaceAll('fetch("/v1/', 'fetch("'+API);
     body=new TextEncoder().encode(js);
   } else if(name==="skin.css") {
     let css=new TextDecoder().decode(body);
