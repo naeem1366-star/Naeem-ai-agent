@@ -191,7 +191,33 @@ async function actLife(s:any,b:any) {
     await query(db.from("city_life_users").update({state:a.state,version:a.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).eq("version",a.version));
   } else if(b.action==="theme") {
     shape(d,["color"]); a.state={...a.state,theme:number(d.color,0,3)};
-    await query(db.from("city_life_users").update({state:a.state,version:a.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).eq("version",a.version));
+    const changed=await query<any[]>(db.from("city_life_users").update({state:a.state,version:a.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).eq("version",a.version).select("user_id"));
+    check(changed.length===1,"وضعیت خانه هم‌زمان تغییر کرد؛ دوباره تلاش کن.",409);
+  } else if(b.action==="upgrade" || b.action==="collect" || b.action==="speed") {
+    shape(d,["rank","useBrick"]);
+    const m=await mine(s.user_id);
+    const building=m.bp.items.some((o:any)=>["house","villa","tower","castle","cafe","shop","hospital","school","library"].includes(o.kind));
+    check(building,"اول در کارگاه یک ساختمان بساز.");
+    check(a.state.rank<5 && a.state.rank===d.rank,"سطح فعلی را بررسی کن.",409);
+    if(b.action==="upgrade") {
+      check(!a.state.finish,"ارتقا آغاز شده است.",409);
+      const real=(a.state.real||[]).reduce((x:number,y:number)=>x+y,0);
+      check(a.state.rank===2 || real >= (a.state.rank===3?1:3),"برای این سطح به فعالیت واقعی بیشتری نیاز داری.");
+      if(d.useBrick) { check(a.state.bag?.[6]>0,"مصالح کافی نداری."); a.state.bag[6]--; }
+      a.state.finish=now+(d.useBrick?43200000:86400000);
+    } else {
+      check(a.state.finish>0,"ارتقایی برای تحویل وجود ندارد.",409);
+      if(b.action==="speed") {
+        check(now<a.state.finish,"می‌توانی بدون هزینه تحویل بگیری.");
+        check(typeof b.key==="string" && /^[a-zA-Z0-9_-]{16,80}$/.test(b.key),"شناسهٔ درخواست معتبر نیست.");
+        const ref="life:"+s.user_id+":"+b.key;
+        const spent=await db.rpc("city_life_spend",{p_room:ROOM,p_user:s.user_id,p_request_ref:ref,p_kind:"speed",p_amount:10});
+        if(spent.error) { const msg=String(spent.error.message||""); if(msg.includes("insufficient_pocket")) check(false,"موجودی کیف برای تکمیل زودتر کافی نیست.",409); throw new Error("city_life_spend_failed"); }
+      } else check(now>=a.state.finish,"هنوز آماده نشده.",409);
+      a.state.finish=0; a.state.rank++; a.state.bag[(a.state.rank+1)%6]=(a.state.bag[(a.state.rank+1)%6]||0)+1;
+    }
+    const changed=await query<any[]>(db.from("city_life_users").update({state:a.state,version:a.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).eq("version",a.version).select("user_id"));
+    check(changed.length===1,"وضعیت خانه هم‌زمان تغییر کرد؛ دوباره تلاش کن.",409);
   } else {
     check(false,"این قابلیت هنوز در مرحلهٔ بعدی اتصال موتور فعال می‌شود.",403);
   }
