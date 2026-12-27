@@ -97,7 +97,7 @@ async function mine(userId: string) {
   check(design,"نسخهٔ زمین پیدا نشد.",500);
   const steps = await query<any[]>(db.from("city_designs").select("step").eq("room_key",ROOM).eq("user_id",userId));
   const low = Math.min(...steps.map(x=>x.step)), high = Math.max(...steps.map(x=>x.step));
-  return {id:r.resident_no,version:r.version,profile:r.look,bp:design.body,undo:low<r.cursor,redo:high>r.cursor};
+  return {id:r.resident_no,version:r.version,profile:r.look,name:r.display_name||null,bp:design.body,undo:low<r.cursor,redo:high>r.cursor};
 }
 async function blocks(userId: string) {
   const a = await query<any[]>(db.from("city_reactions").select("target_resident_no").eq("room_key",ROOM).eq("viewer_user_id",userId).eq("kind","block"));
@@ -113,7 +113,7 @@ async function permissions(s: any) {
   return {build:s.can_build && !room?.locked,chat:s.can_chat,ai:s.allow_ai && ai.active,life:life?.enabled?Number(life.stage):0};
 }
 async function atlas(userId: string) {
-  const residents = await query<any[]>(db.from("city_residents").select("user_id,resident_no,look,version,cursor,banned").eq("room_key",ROOM).eq("banned",false).order("resident_no"));
+  const residents = await query<any[]>(db.from("city_residents").select("user_id,resident_no,look,display_name,version,cursor,banned").eq("room_key",ROOM).eq("banned",false).order("resident_no"));
   const designs = await query<any[]>(db.from("city_designs").select("user_id,step,body").eq("room_key",ROOM).in("user_id",residents.map(x=>x.user_id)));
   const current = new Map(designs.map(x=>[x.user_id+":"+x.step,x.body]));
   const likes = await query<any[]>(db.from("city_reactions").select("viewer_user_id,target_resident_no,kind").eq("room_key",ROOM).in("kind",["like","block"]));
@@ -124,7 +124,7 @@ async function atlas(userId: string) {
   const muted = likes.filter(x=>x.viewer_user_id===userId && x.kind==="block").map(x=>x.target_resident_no);
   const lots = residents.map(p=>{
     const bp=current.get(p.user_id+":"+p.cursor) || {items:[]};
-    return {id:p.resident_no,profile:p.look,version:p.version,playable:bp.items.some((o:any)=>challenges.includes(o.kind)),likes:counts.get(p.resident_no)||0};
+    return {id:p.resident_no,profile:p.look,name:p.display_name||null,version:p.version,playable:bp.items.some((o:any)=>challenges.includes(o.kind)),likes:counts.get(p.resident_no)||0};
   });
   const room = await query<any>(db.from("city_rooms").select("locked").eq("room_key",ROOM).maybeSingle());
   return {lots,liked,muted,locked:!!room?.locked};
@@ -424,6 +424,15 @@ async function api(path:string,b:any,auth:string,peer:string) {
   }
   const {s,r}=await getSession(auth);
   await hit("req:"+s.user_id,750);
+  if(path==="/name") {
+    const name=String(b.name||"").normalize("NFC").trim();
+    check([...name].length>=2 && [...name].length<=24 && /^[\\p{L}\\p{M}][\\p{L}\\p{M}\\s‌-]*$/u.test(name),"نام باید ۲ تا ۲۴ حرف باشد و فقط از حروف تشکیل شود.",400);
+    const duplicate=await query<any>(db.from("city_residents").select("user_id").eq("room_key",ROOM).ilike("display_name",name).neq("user_id",s.user_id).maybeSingle());
+    check(!duplicate,"این نام قبلاً در شهر انتخاب شده است.",409);
+    await query(db.from("city_residents").update({display_name:name,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id));
+    await bump();
+    return {ok:true,name,...await snapshot(s,-1)};
+  }
   if(path==="/reset") {
     await hit("reset:"+s.user_id,2,60);
     const look=profile(s.id), design=starter(s.id), c=center(s.id);
