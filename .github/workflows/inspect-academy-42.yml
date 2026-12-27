@@ -1,0 +1,30 @@
+name: Inspect EMA Junior Academy 4.2
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/inspect-academy-42.yml
+permissions:
+  contents: read
+  actions: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract exact Academy 4.2 package
+        run: |
+          test -f EMA-Junior-Academy-4.2.zip
+          mkdir -p academy42
+          unzip -q EMA-Junior-Academy-4.2.zip -d academy42
+          find academy42 -type f | sort > academy42-manifest.txt
+          echo "Files: $(wc -l < academy42-manifest.txt)"
+          du -sh academy42
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EMA-Junior-Academy-4.2-EXTRACTED
+          path: |
+            academy42/
+            academy42-manifest.txt
+          retention-days: 2
