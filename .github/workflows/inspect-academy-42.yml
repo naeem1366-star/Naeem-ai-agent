@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ema-junior-development
       - name: Extract exact Academy 4.2 package
         run: |
           test -f EMA-Junior-Academy-4.2.zip
