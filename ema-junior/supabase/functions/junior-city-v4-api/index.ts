@@ -121,7 +121,7 @@ async function actJourney(s:any,b:any) {
   };
   const now=Date.now();
   if(b.action==="start") {
-    const id=number(b.id,0,trails.length-1), tr=trails[id];
+    const id=number(b.id,0,trails.length-1), tr:any=trails[id];
     check(inRange(s.pos,tr.pts[0],4.5),"به نشان شروع نزدیک‌تر شو.");
     race={id,next:1,start:now,last:now,until:now+tr.seconds*1000};
     await save();
@@ -138,7 +138,7 @@ async function actJourney(s:any,b:any) {
     check(r && r.id===id,"مسیر را از ابتدا شروع کن.",409);
     if(Number.isInteger(b.step) && b.step<r.next) return {run:{...r}};
     check(now<=r.until && b.step===r.next,"زمان یا ترتیب مسیر تغییر کرده است.",409);
-    const tr=trails[id], point=tr.pts[r.next];
+    const tr:any=trails[id], point=tr.pts[r.next];
     check(inRange(point,s.pos,3.75),"به حلقه نزدیک‌تر شو.");
     check(!tr.mode || s.pos.car===(tr.mode==="car"),"وسیلهٔ مناسب را انتخاب کن.");
     check(now-r.last>=140,"کمی صبر کن.",429);
