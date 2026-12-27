@@ -30,10 +30,10 @@ function safeEqual(a: string, b: string) {
   let v = 0; for (let i=0;i<a.length;i++) v |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return v === 0;
 }
-async function query<T=any>(q: PromiseLike<{data:T,error:any}>) {
+async function query<T=any>(q: any): Promise<T> {
   const {data,error}=await q;
   if(error) { console.error("city_db",error.code || "db_error"); throw new Error("database_error"); }
-  return data;
+  return data as T;
 }
 async function hit(bucket: string, max: number, windowSeconds = 60) {
   const n = await query<number>(db.rpc("city_rate_hit",{p_bucket:bucket,p_max:max,p_window_seconds:windowSeconds}));
@@ -84,6 +84,81 @@ async function journeyRow(userId:string) {
     row=await query<any>(db.from("city_journey_state").select("*").eq("room_key",ROOM).eq("user_id",userId).single());
   }
   return row;
+}
+async function fieldRow() {
+  let row=await query<any>(db.from("city_field_state").select("*").eq("room_key",ROOM).maybeSingle());
+  if(!row) {
+    const seed=freshField(Date.now());
+    await query(db.from("city_field_state").upsert({room_key:ROOM,body:seed,version:0},{onConflict:"room_key",ignoreDuplicates:true}));
+    row=await query<any>(db.from("city_field_state").select("*").eq("room_key",ROOM).single());
+  }
+  return row;
+}
+async function liveBall() {
+  const row=await fieldRow(), now=Date.now(), ball=evolveField(row.body,now);
+  const saved=await query<any>(db.from("city_field_state").update({body:ball,version:Number(row.version||0)+1,updated_at:new Date(now).toISOString()}).eq("room_key",ROOM).eq("version",row.version).select("version").maybeSingle());
+  if(!saved) {
+    const latest=await fieldRow();
+    return evolveField(latest.body,Date.now());
+  }
+  return ball;
+}
+async function setBall(s:any,b:any) {
+  const row=await fieldRow(), now=Date.now(), ball=evolveField(row.body,now);
+  check(kickField(ball,s.pos,b.yaw,now),"به توپ نزدیک‌تر شو.",409);
+  const saved=await query<any>(db.from("city_field_state").update({body:ball,version:Number(row.version||0)+1,updated_at:new Date(now).toISOString()}).eq("room_key",ROOM).eq("version",row.version).select("version").maybeSingle());
+  check(saved,"توپ هم‌زمان جابه‌جا شد؛ دوباره تلاش کن.",409);
+  return ball;
+}
+async function actJourney(s:any,b:any) {
+  shape(b,["action","id","step","pos"]);
+  const row=await journeyRow(s.user_id), book=row.body || blankLog();
+  let race=row.race || null, version=Number(row.version||0);
+  const save=async()=>{
+    const saved=await query<any>(db.from("city_journey_state").update({body:book,race,version:version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).eq("version",version).select("version").maybeSingle());
+    check(saved,"مسیر هم‌زمان تغییر کرد؛ دوباره تلاش کن.",409);
+    version=Number(saved.version);
+  };
+  const now=Date.now();
+  if(b.action==="start") {
+    const id=number(b.id,0,trails.length-1), tr=trails[id];
+    check(inRange(s.pos,tr.pts[0],4.5),"به نشان شروع نزدیک‌تر شو.");
+    race={id,next:1,start:now,last:now,until:now+tr.seconds*1000};
+    await save();
+    return {run:{...race}};
+  }
+  if(b.action==="stop") {
+    const id=b.id===undefined?undefined:number(b.id,0,trails.length-1);
+    if(!race || b.step===undefined || (race.id===id && race.start===b.step)) race=null;
+    await save();
+    return {ok:true};
+  }
+  if(b.action==="gate") {
+    const id=number(b.id,0,trails.length-1), r=race;
+    check(r && r.id===id,"مسیر را از ابتدا شروع کن.",409);
+    if(Number.isInteger(b.step) && b.step<r.next) return {run:{...r}};
+    check(now<=r.until && b.step===r.next,"زمان یا ترتیب مسیر تغییر کرده است.",409);
+    const tr=trails[id], point=tr.pts[r.next];
+    check(inRange(point,s.pos,3.75),"به حلقه نزدیک‌تر شو.");
+    check(!tr.mode || s.pos.car===(tr.mode==="car"),"وسیلهٔ مناسب را انتخاب کن.");
+    check(now-r.last>=140,"کمی صبر کن.",429);
+    r.last=now; r.next++;
+    if(r.next<tr.pts.length) { await save(); return {run:{...r}}; }
+    const elapsed=now-r.start, first=!book.scores[id], reward=first?tr.reward:10;
+    book.scores[id]=Math.min(book.scores[id]??Infinity,elapsed);
+    book.points+=reward; race=null; await save();
+    return {book,reward,elapsed};
+  }
+  if(b.action==="seal") {
+    const id=number(b.id,0,seals.length-1), event=festivalAt(now);
+    check(inRange(seals[id],s.pos,4.8),"به ستون نور نزدیک شو.");
+    let reward=0;
+    if(!book.seals.includes(id)) { book.seals.push(id); reward+=25; }
+    if(event.site===id && book.event!==event.epoch) { reward+=40; book.event=event.epoch; book.stars++; }
+    if(reward) { book.points+=reward; await save(); }
+    return {book,reward};
+  }
+  check(false,"درخواست مسیر معتبر نیست.",400);
 }
 async function init(s:any) {
   const journey=await journeyRow(s.user_id);
@@ -524,8 +599,8 @@ async function api(path:string,b:any,auth:string,peer:string) {
   if(path==="/lots") {
     check(Array.isArray(b.ids)&&b.ids.length<=14);
     const designs=[];
-    for(const i of new Set(b.ids)) {
-      number(i,1,CAP); const p=await residentNo(i);
+    for(const raw of new Set<number>(b.ids as number[])) {
+      const i=number(raw,1,CAP); const p=await residentNo(i);
       if(p&&!p.banned) { const m=await mine(p.user_id); designs.push({id:i,bp:m.bp,version:m.version}); }
     }
     return {designs};
