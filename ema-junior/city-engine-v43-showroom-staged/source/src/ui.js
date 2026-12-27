@@ -4,6 +4,7 @@ import { editorDesk } from './editor.js';
 import { pass } from './pass.js';
 import { landmarks } from '../shared/city.js';
 import { sites, site } from '../shared/district.js';
+import { dealer } from '../shared/fleet.js';
 import { academy as createAcademy } from './academy.js';
 import { expedition, confetti } from './expedition.js';
 import { settings } from './input.js';
@@ -57,9 +58,10 @@ async function main() {
   const motorFirst = new URLSearchParams(location.search).has('motors');
   const openSchool = new URLSearchParams(location.search).has('school');
   const link = await connect();
+  landmarks.push(dealer);
   if (link.perm.life)
     landmarks.push(
-      ...(link.perm.life === 1 ? sites.slice(0, 1) : link.perm.academy ? sites : sites.slice(0, -2)),
+      ...(link.perm.life === 1 ? sites.slice(0, 1) : link.perm.academy ? sites.slice(0, -1) : sites.slice(0, -2)),
     );
   let life;
   let w,
@@ -407,7 +409,7 @@ async function main() {
     if (!modal.open) modal.showModal();
     modal.scrollTop = 0;
     if (['friends', 'flag', 'map', 'talk', 'help'].includes(id)) soc[id](arg);
-    if (id === 'motors' && (link.perm.life >= 2 || link.perm.academy)) {
+    if (id === 'motors') {
       resetForm = showroom(
         host,
         link,
@@ -427,7 +429,7 @@ async function main() {
     }
     if (life && id === 'help')
       btn(host, 'راهنمای قدم‌به‌قدم زندگی در شهر', () => open('life', 'guide'), 'primary');
-    if (id === 'map' && (link.perm.life >= 2 || link.perm.academy))
+    if (id === 'map')
       btn(host, 'نمایشگاه شتاب · خرید و گاراژ من', () => open('motors'), 'primary');
     if (life && id === 'map')
       btn(host, 'محله‌های تازه و کارهای شهر', () => open('life', 'places'), 'primary');
@@ -726,7 +728,7 @@ async function main() {
   });
   $('splash').hidden = true;
   life?.init();
-  if (motorFirst && (link.perm.life >= 2 || link.perm.academy)) open('motors', true);
+  if (motorFirst) open('motors', true);
   else if (link.perm.academy && openSchool) open('academy', 'daily');
   if (link.perm.economy) {
     $('myWallet').hidden = false;

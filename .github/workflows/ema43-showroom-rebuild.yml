@@ -1,0 +1,47 @@
+name: Rebuild EMA Junior 4.3 showroom bundle
+on:
+  push:
+    branches:
+      - fix/ema43-showroom-visible-to-all
+    paths:
+      - 'ema-junior/city-engine-v43-showroom-staged/source/src/**'
+      - 'ema-junior/city-engine-v43-showroom-staged/source/shared/**'
+      - '.github/workflows/ema43-showroom-rebuild.yml'
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/ema43-showroom-visible-to-all
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.13.1'
+          cache: npm
+          cache-dependency-path: ema-junior/city-engine-v43-showroom-staged/source/package-lock.json
+      - name: Install dependencies
+        working-directory: ema-junior/city-engine-v43-showroom-staged/source
+        run: npm ci --no-audit --no-fund
+      - name: Run package tests
+        working-directory: ema-junior/city-engine-v43-showroom-staged/source
+        run: npm test
+      - name: Build browser assets
+        working-directory: ema-junior/city-engine-v43-showroom-staged/source
+        run: npm run build
+      - name: Update staged browser bundle
+        run: |
+          set -euo pipefail
+          DEST=ema-junior/city-engine-v43-showroom-staged
+          cp "$DEST/source/public/city.js" "$DEST/public/city.js"
+          cp "$DEST/source/public/index.html" "$DEST/public/index.html"
+          cp "$DEST/source/public/skin.css" "$DEST/public/skin.css"
+          cp "$DEST/source/public/font.woff2" "$DEST/public/font.woff2"
+          cp "$DEST/source/public/motors.webp" "$DEST/public/motors.webp"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$DEST/public"
+          git commit -m "Build EMA Junior 4.3 showroom visibility fix" || echo "No browser bundle changes"
+          git push origin HEAD:fix/ema43-showroom-visible-to-all
