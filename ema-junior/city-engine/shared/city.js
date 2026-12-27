@@ -144,7 +144,6 @@ export const outfits = { racer: 'کاپشن', hood: 'هودی', tee: 'تی‌ش�
   cars = { sport: 'اسپرت', sedan: 'سدان', suv: 'شاسی‌بلند' };
 export const actors = ['arad', 'raha', 'kian', 'nika'];
 export const specs = {
-  alias: aliases,
   role: Object.keys(roles),
   actor: actors,
   hair: Object.keys(haircuts),
@@ -160,7 +159,7 @@ export const specs = {
 export function profile(n) {
   const i = (n - 1) % 4;
   return {
-    alias: aliases[(n - 1) % aliases.length],
+    alias: '',
     actor: actors[i],
     role: Object.keys(roles)[i],
     skin: [1, 0, 3, 2][i],
@@ -175,7 +174,7 @@ export function profile(n) {
   };
 }
 export function name(p) {
-  return p.profile.alias + ' ' + fa(p.id);
+  return p.profile.alias || 'بازیکن ' + fa(p.id);
 }
 // A deterministic outward spiral, with reserved civic parcels. Land never gets renumbered.
 export const landmarks = [
