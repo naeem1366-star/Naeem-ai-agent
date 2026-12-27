@@ -6,6 +6,7 @@ import { planner } from "./server/planner.mjs";
 import { fresh as freshField, evolve as evolveField, kick as kickField, onPitch } from "./shared/field.js";
 import { trails, seals, festivalAt, inRange, blankLog } from "./shared/trails.js";
 import { tasks, dayOf, coords } from "./shared/life.js";
+import { freeCars, model as vehicleModel, finishes as vehicleFinishes } from "./shared/fleet.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SECRET_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -539,6 +540,30 @@ async function api(path:string,b:any,auth:string,peer:string) {
   const {s,r}=await getSession(auth);
   await hit("req:"+s.user_id,750);
   if(path==="/academy") { await hit("academy:"+s.user_id,60); return await actAcademy(s,b); }
+  if(path==="/garage") {
+    await hit("garage:"+s.user_id,30);
+    const garageState=async()=>{
+      const current=await resident(s.user_id), look=current.look||{};
+      const car=vehicleModel(look.car)&&vehicleFinishes[look.paint]?look.car:"sport";
+      const paint=vehicleFinishes[look.paint]?look.paint:"blue";
+      return {owned:[...freeCars],titles:[],car,paint,pocket:0,purchaseEnabled:false};
+    };
+    if(b.action==="state") {
+      shape(b,["action"]);
+      return {garage:await garageState(),...await snapshot(s,-1)};
+    }
+    shape(b,["action","car","paint","key","price"]);
+    check(b.action==="select","خرید خودروهای ویژه فعلاً فعال نیست؛ این خودروها را می‌توانی رایگان در پیست آزمایش کنی.",403);
+    check(b.price===undefined,"برای انتخاب خودروی رایگان مبلغ نفرست.",400);
+    check(typeof b.key==="string" && /^[a-zA-Z0-9_-]{16,80}$/.test(b.key),"شناسهٔ درخواست معتبر نیست.",400);
+    check(freeCars.includes(b.car),"این خودرو فعلاً فقط در پیست قابل آزمایش است.",403);
+    check(typeof b.paint==="string" && Object.hasOwn(vehicleFinishes,b.paint),"رنگ خودرو معتبر نیست.",400);
+    check((await permissions(s)).build,"انتخاب خودرو برای این حساب فعال نیست.",403);
+    const current=await resident(s.user_id), look={...current.look,car:b.car,paint:b.paint};
+    await query(db.from("city_residents").update({look,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id));
+    await bump();
+    return {garage:await garageState(),...await snapshot(s,-1)};
+  }
   if(path==="/name") {
     const name=String(b.name||"").normalize("NFC").trim();
     check([...name].length>=2 && [...name].length<=24 && /^[\p{L}\p{M}][\p{L}\p{M}\s‌-]*$/u.test(name),"نام باید ۲ تا ۲۴ حرف باشد و فقط از حروف تشکیل شود.",400);
