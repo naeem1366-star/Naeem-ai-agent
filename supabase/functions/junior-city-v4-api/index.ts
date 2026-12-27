@@ -198,12 +198,12 @@ async function actLife(s:any,b:any) {
   const [fresh,today,ledger]=await Promise.all([
     query<any>(db.from("city_life_users").select("*").eq("room_key",ROOM).eq("user_id",s.user_id).single()),
     query<any[]>(db.from("city_life_reports").select("day,task,report,decision,reply,pay,submitted_at").eq("room_key",ROOM).eq("user_id",s.user_id).eq("day",day)),
-    query<any[]>(db.from("city_life_ledger").select("kind,amount,saved,pocket_balance,vault_balance,created_at").eq("room_key",ROOM).eq("user_id",s.user_id).order("id",{ascending:false}).limit(50))
+    query<any[]>(db.from("city_life_ledger").select("request_ref,kind,amount,saved,pocket_balance,vault_balance,created_at").eq("room_key",ROOM).eq("user_id",s.user_id).order("id",{ascending:false}).limit(50))
   ]);
   a=fresh;
   const m=await mine(s.user_id), building=m.bp.items.some((o:any)=>["house","villa","tower","castle","cafe","shop","hospital","school","library"].includes(o.kind));
   const totals={income:ledger.reduce((n:any,x:any)=>n+Math.max(x.amount+x.saved,0),0),cost:ledger.reduce((n:any,x:any)=>n+Math.max(-x.amount-x.saved,0),0)};
-  return {ref:b.key||"",duplicate:false,now,orders:[],neighbors:[],day,age,list:daily.map((v:any)=>v.id),stage:cfg.stage,cycle:0,building,profile:a.state,priceList:[],rows:today,linked:false,pocket:a.pocket,vault:a.vault,bought:a.bought,ledger,totals,deals:[],history:[],eligible:[],offers:[],board:[],garden:0,planted:false,reportLimit:3,realMoney:false};
+  return {ref:b.key||"",duplicate:false,now,orders:[],neighbors:[],day,age,list:daily.map((v:any)=>v.id),stage:cfg.stage,cycle:0,building,profile:a.state,priceList:[],rows:today,linked:false,pocket:a.pocket,vault:a.vault,bought:a.bought,ledger:ledger.map((x:any)=>({ref:x.request_ref,kind:x.kind,amount:x.amount,saved:x.saved,balance:x.pocket_balance,bank:x.vault_balance,at:Date.parse(x.created_at),peer:null})),totals,deals:[],history:[],eligible:[],offers:[],board:[],garden:0,planted:false,reportLimit:3,realMoney:false};
 }
 async function issue(userId:string, opts:any) {
   const r=await joinResident(userId);
