@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {stickAxis,canvasPoint} from '../src/input.js';
+test('Analog: centre, dead zone, range, diagonal and configurable gain',()=>{assert.equal(stickAxis(1,2,40).force,0);assert.equal(stickAxis(0,-70,40).y,1);const q=stickAxis(1000,-1000,40);assert(Math.abs(q.x-q.y)<1e-5);assert(Math.abs(Math.hypot(q.x,q.y)-1)<1e-6);assert(stickAxis(20,0,40,1.25).x>stickAxis(20,0,40,.75).x);assert(stickAxis(-8,0,40).x<0)});
+test('Raycast uses CSS-relative coordinates even in a scaled, inset canvas',()=>{assert.deepEqual(canvasPoint({clientX:214,clientY:345},{left:64,top:45,width:300,height:600}),{x:0,y:0})});

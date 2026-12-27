@@ -1,0 +1,10 @@
+Car reverse {'x': 0, 'z': 17.71, 'y': 0, 'a': 3.14, 'car': True, 'speed': -4.32}
+Car steering {'x': 1.28, 'z': 25.4, 'y': -0.2, 'a': 3.64, 'car': True, 'speed': -9}
+Car braking {'x': 12.39, 'z': 30.48, 'y': 0, 'a': 5.02, 'car': True, 'speed': 0}
+Before blur {'x': 0, 'z': 21.78, 'y': -0.2, 'a': 0, 'car': False, 'speed': 3.55}
+After blur {'x': 0, 'z': 22.29, 'y': -0.2, 'a': 0, 'car': False, 'speed': 0}
+Before menu {'x': 0, 'z': 23.8, 'y': -0.2, 'a': 0, 'car': False, 'speed': 3.55}
+After menu {'x': 0, 'z': 24.3, 'y': -0.2, 'a': 0, 'car': False, 'speed': 0}
+Touch-only fallback {'x': -4.21, 'z': 16.75, 'y': 0, 'a': 4.71, 'car': False, 'speed': 4.23}
+Fallback cancel {'x': -6.01, 'z': 16.75, 'y': 0, 'a': 4.71, 'car': False, 'speed': 0}
+PASS: Chromium emulation, not an Android device
