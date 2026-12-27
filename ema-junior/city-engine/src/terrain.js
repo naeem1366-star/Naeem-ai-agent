@@ -248,7 +248,9 @@ function skylineBlock(root, b, x, z, rich, civic) {
 }
 // Lazy neighbourhoods: a plot is streamed when it enters a 5x5 window around the camera target.
 export function terrain(scene) {
-  const cells = new Map(),
+  const mobile = matchMedia('(max-width: 700px)').matches || (navigator.maxTouchPoints || 0) > 0,
+    radius = mobile ? 1 : 2,
+    cells = new Map(),
     solid = [],
     spin = new Map();
   let prev = '';
@@ -289,11 +291,15 @@ export function terrain(scene) {
     ]);
     const keep = new Set();
     let need = [];
-    for (let j = Z - 2; j <= Z + 2; j++)
-      for (let i = X - 2; i <= X + 2; i++) {
+    // Stream a 3x3 neighbourhood on phones instead of constructing 25 plots in one frame.
+    // Desktop retains the original 5x5 neighbourhood.
+    for (let j = Z - radius; j <= Z + radius; j++)
+      for (let i = X - radius; i <= X + radius; i++) {
         const hash = i + ':' + j,
           id = ids.get(hash) || 0,
-          rich = Math.abs(i - X) < 2 && Math.abs(j - Z) < 2,
+          rich = mobile
+            ? Math.abs(i - X) < 1 && Math.abs(j - Z) < 1
+            : Math.abs(i - X) < 2 && Math.abs(j - Z) < 2,
           cell = cells.get(hash),
           bp = id > 0 ? (id === own && preview ? preview.bp : designs.get(id)?.bp) : null;
         if (id > 0 && !bp) need.push(id);
