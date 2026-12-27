@@ -69,22 +69,12 @@ jobs:
           function rep(old,neu,label){const n=s.split(old).length-1;if(n!==1)throw new Error(label+' match count '+n);s=s.replace(old,neu);}
           rep("  function money() {\n    wallet.textContent = fa(data.pocket) + ' کردیت';\n    $('credits').textContent = fa(data.pocket);\n  }","  function money() {}","remove legacy wallet display");
           rep("      wallet = add(top, 'button', 'motorWallet');\n      wallet.onclick = () => open('life', 'bank');\n      wallet.ariaLabel = 'بانک و کیف پول';\n","", "remove legacy bank shortcut");
-          rep("              : fa(m.price) + ' کردیت',","              : 'ویژه · به‌زودی',","catalogue premium label");
+          rep("              : fa(m.price) + ' کردیت'","              : 'ویژه · به‌زودی'","catalogue premium label");
           rep("      !current.price ? 'رایگان' : own ? 'در گاراژ' : fa(current.price) + ' کردیت',","      !current.price ? 'رایگان' : own ? 'در گاراژ' : 'ویژه · به‌زودی',","premium price label");
           rep("      canBuy = eligible && data.pocket >= current.price;","      canBuy = eligible && data.purchaseEnabled === true && data.pocket >= current.price;","gate premium purchase");
-          const old=`    } else {
-            const need = current.price - data.pocket;
-            if (eligible && link.perm.academy)
-              btn(actions, 'پژوهش برای کردیت', () => open('life', 'daily'), 'mSchool');
-            else btn(actions, 'دیدن بانک', () => open('life', 'bank'), 'mSchool');
-            tip.textContent = eligible
-              ? fa(need) + ' کردیت دیگر لازم داری. تست در پیست رایگان است.'
-              : 'خرید در این حساب بسته است. می‌توانی رایگان تست کنی.';
-          }`;
-          const neu=`    } else {
-            tip.textContent = 'این خودرو فعلاً در پیست قابل آزمایش است. دریافت خودروهای ویژه پس از فعال‌شدن اعتبار خلاقیت امکان‌پذیر می‌شود.';
-          }`;
-          rep(old,neu,"remove legacy credit earning/bank flow");
+          const re=/    \\} else \\{\\n      const need = current\\.price - data\\.pocket;[\\s\\S]*?\\n    \\}/;
+          if (!re.test(s)) throw new Error('legacy credit fallback block not found');
+          s=s.replace(re,"    } else {\\n      tip.textContent = 'این خودرو فعلاً در پیست قابل آزمایش است. دریافت خودروهای ویژه پس از فعال‌شدن اعتبار خلاقیت امکان‌پذیر می‌شود.';\\n    }");
           fs.writeFileSync(p,s);
           NODE
       - name: Set up Deno
