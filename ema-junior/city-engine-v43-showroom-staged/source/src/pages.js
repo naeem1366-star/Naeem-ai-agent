@@ -166,7 +166,7 @@ export function pages(screen, c) {
       card(list, '🔭', 'دانشگاه', 'خواندن پژوهش‌ها', 'shelf');
       card(list, '🏃', 'ورزش', 'بدون عکس و ویدیو', 'motion');
     } else card(list, '🌤️', 'امروز', fa(dailyEarn) + ' کردیت گرفته‌ای', 'daily');
-    if (stage >= 2) card(list, '🏎️', 'نمایشگاه شتاب', 'خرید و گاراژ من', 'motors');
+    card(list, '🏎️', 'نمایشگاه شتاب', 'خرید و گاراژ من', 'motors');
     card(list, '🏡', 'خانهٔ من', u.finish ? 'در حال ارتقا' : levels[v.building ? u.rank : 1], 'home');
     card(list, '🏦', 'بانک', fa(v.vault) + ' پس‌انداز', 'bank');
     card(list, '🗺️', 'محله‌ها', stage > 1 ? 'خیابان سپیدار' : 'بانک سپیدار', 'places');
@@ -415,9 +415,7 @@ export function pages(screen, c) {
     const hero = box(root, 'dayHero');
     label('خیابان سپیدار', hero);
     sub('لبهٔ غربی شهر · به یک ایستگاه برو و جلوی ساختمان «ورود» را بزن.', hero);
-    for (const j of v.strict
-      ? [dealer, university, ...centers]
-      : centers.slice(0, stage === 1 ? 1 : centers.length)) {
+    for (const j of [dealer, ...(v.strict ? [university] : []), ...(v.strict ? centers : centers.slice(0, stage === 1 ? 1 : centers.length))]) {
       const r = row(
         j.label,
         j.job
