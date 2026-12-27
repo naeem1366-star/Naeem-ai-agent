@@ -1,0 +1,188 @@
+<!doctype html>
+<html dir="rtl" lang="fa">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#6348df" />
+    <link rel="icon" href="data:," />
+    <title>ایما جونیور | شهر زنده</title>
+    <link rel="stylesheet" href="/skin.css" />
+    <script defer src="/city.js"></script>
+  </head>
+  <body data-view="build">
+    <main id="studio">
+      <canvas tabindex="0" id="world" aria-label="شهر سه‌بعدی ایما جونیور"></canvas>
+      <div id="labels"></div>
+      <button id="pointer" title="اینجا بساز" aria-label="چیدن قطعه در این نقطه" hidden>{i:plus}</button>
+      <header>
+        <div class="brand panel">
+          <svg viewBox="0 0 56 56" aria-hidden="true" class="emblem">
+            <path d="M3 21 29 7l24 13v24L28 55 3 43Z" fill="#5b49d7" />
+            <path d="M28 30v25L3 43V21Z" fill="#8572ff" />
+            <path d="m3 21 25 12 25-13L29 7Z" fill="#a699ff" />
+            <path d="m10 26 9 4V14l-9-3Z" fill="#f98a36" />
+            <path d="m10 11 8-4 9 4-8 4Z" fill="#ffe194" />
+            <path d="m19 15 8-4v16l-8 4Z" fill="#fbb02e" />
+            <path d="m32 33 13-7V8l-13 6Z" fill="#1fbaa8" />
+            <path d="m21 8 13-6 11 6-13 6Z" fill="#8af0d9" />
+            <path d="m21 8 11 6v19l-11-6Z" fill="#45ddba" />
+            <path d="m10 32 14 6v8l-14-6Z" fill="#fffcf6" />
+            <path d="m34 36 13-6v8l-13 6Z" fill="#fff" />
+          </svg>
+          <div>
+            <h1>ایما جونیور</h1>
+            <button id="population" data-open="friends">
+              <i class="light"></i><span id="total">شهر مشترک</span>
+            </button>
+          </div>
+        </div>
+        <div class="profileBox">
+          <button data-open="avatar" class="person panel" id="avatar">
+            <img id="face" alt="" /><span><b id="username"></b><small id="role"></small></span
+            >{i:chevron-down}</button
+          ><button data-open="help" class="circle panel" title="راهنمای شهر" aria-label="راهنمای شهر">
+            {i:circle-help}</button
+          ><button class="circle panel" id="audio" title="پخش صدا" aria-label="پخش صدا">
+            {i:volume-x}{i:volume-2}</button
+          ><button class="circle panel" id="night" title="تغییر روز و شب" aria-label="تغییر روز و شب">
+            {i:moon}{i:sun}</button
+          ><button
+            class="circle panel"
+            id="settings"
+            data-open="controls"
+            title="کنترل‌ها و آسمان"
+            aria-label="تنظیمات"
+          >
+            {i:settings-2}
+          </button>
+        </div>
+      </header>
+      <button hidden id="pass" data-open="life" aria-label="زندگی در شهر">{i:sprout}<span>زندگی</span><b id="credits"></b></button>
+      <button hidden id="shift"></button>
+      <aside class="rail panel" aria-label="ابزار شهر">
+        <button id="buildTab" class="railBtn">{i:hammer}<span>ساخت</span></button
+        ><button id="walkTab" class="railBtn">{i:footprints}<span>گشت</span></button><i></i
+        ><button data-open="map" class="railBtn">{i:map}<span>نقشه</span></button
+        ><button data-open="friends" class="railBtn">{i:users-round}<span>شهروندان</span></button
+        ><button data-open="talk" class="railBtn" id="talkTab">
+          {i:message-circle-more}<span>گفت‌وگو</span><u hidden></u>
+        </button>
+        <button id="myWallet" hidden class="railBtn">{i:wallet}<span>کیف من</span></button>
+      </aside>
+      <aside class="camera">
+        <div class="panel pair">
+          <button id="zoomIn" title="نزدیک‌تر" aria-label="نزدیک‌تر">{i:plus}</button
+          ><button id="zoomOut" title="دورتر" aria-label="دورتر">{i:minus}</button>
+        </div>
+        <button id="resetCam" class="panel circle" aria-label="تنظیم دوربین" title="تنظیم دوربین">
+          {i:scan}</button
+        ><button class="panel circle" id="topDown" aria-label="نمای بالا" title="نمای بالا">
+          {i:layers-2}
+        </button>
+      </aside>
+      <div class="history panel">
+        <button id="undo" disabled aria-label="برگرداندن تغییر" title="برگرداندن تغییر">{i:undo-2}</button
+        ><button id="redo" disabled aria-label="انجام دوباره" title="انجام دوباره">{i:redo-2}</button>
+      </div>
+      <div class="loc panel" id="where">
+        <span>{i:map-pin}<b id="location"></b></span><button id="love" hidden>{i:heart}<span></span></button>
+      </div>
+      <section id="builder" class="panel">
+        <div class="builderInfo">
+          <div class="line">
+            <i class="ai">{i:sparkles}</i><strong id="heading">چی بسازیم؟</strong
+            ><small id="engine">سازندهٔ محلی</small>
+          </div>
+          <button class="sub" id="kit" data-open="catalog">{i:blocks}قطعه‌ها</button>
+        </div>
+        <form id="idea">
+          <label for="prompt" class="visually">توضیح چیزی که می‌خواهی بسازی</label
+          ><input
+            id="prompt"
+            autocomplete="off"
+            maxlength="300"
+            placeholder="ایده‌ات را اینجا بنویس…"
+            value="اینجا یه خونه آبی با سقف نارنجی بساز"
+          /><button id="plan" class="primary" type="submit">{i:wand-sparkles}<span>پیش‌نمایش</span></button>
+        </form>
+        <div id="suggest">
+          <button data-idea="اینجا یه کافه صورتی با یک درخت شکوفه بساز"><span>☕</span> کافهٔ صورتی</button
+          ><button data-idea="یه پارک بساز"><span>🌳</span> پارک محلی</button
+          ><button data-idea="یه چالش با ۵ ستاره و ۲ سیبل در ۹۰ ثانیه بساز"><span>⭐</span> چالش ستاره</button
+          ><button id="shuffle" title="ایدهٔ تازه" aria-label="ایدهٔ تازه">{i:dices}</button>
+        </div>
+        <div id="editing" hidden>
+          <button data-open="edit">{i:palette}ویرایش</button><button id="move">{i:move}جابه‌جایی</button
+          ><button id="rotate">{i:rotate-cw}چرخش</button><button id="remove">{i:trash-2}حذف</button
+          ><button id="deselect" aria-label="لغو انتخاب">{i:x}</button>
+        </div>
+        <div id="confirm" hidden>
+          <p id="summary"></p>
+          <div class="line">
+            <button id="commit" class="primary">{i:check}تأیید و ساخت</button
+            ><button id="cancel" class="secondary">برگشت</button>
+          </div>
+        </div>
+      </section>
+      <div id="celebrate" aria-hidden="true"></div>
+      <div id="walkTools">
+        <div id="diagnostic"></div>
+        <div id="scoreboard" hidden></div>
+        <button id="journey" class="panel" data-open="journey" title="مسیرها و مأموریت‌ها">
+          <i>{i:compass}</i><b>سفرها</b><small id="stampCount" dir="ltr">۰ / ۱۳</small>
+        </button>
+        <button id="cityClock" data-open="controls">{i:cloud-sun}<span id="cityTime"></span></button>
+        <div id="routeHud" hidden>
+          <button id="stopRoute" title="توقف مسیر" aria-label="توقف مسیر">{i:x}</button
+          ><span id="routeInfo"></span><b id="distance"></b><i id="bearing">{i:arrow-big-up}</i>
+        </div>
+        <button id="radar" data-open="map" class="panel" aria-label="نقشهٔ شهر">
+          <canvas width="260" height="260" id="mini"></canvas>
+        </button>
+        <div id="stick" aria-label="جوی‌استیک حرکت" dir="ltr">
+          <i></i><i></i><i></i><i></i>
+          <div id="knob">{i:locate-fixed}</div>
+        </div>
+        <div id="walkActions">
+          <button class="panel" id="run" data-key="run">{i:chevrons-up}<span>دویدن</span></button
+          ><button class="panel" id="interact">{i:hand}<span>تعامل</span></button>
+          <button id="drive" class="panel">{i:car-front}<span>ماشین</span></button
+          ><button id="tool" class="panel">{i:crosshair}<span>ابزار</span></button
+          ><button id="jump" class="panel" data-key="action">{i:arrow-big-up}<span>پرش</span></button>
+        </div>
+        <div class="dpad" dir="ltr">
+          <button data-key="up" class="panel" aria-label="جلو">{i:chevron-up}</button
+          ><button data-key="left" class="panel" aria-label="چپ">{i:chevron-left}</button
+          ><button data-key="down" class="panel" aria-label="عقب">{i:chevron-down}</button
+          ><button data-key="right" class="panel" aria-label="راست">{i:chevron-right}</button>
+        </div>
+        <div class="shortcut panel">
+          <span><kbd>WASD</kbd> حرکت</span><span><kbd>Shift</kbd> دویدن</span><span><kbd>F</kbd> ماشین</span
+          ><span><kbd>R</kbd> ابزار</span>
+        </div>
+        <div id="competition" hidden>
+          <button class="primary" id="challenge">{i:trophy}چالش تکی</button
+          ><button class="primary" id="raceBot">{i:bot}مسابقه با بات</button>
+        </div>
+        <div class="panel" id="quest" hidden>
+          <button id="stopQuest" title="پایان چالش" aria-label="پایان چالش">{i:x}</button
+          ><span id="targetInfo"></span>
+        </div>
+      </div>
+      <div id="notice" aria-live="polite" hidden></div>
+    </main>
+    <dialog id="popup">
+      <div class="popTop">
+        <h2 id="topic"></h2>
+        <button id="close" aria-label="بستن">{i:x}</button>
+      </div>
+      <section id="content"></section>
+    </dialog>
+    <div id="splash">
+      <i>{i:blocks}</i>
+      <h1>ایما جونیور</h1>
+      <p id="splashText">در حال آماده کردن شهر…</p>
+      <button class="primary" id="retry" hidden>تلاش دوباره</button>
+    </div>
+  </body>
+</html>

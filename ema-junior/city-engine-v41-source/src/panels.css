@@ -1,0 +1,952 @@
+dialog {
+  margin: auto;
+  padding: 0 22px 22px;
+  background: white;
+  border: 0;
+  color: var(--ink);
+  border-radius: 25px;
+  max-width: min(93vw, 535px);
+  width: 100%;
+  max-height: 88dvh;
+  scrollbar-width: thin;
+  box-shadow: 0 16px 80px #1d1d4966;
+}
+dialog::backdrop {
+  background: #19204766;
+  backdrop-filter: blur(6px);
+}
+dialog[data-id='avatar'] {
+  max-width: min(94vw, 720px);
+}
+dialog[data-id='map'] {
+  max-width: min(94vw, 625px);
+}
+.popTop {
+  padding: 16px 0 11px;
+  position: sticky;
+  top: 0;
+  background: white;
+  z-index: 2;
+  gap: 8px;
+  border-bottom: 1px solid #ededf5;
+  margin-bottom: 13px;
+}
+.popTop button {
+  width: 35px;
+  height: 35px;
+  background: #f5f5fa;
+  border-radius: 11px;
+}
+#content p,
+#content small {
+  color: #585b76;
+  font-size: 14px;
+  line-height: 1.96;
+}
+#content h3 {
+  margin-block: 15px 6px;
+}
+#content .primary {
+  width: 100%;
+  margin-top: 13px;
+}
+#content .info {
+  background: #f1efff;
+  border-radius: 14px;
+  padding: 10px 13px;
+  color: #4a3997;
+  font-weight: 600;
+  font-size: 13px;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin: 9px 0 14px;
+}
+.tiles button,
+.opt,
+.row button,
+.phrases button {
+  font-size: 13px;
+  font-weight: 700;
+  padding: 7px 9px;
+  border-radius: 11px;
+  background: #f4f4fa;
+  border: 1px solid #e9e8ef;
+}
+.tiles button:hover,
+.opt:hover,
+.tiles button.chosen,
+.opt.chosen,
+.row button.chosen {
+  background: #ede9ff;
+  border-color: #795ce6;
+  color: #5231c9;
+}
+.tiles button {
+  flex-direction: column;
+  gap: 3px;
+  height: auto;
+  white-space: normal;
+  line-height: 1.5;
+}
+.tiles button i {
+  font-size: 25px;
+  font-style: normal;
+}
+.tiles button img {
+  width: 100%;
+  max-height: 86px;
+  object-fit: cover;
+  border-radius: 7px;
+}
+.fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px;
+  margin-top: 10px;
+}
+.fields label,
+.kitLabel,
+.colors label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 730;
+  min-width: 0;
+}
+.fields select,
+.kitLabel select,
+.fields input {
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+  padding: 8px;
+}
+.kitLabel {
+  padding-top: 10px;
+}
+.colors {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 8px 2px;
+}
+.colors button {
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  border: 1px solid #2d366525;
+}
+.colors button.chosen {
+  outline: 2px solid var(--violet);
+  outline-offset: 2px;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-block: 9px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+  padding-block: 10px;
+  border-bottom: 1px solid #ebebf5;
+}
+.row b {
+  font-size: 14px;
+  flex: 1;
+}
+.row button {
+  padding: 6px 10px;
+}
+.row img {
+  width: 41px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 11px;
+}
+.row button.flag {
+  color: #bb274f;
+}
+.row small {
+  display: block;
+}
+.phrases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+#lines {
+  border-radius: 13px;
+  background: #f4f4fc;
+  max-height: 182px;
+  overflow: auto;
+  padding: 10px 14px;
+  font-size: 14px;
+  margin-top: 12px;
+}
+#lines b {
+  color: #6544da;
+}
+#lines div {
+  margin: 3px 0;
+}
+#content .muted {
+  color: #78788b;
+  font-size: 12px;
+}
+#atlas {
+  width: min(100%, 47vh);
+  display: block;
+  margin: 10px auto;
+  border-radius: 16px;
+  cursor: pointer;
+}
+.avatarBox {
+  display: grid;
+  grid-template-columns: 38% 1fr;
+  align-items: start;
+  gap: 19px;
+}
+.previewBox {
+  background: #edeafe;
+  border-radius: 19px;
+  overflow: hidden;
+  position: sticky;
+  top: 72px;
+}
+.previewBox canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+.previewBox small {
+  display: block;
+  text-align: center;
+  margin-bottom: 8px;
+}
+.avatarBox label {
+  display: block;
+  font-size: 13px;
+  font-weight: 760;
+}
+.avatarBox .tiles {
+  margin-top: 0;
+}
+.avatarBox .tiles button {
+  padding: 3px;
+  border: 2px solid transparent;
+}
+.avatarBox .tiles button.chosen {
+  border-color: var(--violet);
+}
+.avatarBox .tiles button img {
+  height: 65px;
+}
+.avatarBox .fields {
+  margin-block: 10px;
+}
+.sticky {
+  position: sticky;
+  bottom: -22px;
+  background: white;
+  padding: 5px 0 15px;
+}
+.charFoot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.charFoot button {
+  background: white;
+  color: var(--violet);
+  width: 40px;
+  font-size: 20px;
+}
+@media (max-width: 960px) {
+  .shortcut {
+    display: none;
+  }
+  .loc {
+    top: 101px;
+  }
+  .history {
+    top: 108px;
+  }
+  .brand h1 {
+    font-size: 21px;
+  }
+  .rail {
+    padding: 5px;
+  }
+  .railBtn {
+    width: 58px;
+    height: 54px;
+    font-size: 11px;
+  }
+  .railBtn svg {
+    width: 22px;
+    height: 22px;
+  }
+  .camera,
+  .rail {
+    top: 44%;
+  }
+  #builder {
+    max-width: 76vw;
+    padding: 14px;
+  }
+  #competition,
+  #quest {
+    top: 160px;
+  }
+  #confirm {
+    flex-wrap: wrap;
+  }
+}
+@media (pointer: coarse), (max-width: 960px) {
+  .dpad {
+    position: absolute;
+    display: grid;
+    grid-template-columns: repeat(3, 48px);
+    gap: 4px;
+    bottom: 25px;
+    left: var(--margin);
+    z-index: 1;
+  }
+  .dpad button {
+    width: 48px;
+    height: 48px;
+    border-radius: 16px;
+    touch-action: none;
+    opacity: 0.92;
+    font-size: 12px;
+  }
+  .dpad button:nth-child(2) {
+    grid-column: 2;
+  }
+  .dpad button:nth-child(3) {
+    grid-column: 1;
+  }
+  .shortcut {
+    display: none;
+  }
+  #radar {
+    top: 105px;
+    bottom: auto;
+  }
+  #mini {
+    width: 94px;
+    height: 94px;
+  }
+  #walkActions {
+    flex-direction: column;
+  }
+  #walkActions button {
+    width: 61px;
+    height: 57px;
+    font-size: 12px;
+    gap: 0;
+    border-radius: 16px;
+  }
+  #walkActions svg {
+    width: 19px;
+    height: 19px;
+  }
+}
+@media (max-width: 690px) {
+  :root {
+    --margin: 12px;
+    --dock: calc(max(env(safe-area-inset-bottom), 10px) + 67px);
+  }
+  header {
+    top: max(env(safe-area-inset-top), 13px);
+  }
+  .brand {
+    padding: 6px 8px 6px 12px;
+    gap: 6px;
+    border-radius: 17px;
+  }
+  .brand h1 {
+    font-size: 18px;
+    line-height: 1.4;
+  }
+  .brand button {
+    font-size: 10px;
+    gap: 4px;
+  }
+  .brand .light {
+    width: 7px;
+    height: 7px;
+  }
+  .emblem {
+    width: 35px;
+    height: 35px;
+  }
+  .profileBox {
+    gap: 5px;
+  }
+  .circle {
+    width: 34px;
+    height: 35px;
+    border-radius: 13px;
+  }
+  .circle svg {
+    width: 18px;
+    height: 18px;
+  }
+  .person {
+    padding: 4px;
+    border-radius: 16px;
+  }
+  .person img {
+    width: 41px;
+    height: 41px;
+    border-radius: 13px;
+  }
+  .person span,
+  .person svg {
+    display: none;
+  }
+  .history {
+    top: 82px;
+    border-radius: 12px;
+    left: auto;
+    right: var(--margin);
+  }
+  .history button,
+  .pair button {
+    width: 33px;
+    height: 33px;
+  }
+  .history svg,
+  .pair svg {
+    width: 18px;
+    height: 18px;
+  }
+  .loc {
+    left: var(--margin);
+    transform: none;
+    top: 82px;
+    font-size: 12px;
+    padding: 6px 10px;
+    max-width: 60%;
+    gap: 7px;
+    border-radius: 12px;
+  }
+  .loc svg {
+    width: 17px;
+    height: 17px;
+  }
+  .loc button {
+    font-size: 12px;
+  }
+  .rail {
+    top: auto;
+    transform: none;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    left: var(--margin);
+    padding: 4px;
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 5px;
+    border-radius: 18px;
+  }
+  .rail i {
+    display: none;
+  }
+  .railBtn {
+    flex: 1;
+    height: 50px;
+    border-radius: 14px;
+    width: auto;
+    font-size: 11px;
+    gap: 1px;
+  }
+  .railBtn svg {
+    width: 20px;
+    height: 20px;
+  }
+  .camera {
+    top: 131px;
+    transform: none;
+    gap: 7px;
+    right: var(--margin);
+    left: auto;
+  }
+  .pair {
+    border-radius: 14px;
+  }
+  .nametag {
+    font-size: 10px;
+    padding: 2px 6px;
+  }
+  .mytag {
+    font-size: 11px;
+  }
+  #pointer {
+    width: 34px;
+    height: 34px;
+    border-width: 2px;
+  }
+  #pointer svg {
+    width: 19px;
+    height: 19px;
+  }
+  #builder {
+    bottom: var(--dock);
+    width: calc(100% - 2 * var(--margin));
+    max-width: none;
+    padding: 11px;
+    border-radius: 19px;
+  }
+  .builderInfo {
+    margin-bottom: 8px;
+  }
+  .line strong {
+    font-size: 16px;
+  }
+  .ai svg {
+    width: 19px;
+    height: 19px;
+  }
+  .line {
+    gap: 6px;
+  }
+  .builderInfo small {
+    font-size: 10px;
+    padding-right: 7px;
+  }
+  .sub {
+    font-size: 12px;
+    gap: 4px;
+    padding: 4px 7px;
+  }
+  #idea {
+    gap: 3px;
+    border-radius: 14px;
+    padding: 4px;
+  }
+  #prompt {
+    padding: 5px;
+    font-size: 13px;
+    direction: rtl;
+  }
+  .primary,
+  .secondary {
+    font-size: 13px;
+    padding: 7px 12px;
+    min-height: 39px;
+  }
+  #plan {
+    padding-inline: 10px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  #plan svg {
+    height: 17px;
+    width: 17px;
+  }
+  #suggest,
+  #editing {
+    margin-top: 8px;
+    gap: 5px;
+  }
+  #suggest button,
+  #editing button {
+    font-size: 11px;
+    padding: 4px 6px;
+    min-height: 28px;
+    gap: 4px;
+    border-radius: 9px;
+  }
+  #suggest button span {
+    font-size: 12px;
+  }
+  #suggest #shuffle {
+    padding: 3px;
+  }
+  #shuffle svg {
+    width: 19px;
+    height: 19px;
+  }
+  #editing button svg {
+    width: 14px;
+    height: 14px;
+  }
+  #notice {
+    font-size: 12px;
+    bottom: 33%;
+    width: max-content;
+    padding: 7px 13px;
+  }
+  body[data-view='build'] #notice {
+    bottom: calc(var(--dock) + 172px);
+  }
+  #confirm p {
+    font-size: 13px;
+  }
+  #confirm {
+    gap: 9px;
+  }
+  #confirm .line {
+    width: 100%;
+  }
+  #commit {
+    flex: 1;
+  }
+  #walkActions,
+  .dpad {
+    bottom: calc(var(--dock) + 7px);
+  }
+  #radar {
+    left: auto;
+    right: var(--margin);
+    top: 83px;
+  }
+  #mini {
+    width: 78px;
+    height: 78px;
+    border-radius: 14px;
+  }
+  #radar {
+    border-radius: 17px;
+    padding: 3px;
+  }
+  #competition,
+  #quest {
+    top: 127px;
+    font-size: 12px;
+    left: var(--margin);
+    right: auto;
+    transform: none;
+  }
+  #quest {
+    top: 178px;
+    padding: 6px 10px;
+  }
+  .tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .avatarBox {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .previewBox {
+    display: flex;
+    align-items: center;
+    height: 170px;
+  }
+  .previewBox canvas {
+    width: 146px;
+    margin: auto;
+    height: 179px;
+  }
+  .previewBox small {
+    display: none;
+  }
+  .charFoot {
+    flex-direction: column;
+    padding: 0 10px;
+  }
+  .avatarBox .tiles {
+    grid-template-columns: repeat(4, 1fr);
+    margin-bottom: 9px;
+  }
+  .avatarBox .tiles button img {
+    height: 56px;
+  }
+  dialog {
+    padding: 0 15px 16px;
+  }
+  .row {
+    flex-wrap: wrap;
+  }
+  .row button {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+  .row b {
+    font-size: 13px;
+  }
+  #content p {
+    font-size: 13px;
+  }
+  .sticky {
+    bottom: -16px;
+  }
+  .previewBox {
+    top: 60px;
+  }
+  .popTop {
+    padding-block: 12px;
+  }
+  .popTop h2 {
+    font-size: 19px;
+  }
+}
+@media (max-width: 377px) {
+  #suggest button span,
+  #editing button svg:not(#deselect svg),
+  #plan svg {
+    display: none;
+  }
+  .brand h1 {
+    font-size: 16px;
+  }
+  .brand .emblem {
+    width: 28px;
+  }
+  .profileBox {
+    gap: 3px;
+  }
+  #suggest button {
+    padding: 4px 5px;
+  }
+  .builderInfo small {
+    font-size: 9px;
+  }
+}
+@media (max-height: 625px) and (min-width: 691px) {
+  header {
+    top: 10px;
+  }
+  .brand {
+    padding-block: 4px;
+  }
+  .railBtn {
+    height: 43px;
+    font-size: 10px;
+  }
+  .rail {
+    gap: 1px;
+    top: 53%;
+  }
+  .loc {
+    top: 14px;
+  }
+  .railBtn svg {
+    width: 18px;
+    height: 18px;
+  }
+  .history {
+    top: 79px;
+  }
+  .camera {
+    top: 56%;
+    gap: 4px;
+  }
+  .pair button,
+  .camera button {
+    height: 33px;
+    width: 35px;
+  }
+  .profileBox > .circle {
+    display: none;
+  }
+  #builder {
+    bottom: 12px;
+    padding: 9px 14px;
+    max-width: 71vw;
+  }
+  .builderInfo {
+    margin-bottom: 4px;
+  }
+  .builderInfo strong {
+    font-size: 15px;
+  }
+  #idea {
+    padding-block: 3px;
+  }
+  .primary {
+    min-height: 35px;
+    font-size: 13px;
+  }
+  #suggest,
+  #editing {
+    margin-top: 6px;
+  }
+  #suggest button,
+  #editing button {
+    min-height: 22px;
+    padding-block: 0;
+  }
+  #notice,
+  body[data-view='build'] #notice {
+    bottom: 157px;
+  }
+  #competition,
+  #quest {
+    top: 76px;
+  }
+  #radar {
+    top: 86px;
+    left: 16px;
+  }
+  #mini {
+    width: 73px;
+    height: 73px;
+  }
+  #walkActions {
+    flex-direction: row;
+    right: 112px;
+  }
+  .dpad {
+    bottom: 13px;
+  }
+  .shortcut {
+    display: none;
+  }
+}
+@media (max-height: 580px) and (max-width: 690px) {
+  .camera,
+  .history,
+  body[data-view='build'] .rail,
+  #suggest,
+  .brand,
+  .loc {
+    display: none;
+  }
+  #builder {
+    bottom: 9px;
+  }
+  .profileBox {
+    display: none;
+  }
+  #notice,
+  body[data-view='build'] #notice {
+    bottom: 138px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+#competition {
+  position: absolute;
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+}
+#raceBot {
+  box-shadow: 0 4px 0 #422dab;
+}
+#competition button {
+  font-size: 14px;
+}
+#quest {
+  max-width: 80vw;
+}
+#quest span {
+  white-space: normal;
+  text-align: center;
+}
+@media (max-width: 690px) {
+  #competition {
+    gap: 6px;
+    width: max-content;
+    max-width: 96vw;
+  }
+  #competition button {
+    min-height: 35px;
+    padding: 5px 9px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  #competition svg {
+    width: 16px;
+    height: 16px;
+  }
+  #quest {
+    width: auto;
+    max-width: 90vw;
+    padding: 6px 8px;
+  }
+  #quest span {
+    font-size: 12px;
+  }
+  #prompt {
+    font-size: 12.5px;
+  }
+  .rail .railBtn {
+    min-width: 0;
+  }
+}
+
+.row {
+  flex-wrap: wrap;
+}
+.row .copy {
+  border-color: #d7cffa;
+  color: #5331c0;
+  background: #f5f0ff;
+}
+.row b {
+  min-width: 83px;
+}
+.row small {
+  white-space: nowrap;
+}
+#content .row small {
+  font-size: 11px;
+}
+.row .flag,
+.row .mute {
+  font-size: 11px;
+}
+#popup #notice {
+  bottom: 20px;
+  position: sticky;
+  display: block;
+  left: auto;
+  margin: 0 auto;
+  width: 100%;
+  max-width: none;
+  transform: none;
+}
+#popup #notice[hidden] {
+  display: none;
+}
+@media (min-width: 770px) and (max-width: 960px) {
+  .loc {
+    top: 23px;
+    left: 55%;
+    max-width: 24%;
+  }
+  #competition,
+  #quest {
+    top: 98px;
+  }
+}
+@media (max-width: 650px) {
+  #content .row small {
+    font-size: 10px;
+  }
+  .row .copy {
+    order: 3;
+  }
+  .row img {
+    width: 35px;
+    height: 38px;
+  }
+  .row {
+    column-gap: 5px;
+  }
+  .row small {
+    white-space: normal;
+  }
+}
