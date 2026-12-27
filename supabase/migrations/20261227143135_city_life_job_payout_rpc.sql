@@ -25,6 +25,7 @@ end; $$;
 revoke all on function public.city_life_job_finish(text,uuid,text,text,integer,jsonb) from public,anon,authenticated;
 grant execute on function public.city_life_job_finish(text,uuid,text,text,integer,jsonb) to service_role;
 
+
 create or replace function public.city_life_state_apply(
  p_room text,p_user uuid,p_request_ref text,p_expected_version bigint,p_state jsonb,
  p_kind text default null,p_amount integer default 0,p_peer uuid default null,p_peer_state jsonb default null
@@ -49,10 +50,10 @@ begin
    if p_amount<1 or u.pocket<p_amount or v.pocket+p_amount>10000000 then raise exception 'life_transfer_balance'; end if;
    update public.city_life_users set pocket=pocket-p_amount,version=version+1,updated_at=now() where room_key=p_room and user_id=p_user;
    update public.city_life_users set pocket=pocket+p_amount,state=coalesce(p_peer_state,state),version=version+1,updated_at=now() where room_key=p_room and user_id=p_peer;
-   insert into public.city_life_ledger(room_key,user_id,request_ref,kind,amount,saved,pocket_balance,vault_balance,source)
-   values(p_room,p_user,p_request_ref,p_kind,-p_amount,0,u.pocket-p_amount,u.vault,'earned');
-   insert into public.city_life_ledger(room_key,user_id,request_ref,kind,amount,saved,pocket_balance,vault_balance,source)
-   values(p_room,p_peer,p_request_ref||':peer',p_kind,p_amount,0,v.pocket+p_amount,v.vault,'earned');
+   insert into public.city_life_ledger(room_key,user_id,request_ref,kind,peer_user_id,amount,saved,pocket_balance,vault_balance,source)
+   values(p_room,p_user,p_request_ref,p_kind,p_peer,-p_amount,0,u.pocket-p_amount,u.vault,'earned');
+   insert into public.city_life_ledger(room_key,user_id,request_ref,kind,peer_user_id,amount,saved,pocket_balance,vault_balance,source)
+   values(p_room,p_peer,p_request_ref||':peer',p_kind,p_user,p_amount,0,v.pocket+p_amount,v.vault,'earned');
    update public.city_life_users set state=p_state,version=version+1,updated_at=now() where room_key=p_room and user_id=p_user;
    n:=u.pocket-p_amount;
  else
