@@ -22,12 +22,21 @@ const mapKeys = {
 };
 export function startWorld(link, ui, audio) {
   const el = $('world'),
+    mobile = matchMedia('(max-width: 700px)').matches || (navigator.maxTouchPoints || 0) > 0,
     world = new T.Scene(),
     cam = new T.PerspectiveCamera(44, 1, 0.12, 670),
-    renderer = new T.WebGLRenderer({ canvas: el, antialias: true, powerPreference: 'high-performance' });
-  renderer.shadowMap.enabled = true;
+    renderer = new T.WebGLRenderer({
+      canvas: el,
+      antialias: !mobile,
+      powerPreference: mobile ? 'low-power' : 'high-performance',
+      alpha: false,
+      stencil: false,
+    });
+  // Avoid expensive MSAA and shadow-map allocation on phones; keep the full desktop look.
+  renderer.shadowMap.enabled = !mobile;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
+  window.__IMA_CITY_STATUS__ = { state: 'initializing', mobile };
   const sky = skyline(world),
     land = terrain(world),
     people = crowd(world, link),
@@ -336,7 +345,7 @@ export function startWorld(link, ui, audio) {
     el.dataset.quality = String(quality);
     S.w = el.clientWidth;
     S.h = el.clientHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.65, 1710 / S.w, 1580 / S.h) * quality);
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.15 : 1.65, 1710 / S.w, 1580 / S.h) * quality);
     renderer.setSize(S.w, S.h, false);
     needsShadow = true;
   }
@@ -393,7 +402,19 @@ export function startWorld(link, ui, audio) {
       cz = pos.z;
     }
     ui.frame(S, game.goal(), t);
-    renderer.render(world, cam);
+    try {
+      renderer.render(world, cam);
+      if (!window.__IMA_CITY_FIRST_FRAME__) {
+        window.__IMA_CITY_FIRST_FRAME__ = true;
+        window.__IMA_CITY_STATUS__ = { state: 'ready', mobile, width: S.w, height: S.h, time: performance.now() };
+        document.documentElement.dataset.imaCityState = 'ready';
+        window.dispatchEvent(new CustomEvent('ima-city-ready', { detail: window.__IMA_CITY_STATUS__ }));
+      }
+    } catch (error) {
+      window.__IMA_CITY_STATUS__ = { state: 'render-error', message: String(error?.message || error).slice(0, 240), mobile };
+      window.dispatchEvent(new CustomEvent('ima-city-render-error', { detail: window.__IMA_CITY_STATUS__ }));
+      console.error('IMA city render failed', error);
+    }
   }
   link.onLand = () => sync();
   new ResizeObserver(resize).observe(el);
