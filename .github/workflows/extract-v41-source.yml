@@ -1,5 +1,8 @@
 name: Extract EMA Junior 4.1 source for Supabase port
 on:
+  push:
+    branches:
+      - supabase-v41-integration
   workflow_dispatch:
 permissions:
   contents: write
@@ -26,5 +29,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add ema-junior/city-engine-v41-source
-          git commit -m "chore(junior): extract original 4.1 beta source for Supabase port"
+          git commit -m "chore(junior): extract original 4.1 beta source for Supabase port" || exit 0
           git push origin supabase-v41-integration
