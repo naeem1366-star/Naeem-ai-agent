@@ -75,12 +75,12 @@ jobs:
           rep("              : fa(m.price) + ' کردیت'","              : 'ویژه · به‌زودی'","catalogue premium label");
           rep("      !current.price ? 'رایگان' : own ? 'در گاراژ' : fa(current.price) + ' کردیت',","      !current.price ? 'رایگان' : own ? 'در گاراژ' : 'ویژه · به‌زودی',","premium price label");
           rep("      canBuy = eligible && data.pocket >= current.price;","      canBuy = eligible && data.purchaseEnabled === true && data.pocket >= current.price;","gate premium purchase");
-          const start=s.indexOf("    } else {\\n      const need = current.price - data.pocket;");
+          const start=s.indexOf("    } else {\n      const need = current.price - data.pocket;");
           if(start<0) throw new Error('legacy credit fallback start not found');
-          const end=s.indexOf("\\n    }\\n  }\\n  function ask()",start);
+          const end=s.indexOf("\n    }\n  }\n  function ask()",start);
           if(end<0) throw new Error('legacy credit fallback end not found');
-          const close=end+"\\n    }".length;
-          s=s.slice(0,start)+"    } else {\\n      tip.textContent = 'این خودرو فعلاً در پیست قابل آزمایش است. دریافت خودروهای ویژه پس از فعال‌شدن اعتبار خلاقیت امکان‌پذیر می‌شود.';\\n    }"+s.slice(close);
+          const close=end+"\n    }".length;
+          s=s.slice(0,start)+"    } else {\n      tip.textContent = 'این خودرو فعلاً در پیست قابل آزمایش است. دریافت خودروهای ویژه پس از فعال‌شدن اعتبار خلاقیت امکان‌پذیر می‌شود.';\n    }"+s.slice(close);
           fs.writeFileSync(p,s);
           NODE
       - name: Set up Deno
