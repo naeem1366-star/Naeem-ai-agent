@@ -3570,17 +3570,3 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
-
-/* Mobile safe placement: keep the life button above, not over, the bottom game controls. */
-#pass {
-  top: clamp(88px, 14vh, 132px);
-  left: auto;
-  right: var(--margin);
-  z-index: 4;
-}
-@media (orientation: landscape) {
-  #pass {
-    top: clamp(72px, 11vh, 108px);
-    right: var(--margin);
-  }
-}
