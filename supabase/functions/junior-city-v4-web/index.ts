@@ -22,7 +22,7 @@ async function asset(name:string) {
   let type=name.endsWith(".css")?"text/css; charset=utf-8":name.endsWith(".js")?"text/javascript; charset=utf-8":name.endsWith(".woff2")?"font/woff2":"text/html; charset=utf-8";
   if(name==="index.html") {
     let html=new TextDecoder().decode(body);
-    html=html.replace('href="/skin.css"', 'href="'+BASE+'/skin.css?v=14"').replace('src="/city.js"', 'src="'+BASE+'/city.js?v=14"');
+    html=html.replace('href="/skin.css"', 'href="'+BASE+'/skin.css?v=16"').replace('src="/city.js"', 'src="'+BASE+'/city.js?v=16"');
     body=new TextEncoder().encode(html);
   } else if(name==="city.js") {
     let js=new TextDecoder().decode(body);
