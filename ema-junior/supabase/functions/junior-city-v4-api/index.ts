@@ -439,7 +439,13 @@ async function api(path:string,b:any,auth:string,peer:string) {
     await query(db.from("city_tickets").insert({token_hash:th,room_key:ROOM,user_id:b.member,can_build:b.canBuild!==false,can_chat:b.canChat===true,allow_ai:b.allowAI===true,can_research:b.canResearch!==false,can_photo:false,can_publish:b.canPublish!==false,expires_at:new Date(Date.now()+60000).toISOString()}));
     return {ticket:t,expiresIn:60};
   }
-  if(path==="/resume") {\n    const {s}=await getSession(auth);\n    await hit("resume:"+s.user_id,30);\n    await hit("req:"+s.user_id,750);\n    return await init(s);\n  }\n  if(path==="/join") {
+  if(path==="/resume") {
+    const {s}=await getSession(auth);
+    await hit("resume:"+s.user_id,30);
+    await hit("req:"+s.user_id,750);
+    return await init(s);
+  }
+  if(path==="/join") {
     shape(b,["ticket"]);
     check(typeof b.ticket==="string" && b.ticket.length>=20,"مجوز ورود معتبر نیست.",401);
     const th=await hash(b.ticket);
