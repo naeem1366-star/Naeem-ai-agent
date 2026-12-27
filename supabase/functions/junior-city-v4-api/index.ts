@@ -198,7 +198,7 @@ async function actLife(s:any,b:any) {
     a=await lifeAccount(s.user_id,s.id);
     const [today,ledger,propertyRows,offerRows,orderRows,allUsers,gardenRows,historyRows]=await Promise.all([
       query<any[]>(db.from("city_life_reports").select("day,task,report,decision,reply,pay,submitted_at").eq("room_key",ROOM).eq("user_id",s.user_id).order("submitted_at",{ascending:false}).limit(30)),
-      query<any[]>(db.from("city_life_ledger").select("request_ref,kind,amount,saved,pocket_balance,vault_balance,created_at").eq("room_key",ROOM).eq("user_id",s.user_id).order("id",{ascending:false}).limit(50)),
+      query<any[]>(db.from("city_life_ledger").select("request_ref,kind,peer_user_id,amount,saved,pocket_balance,vault_balance,created_at").eq("room_key",ROOM).eq("user_id",s.user_id).order("id",{ascending:false}).limit(50)),
       stage>=2?query<any[]>(db.from("city_life_properties").select("*").eq("room_key",ROOM).order("property_id")):Promise.resolve([]),
       stage>=2?query<any[]>(db.from("city_life_offers").select("*").eq("room_key",ROOM).gt("qty",0)):Promise.resolve([]),
       stage>=2?query<any[]>(db.from("city_life_orders").select("*").eq("room_key",ROOM).eq("is_open",true)):Promise.resolve([]),
@@ -206,7 +206,7 @@ async function actLife(s:any,b:any) {
       stage>=3?query<any[]>(db.from("city_life_gardens").select("team,user_id").eq("room_key",ROOM).eq("cycle",cycle)):Promise.resolve([]),
       stage>=2?query<any[]>(db.from("city_life_titles").select("*").eq("room_key",ROOM).or("seller_user_id.eq."+s.user_id+",buyer_user_id.eq."+s.user_id).order("id",{ascending:false}).limit(30)):Promise.resolve([])
     ]);
-    const ids=[...new Set([...propertyRows.map((x:any)=>x.owner_user_id),...propertyRows.map((x:any)=>x.tenant_user_id),...offerRows.map((x:any)=>x.user_id),...orderRows.map((x:any)=>x.customer_user_id),...allUsers.map((x:any)=>x.user_id)].filter(Boolean))];
+    const ids=[...new Set([...propertyRows.map((x:any)=>x.owner_user_id),...propertyRows.map((x:any)=>x.tenant_user_id),...offerRows.map((x:any)=>x.user_id),...orderRows.map((x:any)=>x.customer_user_id),...allUsers.map((x:any)=>x.user_id),...ledger.map((x:any)=>x.peer_user_id)].filter(Boolean))];
     const residents=ids.length?await query<any[]>(db.from("city_residents").select("user_id,resident_no,banned").eq("room_key",ROOM).in("user_id",ids)): [];
     const no=(id:string|null)=>id?residents.find((x:any)=>x.user_id===id)?.resident_no||0:0;
     const myDesign=await mine(s.user_id);
@@ -219,7 +219,7 @@ async function actLife(s:any,b:any) {
     const eligible=allUsers.filter((x:any)=>x.user_id!==s.user_id&&x.state?.trade&&residents.find((r:any)=>r.user_id===x.user_id&&!r.banned)).map((x:any)=>x.resident_no);
     const board=[0,1,2].map(team=>({team,n:gardenRows.filter((x:any)=>x.team===team).length})).filter((x:any)=>x.n>0);
     const planted=gardenRows.some((x:any)=>x.user_id===s.user_id);
-    return {ref,duplicate,now,orders,neighbors,day,age,list:daily.map((v:any)=>v.id),stage,cycle,building,profile:a.state,priceList:[14,6,12,8,15,10,5,3].map((n,i)=>stage>=4?n+((i+day)%3)-1:n),rows:today,linked:false,pocket:a.pocket,vault:a.vault,bought:a.bought,ledger:ledger.map((x:any)=>({ref:x.request_ref,kind:x.kind,amount:x.amount,saved:x.saved,balance:x.pocket_balance,bank:x.vault_balance,at:Date.parse(x.created_at),peer:null})),totals,deals,history:historyRows.map((x:any)=>({pid:x.property_id,kind:x.kind,seller:no(x.seller_user_id),buyer:no(x.buyer_user_id),at:Date.parse(x.created_at),amount:x.amount,ref:x.request_ref})),eligible,offers,board,garden:gardenRows.length,planted,reportLimit:3,realMoney:false};
+    return {ref,duplicate,now,orders,neighbors,day,age,list:daily.map((v:any)=>v.id),stage,cycle,building,profile:a.state,priceList:[14,6,12,8,15,10,5,3].map((n,i)=>stage>=4?n+((i+day)%3)-1:n),rows:today,linked:false,pocket:a.pocket,vault:a.vault,bought:a.bought,ledger:ledger.map((x:any)=>({ref:x.request_ref,kind:x.kind,amount:x.amount,saved:x.saved,balance:x.pocket_balance,bank:x.vault_balance,at:Date.parse(x.created_at),peer:no(x.peer_user_id)})),totals,deals,history:historyRows.map((x:any)=>({pid:x.property_id,kind:x.kind,seller:no(x.seller_user_id),buyer:no(x.buyer_user_id),at:Date.parse(x.created_at),amount:x.amount,ref:x.request_ref})),eligible,offers,board,garden:gardenRows.length,planted,reportLimit:3,realMoney:false};
   };
   if(!b.action||b.action==="state") return await loadView();
   if(b.action==="save"||b.action==="take") {
