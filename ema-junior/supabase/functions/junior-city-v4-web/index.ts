@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
-const RAW = "https://raw.githubusercontent.com/naeem1366-star/Naeem-ai-agent/7da8604463e3023743774f0dcc8fa42ff5efc88e/ema-junior/city-engine-v43-showroom-staged/public/";
+const RAW = "https://raw.githubusercontent.com/naeem1366-star/Naeem-ai-agent/17d0aea64445279d8f2fc602fd494b37dd110aff/ema-junior/city-engine-v43-showroom-staged/public/";
 const BASE = "/functions/v1/junior-city-v4-web";
 const API = "/functions/v1/junior-city-v4-api/v1/";
 const headers = {
