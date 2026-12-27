@@ -1,7 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const RAW = "https://raw.githubusercontent.com/naeem1366-star/Naeem-ai-agent/supabase-v41-integration/ema-junior/city-engine-v41-source/public/";
-const RAW_LIFE = "https://raw.githubusercontent.com/naeem1366-star/Naeem-ai-agent/supabase-v41-integration/supabase/functions/junior-city-v4-web/life-ui.js";
 const BASE = "/functions/v1/junior-city-v4-web";
 const API = "/functions/v1/junior-city-v4-api/v1/";
 const headers = {
@@ -16,14 +15,13 @@ const cache = new Map<string, {at:number, body:Uint8Array, type:string}>();
 async function asset(name:string) {
   const prior=cache.get(name);
   if(prior && Date.now()-prior.at<300000) return prior;
-  const response=await fetch(name==="life-ui.js"?RAW_LIFE:RAW+name,{redirect:"error"});
+  const response=await fetch(RAW+name,{redirect:"error"});
   if(!response.ok) throw new Error("asset_unavailable:"+name);
   let body=new Uint8Array(await response.arrayBuffer());
   let type=name.endsWith(".css")?"text/css; charset=utf-8":name.endsWith(".js")?"text/javascript; charset=utf-8":name.endsWith(".woff2")?"font/woff2":"text/html; charset=utf-8";
   if(name==="index.html") {
     let html=new TextDecoder().decode(body);
     html=html.replace('href="/skin.css"', 'href="'+BASE+'/skin.css"').replace('src="/city.js"', 'src="'+BASE+'/city.js"');
-    html=html.replace("</body>", '<script defer src="'+BASE+'/life-ui.js"></script></body>');
     body=new TextEncoder().encode(html);
   } else if(name==="city.js") {
     let js=new TextDecoder().decode(body);
@@ -40,7 +38,7 @@ Deno.serve(async(req:Request)=>{
   if(req.method==="OPTIONS") return new Response("ok",{headers});
   if(req.method!=="GET"&&req.method!=="HEAD") return new Response("method_not_allowed",{status:405,headers});
   const path=new URL(req.url).pathname;
-  const name=path.endsWith("/skin.css")?"skin.css":path.endsWith("/city.js")?"city.js":path.endsWith("/font.woff2")?"font.woff2":path.endsWith("/life-ui.js")?"life-ui.js":"index.html";
+  const name=path.endsWith("/skin.css")?"skin.css":path.endsWith("/city.js")?"city.js":path.endsWith("/font.woff2")?"font.woff2":"index.html";
   try {
     const file=await asset(name);
     return new Response(req.method==="HEAD"?null:file.body,{headers:{...headers,"Content-Type":file.type}});
