@@ -53,6 +53,9 @@ jobs:
           const oldFirst="if (motorFirst && link.perm.life >= 2) open('motors', true);";
           if (!s.includes(oldFirst)) throw new Error('showroom deep-link permission gate not found');
           s=s.replace(oldFirst,"if (motorFirst && (link.perm.life >= 2 || link.perm.academy)) open('motors', true);");
+          const oldAvatar="if (link.perm.life >= 2) {\n        add(host, 'p', 'info', 'در حال باز کردن گاراژ…');";
+          if (!s.includes(oldAvatar)) throw new Error('avatar garage permission gate not found');
+          s=s.replace(oldAvatar,"if (link.perm.life >= 2 || link.perm.academy) {\n        add(host, 'p', 'info', 'در حال باز کردن گاراژ…');");
           const oldMap="if (id === 'map' && link.perm.life >= 2)";
           if (!s.includes(oldMap)) throw new Error('map showroom link not found');
           s=s.replace(oldMap,"if (id === 'map' && (link.perm.life >= 2 || link.perm.academy))");
@@ -72,9 +75,19 @@ jobs:
           rep("              : fa(m.price) + ' کردیت'","              : 'ویژه · به‌زودی'","catalogue premium label");
           rep("      !current.price ? 'رایگان' : own ? 'در گاراژ' : fa(current.price) + ' کردیت',","      !current.price ? 'رایگان' : own ? 'در گاراژ' : 'ویژه · به‌زودی',","premium price label");
           rep("      canBuy = eligible && data.pocket >= current.price;","      canBuy = eligible && data.purchaseEnabled === true && data.pocket >= current.price;","gate premium purchase");
-          const re=/    \\} else \\{\\n      const need = current\\.price - data\\.pocket;[\\s\\S]*?\\n    \\}/;
-          if (!re.test(s)) throw new Error('legacy credit fallback block not found');
-          s=s.replace(re,"    } else {\\n      tip.textContent = 'این خودرو فعلاً در پیست قابل آزمایش است. دریافت خودروهای ویژه پس از فعال‌شدن اعتبار خلاقیت امکان‌پذیر می‌شود.';\\n    }");
+          const old=`    } else {
+      const need = current.price - data.pocket;
+      if (eligible && link.perm.academy)
+        btn(actions, 'پژوهش برای کردیت', () => open('life', 'daily'), 'mSchool');
+      else btn(actions, 'دیدن بانک', () => open('life', 'bank'), 'mSchool');
+      tip.textContent = eligible
+        ? fa(need) + ' کردیت دیگر لازم داری. تست در پیست رایگان است.'
+        : 'خرید در این حساب بسته است. می‌توانی رایگان تست کنی.';
+    }`;
+          const neu=`    } else {
+      tip.textContent = 'این خودرو فعلاً در پیست قابل آزمایش است. دریافت خودروهای ویژه پس از فعال‌شدن اعتبار خلاقیت امکان‌پذیر می‌شود.';
+    }`;
+          rep(old,neu,"remove legacy credit earning/bank flow");
           fs.writeFileSync(p,s);
           NODE
       - name: Set up Deno
