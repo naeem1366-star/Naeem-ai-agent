@@ -108,16 +108,14 @@ jobs:
         run: |
           set -euo pipefail
           DEST="ema-junior/city-engine-v43-showroom-staged"
-          mkdir -p "$DEST/public" "$DEST/source" "$DEST/supabase/functions/junior-city-v4-api/shared" "$DEST/supabase/functions/junior-city-v4-web"
+          rm -rf "$DEST"
+          mkdir -p "$DEST/public" "$DEST/supabase/functions/junior-city-v4-api/shared" "$DEST/supabase/functions/junior-city-v4-web"
+          rsync -a --exclude=node_modules --exclude=.git "$PKG/" "$DEST/source/"
           cp "$PKG/public/city.js" "$DEST/public/city.js"
           cp "$PKG/public/index.html" "$DEST/public/index.html"
           cp "$PKG/public/skin.css" "$DEST/public/skin.css"
           cp "$PKG/public/font.woff2" "$DEST/public/font.woff2"
           cp "$PKG/public/motors.webp" "$DEST/public/motors.webp"
-          cp -R "$PKG/src" "$DEST/source/src"
-          cp -R "$PKG/shared" "$DEST/source/shared"
-          cp -R "$PKG/server" "$DEST/source/server"
-          cp "$PKG/package.json" "$DEST/source/package.json"
           cp ema-junior/supabase/functions/junior-city-v4-api/index.ts "$DEST/supabase/functions/junior-city-v4-api/index.ts"
           cp ema-junior/supabase/functions/junior-city-v4-api/shared/fleet.js "$DEST/supabase/functions/junior-city-v4-api/shared/fleet.js"
           cp ema-junior/supabase/functions/junior-city-v4-web/index.ts "$DEST/supabase/functions/junior-city-v4-web/index.ts"
@@ -132,7 +130,7 @@ jobs:
           EOF
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$DEST"
+          git add -A "$DEST"
           git commit -m "Stage EMA Junior 4.3 showroom on current 4.2 academy baseline"
           git push origin HEAD:feature/ema-43-showroom-merged
       - name: Upload merged build artifact
