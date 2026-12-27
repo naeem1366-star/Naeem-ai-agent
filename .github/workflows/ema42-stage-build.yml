@@ -1,0 +1,110 @@
+name: EMA Junior 4.2 Academy staging build
+
+on:
+  push:
+    branches:
+      - feature/ema-42-academy-integration
+    paths:
+      - EMA-Junior-Academy-4.2.zip
+      - tools/ema42-stage-patch.py
+      - .github/workflows/ema42-stage-build.yml
+      - ema-junior/supabase/functions/junior-city-v4-api/**
+      - ema-junior/supabase/migrations/**
+
+permissions:
+  contents: write
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout staging branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+
+      - name: Extract and patch 4.2 source
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/academy42"
+          unzip -q EMA-Junior-Academy-4.2.zip -d "$RUNNER_TEMP/academy42"
+          PKG_DIR="$(find "$RUNNER_TEMP/academy42" -name package.json -print -quit | xargs dirname)"
+          test -n "$PKG_DIR"
+          echo "PKG_DIR=$PKG_DIR" >> "$GITHUB_ENV"
+          python tools/ema42-stage-patch.py "$PKG_DIR"
+
+      - name: Install exact dependencies
+        working-directory: ${{ env.PKG_DIR }}
+        run: npm ci --no-audit --no-fund
+
+      - name: Run package tests
+        working-directory: ${{ env.PKG_DIR }}
+        run: npm test
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check the staged Supabase city API
+        run: deno check --no-lock ema-junior/supabase/functions/junior-city-v4-api/index.ts
+
+      - name: Check JavaScript syntax
+        working-directory: ${{ env.PKG_DIR }}
+        shell: bash
+        run: |
+          find src shared server -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -n1 node --check
+          node --check public/city.js
+
+      - name: Build browser assets
+        working-directory: ${{ env.PKG_DIR }}
+        run: npm run build
+
+      - name: Verify academy integration hooks
+        shell: bash
+        run: |
+          grep -Fq 'گوشی پژوهشگر' "$PKG_DIR/public/city.js"
+          grep -Fq 'میز مدیر' "$PKG_DIR/public/city.js"
+          grep -Fq 'academyTab' "$PKG_DIR/public/index.html"
+          grep -Fq 'if(path==="/resume")' ema-junior/supabase/functions/junior-city-v4-api/index.ts
+          grep -Fq 'پاداش اعتباری برای پژوهش فعال نیست' ema-junior/supabase/functions/junior-city-v4-api/index.ts
+          grep -Fq 'city_academy_review' ema-junior/supabase/migrations/20261227000100_city_academy_no_credit_rewards.sql
+
+      - name: Commit isolated staging assets to this branch
+        shell: bash
+        run: |
+          DEST="ema-junior/city-engine-v42-academy-staged/public"
+          mkdir -p "$DEST"
+          cp "$PKG_DIR/public/city.js" "$DEST/city.js"
+          cp "$PKG_DIR/public/index.html" "$DEST/index.html"
+          cp "$PKG_DIR/public/skin.css" "$DEST/skin.css"
+          cp "$PKG_DIR/public/font.woff2" "$DEST/font.woff2"
+          cat > "ema-junior/city-engine-v42-academy-staged/README.md" <<'EOF'
+          # EMA Junior 4.2 Academy staging assets
+
+          Built from EMA-Junior-Academy-4.2.zip after applying tools/ema42-stage-patch.py.
+          This directory is isolated staging output only. It is not served by the live city web function.
+          Automated package tests, JavaScript syntax checks, and browser-asset build must pass before these files are updated.
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ema-junior/city-engine-v42-academy-staged
+          if ! git diff --cached --quiet; then
+            git commit -m "Build EMA Junior 4.2 Academy staging assets"
+            git push origin HEAD:feature/ema-42-academy-integration
+          fi
+
+      - name: Upload staged web assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMA-Junior-4.2-Academy-Staged
+          path: |
+            ${{ env.PKG_DIR }}/public/city.js
+            ${{ env.PKG_DIR }}/public/index.html
+            ${{ env.PKG_DIR }}/public/skin.css
+            ${{ env.PKG_DIR }}/public/font.woff2
+          if-no-files-found: error
+          retention-days: 14

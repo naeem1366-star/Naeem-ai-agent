@@ -1,0 +1,15 @@
+data/
+node_modules/
+*.sqlite*
+.env
+*.log
+*.pid
+.DS_Store
+*.p12
+*.jks
+android/out/
+.env.*
+!.env.example
+*.pem
+*.key
+*.local.json

@@ -1,0 +1,150 @@
+name: EMA Junior 4.3 merge into current 4.2 city
+
+on:
+  push:
+    branches:
+      - feature/ema-43-showroom-merged
+    paths:
+      - .github/workflows/ema43-merge.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/ema-43-showroom-merged
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.1
+      - name: Fetch the verified 4.3 package and upgrade patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin feature/ema-43-showroom-integration
+          mkdir -p "$RUNNER_TEMP/ema43"
+          git show origin/feature/ema-43-showroom-integration:ema-junior/ema43-review/maintenance/EMA-Junior-Academy-4.2.zip > "$RUNNER_TEMP/ema43/EMA-Junior-Academy-4.2.zip"
+          git show origin/feature/ema-43-showroom-integration:ema-junior/ema43-review/maintenance/from-4.2-to-4.3.patch > "$RUNNER_TEMP/ema43/from-4.2-to-4.3.patch"
+          mkdir -p "$RUNNER_TEMP/ema43/base42"
+          unzip -q "$RUNNER_TEMP/ema43/EMA-Junior-Academy-4.2.zip" -d "$RUNNER_TEMP/ema43/base42"
+          PKG="$RUNNER_TEMP/ema43/base42/EMA-Junior-4.2"
+          test -f "$PKG/package.json"
+          cd "$PKG"
+          git apply --check "$RUNNER_TEMP/ema43/from-4.2-to-4.3.patch"
+          git apply "$RUNNER_TEMP/ema43/from-4.2-to-4.3.patch"
+          python "$GITHUB_WORKSPACE/tools/ema43-stage-patch.py" "$PKG"
+          echo "PKG=$PKG" >> "$GITHUB_ENV"
+      - name: Adapt showroom access to the existing academy permission
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const p=process.env.PKG+'/src/ui.js';
+          let s=fs.readFileSync(p,'utf8');
+          const old="if (id === 'motors' && link.perm.life >= 2)";
+          if (!s.includes(old)) throw new Error('showroom permission gate not found');
+          s=s.replace(old,"if (id === 'motors' && (link.perm.life >= 2 || link.perm.academy))");
+          const oldFirst="if (motorFirst && link.perm.life >= 2) open('motors', true);";
+          if (!s.includes(oldFirst)) throw new Error('showroom deep-link permission gate not found');
+          s=s.replace(oldFirst,"if (motorFirst && (link.perm.life >= 2 || link.perm.academy)) open('motors', true);");
+          const oldAvatar="if (link.perm.life >= 2) {\n        add(host, 'p', 'info', 'در حال باز کردن گاراژ…');";
+          if (!s.includes(oldAvatar)) throw new Error('avatar garage permission gate not found');
+          s=s.replace(oldAvatar,"if (link.perm.life >= 2 || link.perm.academy) {\n        add(host, 'p', 'info', 'در حال باز کردن گاراژ…');");
+          const oldFallback="catch(() => display([...new Set(['sport', 'sedan', 'suv', mine().profile.car])]));";
+          if (!s.includes(oldFallback)) throw new Error('fallback vehicle list not found');
+          s=s.replace(oldFallback,"catch(() => display([...new Set(['hatch', 'sport', 'sedan', 'suv', mine().profile.car])]));");
+          const oldMap="if (id === 'map' && link.perm.life >= 2)";
+          if (!s.includes(oldMap)) throw new Error('map showroom link not found');
+          s=s.replace(oldMap,"if (id === 'map' && (link.perm.life >= 2 || link.perm.academy))");
+          fs.writeFileSync(p,s);
+          NODE
+      - name: Keep showroom compatible with academy-only accounts and creator-credit policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const p=process.env.PKG+'/src/showroom.js';
+          let s=fs.readFileSync(p,'utf8');
+          function rep(old,neu,label){const n=s.split(old).length-1;if(n!==1)throw new Error(label+' match count '+n);s=s.replace(old,neu);}
+          rep("  function money() {\n    wallet.textContent = fa(data.pocket) + ' کردیت';\n    $('credits').textContent = fa(data.pocket);\n  }","  function money() {}","remove legacy wallet display");
+          rep("      wallet = add(top, 'button', 'motorWallet');\n      wallet.onclick = () => open('life', 'bank');\n      wallet.ariaLabel = 'بانک و کیف پول';\n","", "remove legacy bank shortcut");
+          rep("              : fa(m.price) + ' کردیت'","              : 'ویژه · به‌زودی'","catalogue premium label");
+          rep("      !current.price ? 'رایگان' : own ? 'در گاراژ' : fa(current.price) + ' کردیت',","      !current.price ? 'رایگان' : own ? 'در گاراژ' : 'ویژه · به‌زودی',","premium price label");
+          rep("      canBuy = eligible && data.pocket >= current.price;","      canBuy = eligible && data.purchaseEnabled === true && data.pocket >= current.price;","gate premium purchase");
+          const start=s.indexOf("    } else {\n      const need = current.price - data.pocket;");
+          if(start<0) throw new Error('legacy credit fallback start not found');
+          const end=s.indexOf("\n    }\n  }\n  function ask()",start);
+          if(end<0) throw new Error('legacy credit fallback end not found');
+          const close=end+"\n    }".length;
+          s=s.slice(0,start)+"    } else {\n      tip.textContent = 'این خودرو فعلاً در پیست قابل آزمایش است. دریافت خودروهای ویژه پس از فعال‌شدن اعتبار خلاقیت امکان‌پذیر می‌شود.';\n    }"+s.slice(close);
+          fs.writeFileSync(p,s);
+          NODE
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check the Supabase garage API
+        run: deno check --no-lock ema-junior/supabase/functions/junior-city-v4-api/index.ts
+      - name: Type-check the Supabase city web bridge
+        run: deno check --no-lock ema-junior/supabase/functions/junior-city-v4-web/index.ts && echo "Web bridge type-check passed"
+      - name: Test and build merged 4.3 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Rebuilding 4.3 staging from the latest API and web bridge commits"
+          cd "$PKG"
+          npm ci --no-audit --no-fund
+          npm test
+          npm run build
+      - name: Stage browser assets and reviewed source
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEST="ema-junior/city-engine-v43-showroom-staged"
+          rm -rf "$DEST"
+          mkdir -p "$DEST/public" "$DEST/supabase/functions/junior-city-v4-api/shared" "$DEST/supabase/functions/junior-city-v4-web"
+          rsync -a --exclude=node_modules --exclude=.git "$PKG/" "$DEST/source/"
+          cp "$PKG/public/city.js" "$DEST/public/city.js"
+          cp "$PKG/public/index.html" "$DEST/public/index.html"
+          cp "$PKG/public/skin.css" "$DEST/public/skin.css"
+          cp "$PKG/public/font.woff2" "$DEST/public/font.woff2"
+          cp "$PKG/public/motors.webp" "$DEST/public/motors.webp"
+          cp ema-junior/supabase/functions/junior-city-v4-api/index.ts "$DEST/supabase/functions/junior-city-v4-api/index.ts"
+          cp ema-junior/supabase/functions/junior-city-v4-api/shared/fleet.js "$DEST/supabase/functions/junior-city-v4-api/shared/fleet.js"
+          cp ema-junior/supabase/functions/junior-city-v4-web/index.ts "$DEST/supabase/functions/junior-city-v4-web/index.ts"
+          cat > "$DEST/README.md" <<'EOF'
+          # EMA Junior 4.3 merged staging
+
+          - `public/`: built browser assets for the 4.3 city.
+          - `source/`: complete 4.3 source, docs and tests. Local Node instructions are in `source/README.md`.
+          - `MOTORS.md`: showroom and vehicle integration notes.
+          - `supabase/`: Postgres-compatible edge-function sources used by the live EMA Junior backend.
+
+          The SQLite backend in `source/server/` is reference/test code only and is not deployed. Four cars are selectable for free; all 14 can be test-driven. Premium purchases remain off until the creator-earned credit wallet is integrated. No family-approval flow or legacy automatic study-credit rewards are enabled.
+          EOF
+          cp "$PKG/docs/MOTORS.md" "$DEST/MOTORS.md"
+          cat > "$DEST/INTEGRATION-STATUS.md" <<'EOF'
+          # EMA Junior 4.3 merged staging build
+
+          Built from the supplied 4.2-to-4.3 patch on top of the current EMA 4.2 source baseline, then re-applied the academy-specific changes (no legacy family approval flow and no legacy automatic study credits).
+          The browser build is isolated from production. The live Supabase/Postgres API includes a session-bound garage handler. Free-car selection is supported; the web bridge also serves the 4.3 motors.webp catalogue image. SQLite motorStore is not deployed.
+          Premium car purchases remain disabled until a creator-earned credit wallet is integrated; all 14 cars can be test-driven in the isolated track. Free cars, garage selection and test-drive track are intended to be available.
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A "$DEST"
+          git commit -m "Stage EMA Junior 4.3 showroom on current 4.2 academy baseline"
+          git push origin HEAD:feature/ema-43-showroom-merged
+      - name: Upload merged build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMA-Junior-4.3-Merged-Staging
+          path: ema-junior/city-engine-v43-showroom-staged
+          retention-days: 14
