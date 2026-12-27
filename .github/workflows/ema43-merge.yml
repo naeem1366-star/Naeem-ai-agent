@@ -98,7 +98,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "Checking the merged 4.3 showroom build and Supabase garage route"
+          echo "Rebuilding 4.3 staging from the latest API and web bridge commits"
           cd "$PKG"
           npm ci --no-audit --no-fund
           npm test
