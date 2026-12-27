@@ -1,0 +1,43 @@
+name: EMA Junior City Engine
+
+on:
+  push:
+    branches: [ema-junior-development]
+    paths:
+      - 'ema-junior/city-engine/**'
+      - '.github/workflows/ema-junior-city.yml'
+  pull_request:
+    paths:
+      - 'ema-junior/city-engine/**'
+      - '.github/workflows/ema-junior-city.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ema-junior-city-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  test-city:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ema-junior/city-engine/package-lock.json
+      - name: Install city dependencies
+        working-directory: ema-junior/city-engine
+        run: npm ci
+      - name: Run city engine tests
+        working-directory: ema-junior/city-engine
+        run: npm test
+      - name: Build browser bundle
+        working-directory: ema-junior/city-engine
+        run: npm run build
+      - name: Build production container
+        working-directory: ema-junior/city-engine
+        run: docker build -t ema-junior-city:ci .

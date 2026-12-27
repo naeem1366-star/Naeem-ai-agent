@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: ema-junior-city
+    branch: ema-junior-development
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./ema-junior/city-engine/Dockerfile
+    dockerContext: ./ema-junior/city-engine
+    healthCheckPath: /
+    autoDeployTrigger: commit
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: 10000
+      - key: IMA_MODE
+        value: app
+      - key: IMA_DB
+        value: /var/data/ima.sqlite
+      - key: IMA_AI_URL
+        value: https://slfvjrekgomgilbbiyed.supabase.co/functions/v1/junior-city-ai
+      - key: IMA_AI_MODEL
+        value: openai/gpt-oss-20b
+      - key: IMA_APP_KEY
+        sync: false
+      - key: IMA_ADMIN_KEY
+        generateValue: true
+    disk:
+      name: ema-junior-city-data
+      mountPath: /var/data
+      sizeGB: 1

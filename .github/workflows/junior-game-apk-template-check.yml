@@ -1,0 +1,39 @@
+name: EMA Junior Game APK Template Check
+on:
+  push:
+    branches: [ema-junior-development]
+    paths:
+      - 'ema-junior/game-apk-template/**'
+      - '.github/workflows/junior-game-apk-template-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile-template:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '20.0'
+          packages: platform-tools
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Create temporary CI signing key
+        run: keytool -genkeypair -keystore ci-game.keystore -alias ema-game -keyalg RSA -keysize 2048 -validity 365 -storepass test-only-password -keypass test-only-password -dname "CN=EMA Junior CI"
+      - name: Compile signed APK wrapper
+        uses: gradle/gradle-build-action@v3
+        env:
+          GAME_PACKAGE_ID: com.ema.junior.game.templatecheck
+          GAME_APP_LABEL: EMA Junior Game Test
+          GAME_VERSION_CODE: '1'
+          GAME_KEYSTORE_FILE: ${{ github.workspace }}/ci-game.keystore
+          GAME_KEYSTORE_PASSWORD: test-only-password
+          GAME_KEY_ALIAS: ema-game
+        with:
+          gradle-version: '8.10.2'
+          arguments: --no-daemon --stacktrace -p ema-junior/game-apk-template assembleRelease
