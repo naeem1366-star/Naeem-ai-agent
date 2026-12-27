@@ -101,7 +101,7 @@ const $=id=>document.getElementById(id);
 function say(message,error=false){$("status").textContent=message;$("status").style.color=error?"#ffb4a8":"#a9d8d1"}
 if(!window.supabase?.createClient){say("سامانهٔ ورود بارگذاری نشد. اینترنت را بررسی و صفحه را دوباره باز کن.",true);throw new Error("Supabase client library unavailable")}
 const sb=window.supabase.createClient(CITY_SUPABASE_URL,CITY_SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-const REDIRECT_URL="https://emaplatform.ir/city";
+const REDIRECT_URL=location.origin+location.pathname;
 let authMode="login",pendingEmail="",busy=false;
 function setBusy(value){busy=value;$("loginBtn").disabled=value;$("signupBtn").disabled=value;$("resendVerificationBtn").disabled=value}
 function setMode(mode){
@@ -111,7 +111,7 @@ function setMode(mode){
  $("password").required=mode!=="verify";
  $("loginBtn").textContent=mode==="signup"?"ساخت حساب":"ورود";
  $("loginBtn").style.display=mode==="verify"?"none":"block";
- $("signupBtn").textContent=mode==="signup"?"بازگشت به ورود":"ساخت حساب جدید";
+ $("signupBtn").textContent=mode==="signup"||mode==="verify"?"بازگشت به ورود":"ساخت حساب جدید";
  $("authModeNote").textContent=mode==="signup"?"برای ساخت حساب، فقط ایمیل و رمز عبور لازم است.":mode==="verify"?"لینک تأیید به ایمیلت ارسال می‌شود؛ صندوق ورودی و هرزنامه را بررسی کن.":"برای ورود، ایمیل و رمز عبور را وارد کن.";
  $("password").autocomplete=mode==="signup"?"new-password":"current-password";
 }
@@ -146,7 +146,7 @@ async function createAccount(){
   if(error)throw error;
   pendingEmail=email;
   if(data.session&&data.user?.email_confirmed_at){await enterCity(data.session);return}
-  setMode("verify");
+  setMode("verify");setBusy(false);
   say("درخواست ساخت حساب ثبت شد. ایمیل تأیید را باز کن و روی لینک آن بزن؛ بعد از تأیید به همین صفحه برمی‌گردی.");
  }catch(e){say(friendlyAuthError(e),true);setBusy(false)}
 }
