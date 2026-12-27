@@ -50,6 +50,9 @@ jobs:
           const old="if (id === 'motors' && link.perm.life >= 2)";
           if (!s.includes(old)) throw new Error('showroom permission gate not found');
           s=s.replace(old,"if (id === 'motors' && (link.perm.life >= 2 || link.perm.academy))");
+          const oldFirst="if (motorFirst && link.perm.life >= 2) open('motors', true);";
+          if (!s.includes(oldFirst)) throw new Error('showroom deep-link permission gate not found');
+          s=s.replace(oldFirst,"if (motorFirst && (link.perm.life >= 2 || link.perm.academy)) open('motors', true);");
           const oldMap="if (id === 'map' && link.perm.life >= 2)";
           if (!s.includes(oldMap)) throw new Error('map showroom link not found');
           s=s.replace(oldMap,"if (id === 'map' && (link.perm.life >= 2 || link.perm.academy))");
