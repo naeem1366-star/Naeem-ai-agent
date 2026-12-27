@@ -53,6 +53,8 @@ async function asset(name:string) {
   } else if(name==="city.js") {
     let js=new TextDecoder().decode(body);
     js=js.replaceAll('fetch("/v1/', 'fetch("'+API);
+    js=js.replace('f||gt(s,"خروج از شهر",t.logout,"secondary")', 'f||gt(s,"خروج از حساب",t.logout,"secondary"),gt(s,"شروع از صفر",()=>{const c=ge(s,"div","accountResetConfirm");ge(c,"p","info","پیشرفت شهر، زمین شخصی و راهنمای زندگی این حساب از ابتدا شروع می‌شود. موجودی کیف، خریدها و شهروند دیگر دست‌نخورده می‌مانند.");gt(c,"بله، شروع از صفر",t.reset,"danger");gt(c,"انصراف",()=>c.remove(),"soft")},"secondary")');
+    js=js.replace('logout:async()=>{await e.call("logout"),sessionStorage.removeItem("ima.session"),location.replace("/")}})', 'logout:async()=>{await e.call("logout"),sessionStorage.removeItem("ima.session"),location.replace("/")},reset:async()=>{try{await e.change("reset",{});n.sync();m();Mn("پیشرفت شخصی از ابتدا شروع شد.")}catch(k){Xc(k)}}})');
     body=new TextEncoder().encode(js);
   } else if(name==="skin.css") {
     let css=new TextDecoder().decode(body);
