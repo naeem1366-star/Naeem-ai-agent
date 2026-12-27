@@ -104,7 +104,7 @@ $("signupBtn").addEventListener("click",async()=>{
   else say("حساب ساخته شد. ایمیل تأیید را باز کن و لینک را بزن؛ بعد از تأیید، به همین صفحه برگرد و وارد شو.");
  }catch(e){say(e.message||"ساخت حساب انجام نشد.",true);$("loginBtn").disabled=false;$("signupBtn").disabled=false}
 });
-(async()=>{try{const {data:{session}}=await sb.auth.getSession();if(session)await enterCity(session)}catch(e){say("برای ورود، ایمیل و رمز عبور را وارد کن.",true)}})();
+(async()=>{try{const {data:{session}}=await sb.auth.getSession();if(session?.user?.email){$("email").value=session.user.email;say("حساب قبلاً وارد شده است؛ برای رفتن به شهر، دکمهٔ ورود را بزن.")}else say("برای ورود، ایمیل و رمز عبور را وارد کن.")}catch(e){say("برای ورود، ایمیل و رمز عبور را وارد کن.")}})();
 </script>
 
 </body></html>
