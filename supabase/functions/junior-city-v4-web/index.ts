@@ -1,19 +1,20 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
-const RAW = "https://raw.githubusercontent.com/naeem1366-star/Naeem-ai-agent/110ee07d25b09e96bdb31080ca3b61f0796ed22e/ema-junior/city-engine-v41-source/public/";
+const RAW = "https://raw.githubusercontent.com/naeem1366-star/Naeem-ai-agent/df03f543548458001e0415db61cfe5163261b0f3/ema-junior/city-engine-v41-source/public/";
 const BASE = "/functions/v1/junior-city-v4-web";
 const API = "/functions/v1/junior-city-v4-api/v1/";
 const headers = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-  "Cache-Control": "public, max-age=300",
+  "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
 };
 const cache = new Map<string, {at:number, body:Uint8Array, type:string}>();
 async function asset(name:string) {
-  const prior=cache.get(name);
+  const cacheKey=RAW+name;
+  const prior=cache.get(cacheKey);
   if(prior && Date.now()-prior.at<300000) return prior;
   const response=await fetch(RAW+name,{redirect:"error"});
   if(!response.ok) throw new Error("asset_unavailable:"+name);
@@ -21,7 +22,7 @@ async function asset(name:string) {
   let type=name.endsWith(".css")?"text/css; charset=utf-8":name.endsWith(".js")?"text/javascript; charset=utf-8":name.endsWith(".woff2")?"font/woff2":"text/html; charset=utf-8";
   if(name==="index.html") {
     let html=new TextDecoder().decode(body);
-    html=html.replace('href="/skin.css"', 'href="'+BASE+'/skin.css"').replace('src="/city.js"', 'src="'+BASE+'/city.js"');
+    html=html.replace('href="/skin.css"', 'href="'+BASE+'/skin.css?v=14"').replace('src="/city.js"', 'src="'+BASE+'/city.js?v=14"');
     body=new TextEncoder().encode(html);
   } else if(name==="city.js") {
     let js=new TextDecoder().decode(body);
@@ -32,7 +33,7 @@ async function asset(name:string) {
     css=css.replaceAll("url(/font.woff2)", "url("+BASE+"/font.woff2)");
     body=new TextEncoder().encode(css);
   }
-  const value={at:Date.now(),body,type}; cache.set(name,value); return value;
+  const value={at:Date.now(),body,type}; cache.set(cacheKey,value); return value;
 }
 Deno.serve(async(req:Request)=>{
   if(req.method==="OPTIONS") return new Response("ok",{headers});
