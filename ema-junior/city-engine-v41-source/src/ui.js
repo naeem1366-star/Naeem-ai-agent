@@ -1,4 +1,4 @@
-import { pass, familyPortal } from './pass.js';
+import { pass } from './pass.js';
 import { landmarks } from '../shared/city.js';
 import { sites } from '../shared/district.js';
 import { expedition, confetti } from './expedition.js';
@@ -48,8 +48,6 @@ function cover(t) {
   $('retry').onclick = () => location.reload();
 }
 async function main() {
-  const guardian = new URLSearchParams(location.hash.slice(1)).get('family');
-  if (guardian) return familyPortal(guardian);
   const link = await connect();
   if (link.perm.life) landmarks.push(...(link.perm.life === 1 ? sites.slice(0, 1) : sites));
   let life;
