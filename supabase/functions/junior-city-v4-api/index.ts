@@ -5,7 +5,7 @@ import { check, number, shape, looks, transform } from "./server/rules.mjs";
 import { planner } from "./server/planner.mjs";
 import { fresh as freshField, evolve as evolveField, kick as kickField, onPitch } from "./shared/field.js";
 import { trails, seals, festivalAt, inRange, blankLog } from "./shared/trails.js";
-import { tasks, dayOf } from "./shared/life.js";
+import { tasks, dayOf, coords } from "./shared/life.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SECRET_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -130,6 +130,19 @@ async function getSession(raw: string) {
 }
 
 const LIFE_DEFAULT = {intro:0,notify:true,interest:0,rank:2,finish:0,theme:0,slots:[0,1,null,null,null,null],bag:[0,0,0,0,0,0,1,1],shop:1,helper:false,sales:0,skills:{},real:[0,0,0,0,0],team:0,help:0,work:null,trade:false,showRoom:false};
+
+const LIFE_JOBS:any = {
+  post:{x:-10,z:-5,correct:2,product:2},
+  garden:{x:-10,z:-4,correct:0,product:1},
+  clinic:{x:-10,z:-3,correct:1,product:4},
+  school:{x:-10,z:-2,correct:2,product:4},
+  lab:{x:-10,z:-1,correct:1,product:3},
+  cafe:{x:-10,z:0,correct:0,product:1},
+  art:{x:-10,z:1,correct:2,product:5},
+  garage:{x:-10,z:2,correct:0,product:3},
+  fire:{x:-10,z:4,correct:2,product:3}
+};
+
 async function lifeAccount(userId:string, residentNo:number) {
   let row=await query<any>(db.from("city_life_users").select("*").eq("room_key",ROOM).eq("user_id",userId).maybeSingle());
   if(!row) {
@@ -174,6 +187,56 @@ async function actLife(s:any,b:any) {
     const moved=await db.rpc("city_life_bank_move",{p_room:ROOM,p_user:s.user_id,p_request_ref:ref,p_kind:b.action,p_amount:amount});
     if(moved.error) { const msg=String(moved.error.message||""); if(msg.includes("insufficient_pocket")) check(false,"موجودی کیف کافی نیست.",409); if(msg.includes("insufficient_vault")) check(false,"موجودی پس‌انداز کافی نیست.",409); throw new Error("city_life_bank_failed"); }
     a=await lifeAccount(s.user_id,s.id);
+
+  } else if(b.action==="begin") {
+    shape(d,["job"]);
+    const job=LIFE_JOBS[d.job];
+    check(job,"این شغل در دسترس نیست.",404);
+    check(!a.state.work,"اول کار قبلی را تمام یا لغو کن.",409);
+    const shifts=a.state.lastDay===day?Number(a.state.shifts||0):0;
+    check(shifts<3,"برای امروز سه کار کافی است.",429);
+    const next={...a.state,work:{job:d.job,step:0,at:now}};
+    const changed=await query<any[]>(db.from("city_life_users").update({state:next,version:a.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).eq("version",a.version).select("user_id"));
+    check(changed.length===1,"وضعیت شغلت هم‌زمان تغییر کرد؛ دوباره تلاش کن.",409);
+    a={...a,state:next,version:a.version+1};
+  } else if(b.action==="checkpoint") {
+    shape(d,["step","x","z"]);
+    const work=a.state.work, job=work&&LIFE_JOBS[work.job];
+    check(work&&job,"اول یک شغل انتخاب کن.");
+    const step=number(d.step,0,2);
+    check(work.step===step,"مرحله عوض شده است.",409);
+    const offset=coords[step];
+    const targetX=job.x*46+offset[0], targetZ=job.z*46+offset[1];
+    check(Number.isFinite(s.pos?.x)&&Number.isFinite(s.pos?.z)&&Math.hypot(s.pos.x-targetX,s.pos.z-targetZ)<=2.6,"به حلقهٔ فیروزه‌ای نزدیک‌تر شو.");
+    check(now-work.at>=600,"کمی صبر کن.",429);
+    const next={...a.state,work:{...work,step:step+1,at:now}};
+    const changed=await query<any[]>(db.from("city_life_users").update({state:next,version:a.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).eq("version",a.version).select("user_id"));
+    check(changed.length===1,"مرحله هم‌زمان تغییر کرد؛ دوباره تلاش کن.",409);
+    a={...a,state:next,version:a.version+1};
+  } else if(b.action==="answer") {
+    shape(d,["answer"]);
+    const work=a.state.work, job=work&&LIFE_JOBS[work.job];
+    check(work&&job&&work.step===3,"اول سه مرحلهٔ شغل را کامل کن.");
+    const answer=number(d.answer,0,2);
+    check(answer===job.correct,"پاسخ درست نبود؛ یک بار دیگر فکر کن.");
+    check(typeof b.key==="string"&&/^[a-zA-Z0-9_-]{16,80}$/.test(b.key),"شناسهٔ درخواست معتبر نیست.");
+    const shifts=a.state.lastDay===day?Number(a.state.shifts||0):0;
+    check(shifts<3,"برای امروز سه کار کافی است.",429);
+    const skill=Number(a.state.skills?.[work.job]||0);
+    const amount=12+Math.min(6,Math.floor(skill/2)*2);
+    const bag=Array.isArray(a.state.bag)?[...a.state.bag]:[0,0,0,0,0,0,1,1];
+    bag[job.product]=Number(bag[job.product]||0)+1;
+    const next={...a.state,work:null,bag,skills:{...(a.state.skills||{}),[work.job]:skill+1},lastDay:day,shifts:shifts+1};
+    const paid=await db.rpc("city_life_job_finish",{p_room:ROOM,p_user:s.user_id,p_request_ref:"job:"+s.user_id+":"+b.key,p_job_key:work.job,p_amount:amount,p_state:next});
+    if(paid.error){const msg=String(paid.error.message||"");if(msg.includes("city_life_wallet_limit"))check(false,"کیف پول به سقف مجاز رسیده است.",409);throw new Error("city_life_job_payout_failed");}
+    a=await lifeAccount(s.user_id,s.id);
+  } else if(b.action==="quit") {
+    shape(d,[]);
+    check(a.state.work,"کار فعالی برای لغو نداری.",409);
+    const next={...a.state,work:null};
+    const changed=await query<any[]>(db.from("city_life_users").update({state:next,version:a.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).eq("version",a.version).select("user_id"));
+    check(changed.length===1,"وضعیت شغلت هم‌زمان تغییر کرد؛ دوباره تلاش کن.",409);
+    a={...a,state:next,version:a.version+1};
   } else if(b.action==="report") {
     shape(d,["task","report","day"]);
     check(day===d.day && daily.some((v:any)=>v.id===d.task),"فهرست امروز عوض شده است.",409);
