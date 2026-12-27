@@ -74,6 +74,5 @@ jobs:
             ${{ env.PKG_DIR }}/public/index.html
             ${{ env.PKG_DIR }}/public/skin.css
             ${{ env.PKG_DIR }}/public/font.woff2
-            ${{ env.PKG_DIR }}/docs/EMA42-INTEGRATION.md
           if-no-files-found: error
           retention-days: 14
