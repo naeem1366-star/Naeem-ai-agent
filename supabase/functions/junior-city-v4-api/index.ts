@@ -424,6 +424,17 @@ async function api(path:string,b:any,auth:string,peer:string) {
   }
   const {s,r}=await getSession(auth);
   await hit("req:"+s.user_id,750);
+  if(path==="/reset") {
+    await hit("reset:"+s.user_id,2,60);
+    const look=profile(s.id), design=starter(s.id), c=center(s.id);
+    const position={x:c.x+0.5,z:c.z+6,y:0,a:0,car:false,speed:0};
+    await query(db.rpc("city_player_reset",{
+      p_room:ROOM,p_user:s.user_id,p_look:look,p_design:design,
+      p_journey:blankLog(),p_life_state:{...LIFE_DEFAULT,trade:true},p_position:position
+    }));
+    await bump();
+    return await snapshot({...s,pos:position},-1);
+  }
   if(path==="/logout") { await query(db.from("city_sessions").delete().eq("token_hash",await hash(auth))); return {ok:true}; }
   if(path==="/life") { await hit("life:"+s.user_id,90); return await actLife(s,b); }
   if(path==="/sync") {
