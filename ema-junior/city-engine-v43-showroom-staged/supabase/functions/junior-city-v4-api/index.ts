@@ -543,7 +543,7 @@ async function api(path:string,b:any,auth:string,peer:string) {
   if(path==="/garage") {
     await hit("garage:"+s.user_id,30);
     const access=await permissions(s);
-    check(access.academy || access.life>=2,"نمایشگاه برای این حساب فعال نیست.",403);
+    // Any authenticated city resident may use the showroom; the endpoint still restricts selection to free cars and approved paint finishes.
     const garageState=async()=>{
       const current=await resident(s.user_id), look=current.look||{};
       const car=freeCars.includes(look.car)?look.car:"sport";
