@@ -75,6 +75,20 @@ async function issue(userId:string, opts:any) {
   await query(db.from("city_sessions").insert({token_hash:tokenHash,room_key:ROOM,user_id:userId,resident_no:r.resident_no,can_build:opts.build,can_chat:opts.chat,allow_ai:opts.ai,position,last_seen:new Date().toISOString(),expires_at:new Date(Date.now()+4*3600*1000).toISOString()}));
   return {token:raw,user_id:userId,id:r.resident_no,room:ROOM,can_build:opts.build,can_chat:opts.chat,allow_ai:opts.ai,pos:position};
 }
+async function journeyRow(userId:string) {
+  let row=await query<any>(db.from("city_journey_state").select("*").eq("room_key",ROOM).eq("user_id",userId).maybeSingle());
+  if(!row) {
+    const body=blankLog();
+    const ins=await db.from("city_journey_state").insert({room_key:ROOM,user_id:userId,body,race:null,version:0});
+    if(ins.error && ins.error.code!=="23505") throw new Error("journey_state_create_failed");
+    row=await query<any>(db.from("city_journey_state").select("*").eq("room_key",ROOM).eq("user_id",userId).single());
+  }
+  return row;
+}
+async function init(s:any) {
+  const journey=await journeyRow(s.user_id);
+  return {token:s.token,book:journey.body,mode:"app",...await snapshot(s,-1)};
+}
 
 async function mine(userId: string) {
   const r = await resident(userId);
