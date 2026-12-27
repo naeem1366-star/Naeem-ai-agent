@@ -29,14 +29,6 @@ Deno.serve(async (req: Request) => {
   });
   const { data: { user }, error: authError } = await userClient.auth.getUser();
   if (authError || !user || !user.email_confirmed_at) return reply({ error: "verified_email_required" }, 401);
-  const admin = createClient(supabaseUrl, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data: profile, error: profileError } = await admin
-    .from("profiles").select("id, account_status").eq("id", user.id).maybeSingle();
-  if (profileError) return reply({ error: "account_check_failed" }, 500);
-  if (!profile) return reply({ error: "profile_setup_required" }, 403);
-  if (profile.account_status !== "active") return reply({ error: "account_restricted" }, 403);
   try {
     const response = await fetch(supabaseUrl + "/functions/v1/junior-city-v4-api/v1/launch", {
       method: "POST",
