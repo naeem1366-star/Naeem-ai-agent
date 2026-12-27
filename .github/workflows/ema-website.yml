@@ -81,7 +81,25 @@ jobs:
           }
           if (!city.includes('sb.auth.signUp') || !city.includes('sb.auth.resend') || !city.includes('emailRedirectTo')) throw new Error('Missing email signup or verification flow');
           if (city.includes('birth_year') || city.includes('guardian_approval_required')) throw new Error('Signup page must not collect age or require family approval');
-          console.log('EMA web and city auth JavaScript validation passed.');
+          const appCity = fs.readFileSync('website/city.html', 'utf8');
+          const appCityScripts = [];
+          let appCityRest = appCity;
+          while (appCityRest.includes('<script')) {
+            const start = appCityRest.indexOf('<script');
+            const openEnd = appCityRest.indexOf('>', start);
+            const close = appCityRest.indexOf('</script>', openEnd);
+            if (openEnd < 0 || close < 0) throw new Error('Malformed script tag in website/city.html');
+            if (!appCityRest.slice(start, openEnd + 1).includes('src=')) appCityScripts.push(appCityRest.slice(openEnd + 1, close));
+            appCityRest = appCityRest.slice(close + 9);
+          }
+          if (appCityScripts.length !== 1) throw new Error('Expected one inline city page auth script');
+          new vm.Script(appCityScripts[0], { filename: 'website/city.html inline auth script' });
+          for (const id of ['cityForm', 'email', 'password', 'loginBtn', 'signupBtn', 'verificationActions', 'resendVerificationBtn', 'backToLoginBtn']) {
+            if (!appCity.includes('id="' + id + '"')) throw new Error('Missing app city auth control: ' + id);
+          }
+          if (!appCity.includes('sb.auth.signUp') || !appCity.includes('sb.auth.resend') || !appCity.includes('emailRedirectTo')) throw new Error('Missing app city signup or email verification flow');
+          if (appCity.includes('birth_year') || appCity.includes('guardian_approval_required')) throw new Error('App city signup must not collect age or require family approval');
+          console.log('EMA web, city login and signup JavaScript validation passed.');
           NODE
       - uses: actions/configure-pages@v5
         with:
