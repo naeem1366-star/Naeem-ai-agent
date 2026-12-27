@@ -159,19 +159,20 @@ async function actLife(s:any,b:any) {
   if(!b.action || b.action==="state") {
     const [today,ledger]=await Promise.all([
       query<any[]>(db.from("city_life_reports").select("day,task,report,decision,reply,pay,submitted_at").eq("room_key",ROOM).eq("user_id",s.user_id).eq("day",day)),
-      query<any[]>(db.from("city_life_ledger").select("kind,amount,saved,pocket_balance,vault_balance,created_at").eq("room_key",ROOM).eq("user_id",s.user_id).order("id",{ascending:false}).limit(50))
+      query<any[]>(db.from("city_life_ledger").select("request_ref,kind,amount,saved,pocket_balance,vault_balance,created_at").eq("room_key",ROOM).eq("user_id",s.user_id).order("id",{ascending:false}).limit(50))
     ]);
     const m=await mine(s.user_id);
     const building=m.bp.items.some((o:any)=>["house","villa","tower","castle","cafe","shop","hospital","school","library"].includes(o.kind));
     const totals={income:ledger.reduce((n:any,x:any)=>n+Math.max(x.amount+x.saved,0),0),cost:ledger.reduce((n:any,x:any)=>n+Math.max(-x.amount-x.saved,0),0)};
-    return {ref:"",duplicate:false,now,orders:[],neighbors:[],day,age,list:daily.map((v:any)=>v.id),stage:cfg.stage,cycle:0,building,profile:a.state,priceList:[],rows:today,linked:false,pocket:a.pocket,vault:a.vault,bought:a.bought,ledger,totals,deals:[],history:[],eligible:[],offers:[],board:[],garden:0,planted:false,reportLimit:3,realMoney:false};
+    return {ref:"",duplicate:false,now,orders:[],neighbors:[],day,age,list:daily.map((v:any)=>v.id),stage:cfg.stage,cycle:0,building,profile:a.state,priceList:[],rows:today,linked:false,pocket:a.pocket,vault:a.vault,bought:a.bought,ledger:ledger.map((x:any)=>({ref:x.request_ref,kind:x.kind,amount:x.amount,saved:x.saved,balance:x.pocket_balance,bank:x.vault_balance,at:Date.parse(x.created_at),peer:null})),totals,deals:[],history:[],eligible:[],offers:[],board:[],garden:0,planted:false,reportLimit:3,realMoney:false};
   }
   if(b.action==="save" || b.action==="take") {
     shape(d,["amount"]);
     const amount=number(d.amount,1,10000);
     check(typeof b.key==="string" && /^[a-zA-Z0-9_-]{16,80}$/.test(b.key),"شناسهٔ درخواست معتبر نیست.");
     const ref="life:"+s.user_id+":"+b.key;
-    const moved=await query<any>(db.rpc("city_life_bank_move",{p_room:ROOM,p_user:s.user_id,p_request_ref:ref,p_kind:b.action,p_amount:amount}));
+    const moved=await db.rpc("city_life_bank_move",{p_room:ROOM,p_user:s.user_id,p_request_ref:ref,p_kind:b.action,p_amount:amount});
+    if(moved.error) { const msg=String(moved.error.message||""); if(msg.includes("insufficient_pocket")) check(false,"موجودی کیف کافی نیست.",409); if(msg.includes("insufficient_vault")) check(false,"موجودی پس‌انداز کافی نیست.",409); throw new Error("city_life_bank_failed"); }
     a=await lifeAccount(s.user_id,s.id);
   } else if(b.action==="report") {
     shape(d,["task","report","day"]);
