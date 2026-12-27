@@ -17,7 +17,7 @@ rep("src/ui.js", "    if (id === 'life') {\n      life?.show(arg);\n      resetF
 rep("src/ui.js", "    interact() {\n      if (!life?.interact()) journey?.interact();\n    },", "    interact() {\n      const here = site(w.S.place);\n      if (link.perm.academy && here && ['school', 'university'].includes(here.key)) {\n        open('academy', here.key === 'university' ? 'shelf' : 'daily');\n        return;\n      }\n      if (!life?.interact()) journey?.interact();\n    },", "academy building interaction")
 rep("src/ui.js", "  if (link.perm.life) life = pass(w, link, { host, open, close, toast, travel, allowTravel, confetti });", "  if (link.perm.life && !link.perm.academy)\n    life = pass(w, link, { host, open, close, toast, travel, allowTravel, confetti });", "disable legacy life wallet")
 rep("src/ui.js", "  for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => open(b.dataset.open);", "  for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => open(b.dataset.open);\n  if (link.perm.academy) {\n    $('academyTab').hidden = false;\n    $('academyTab').onclick = () => open('academy', 'daily');\n  }", "academy button")
-rep("src/ui.js", "  if (link.perm.academy && openSchool) open('life', 'daily');", "  if (link.perm.academy && openSchool) open('academy', 'daily');", "academy deep link")
+rep("src/ui.js", "  else if (link.perm.academy && openSchool) open('life', 'daily');", "  else if (link.perm.academy && openSchool) open('academy', 'daily');", "academy deep link")
 
 write("src/academy.js", """import { phone } from './phone.js';
 export function academy(root, link, { toast, travel }) {
