@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080d1b"><title>ورود به شهر ایما</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 0%,#3455a044,transparent 50%),linear-gradient(180deg,#080d1b,#10182a);color:#f4f7ff;font-family:Vazirmatn,system-ui,sans-serif}
+.card{width:min(100%,440px);padding:30px;border:1px solid #ffffff20;border-radius:26px;background:#101a2deF;box-shadow:0 28px 90px #0008}
+.brand{font-size:12px;letter-spacing:5px;color:#8ce9dc;text-align:center}.orb{width:74px;height:74px;margin:0 auto 15px;border-radius:50%;background:radial-gradient(circle at 30% 23%,#fff 0%,#a7fff0 10%,#59d9d4 28%,#4a68c9 58%,#161d49 82%,#080d1b 100%);box-shadow:0 0 42px #6fe8df77}
+h1{text-align:center;font-size:25px;margin:7px 0}.sub{text-align:center;color:#aebbd2;font-size:13px;line-height:2;margin:0 0 22px}
+label{display:block;color:#cbd6e8;font-size:12px;margin:12px 0 6px}input{width:100%;height:48px;border-radius:12px;border:1px solid #ffffff24;background:#080f1d;color:white;padding:0 13px;font:inherit;direction:ltr;text-align:left;outline:none}input:focus{border-color:#78e6d6}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}button{height:48px;border:0;border-radius:12px;font:700 13px Vazirmatn,system-ui;cursor:pointer}.primary{background:linear-gradient(110deg,#8ce9dc,#93b6ff);color:#071524}.secondary{background:#ffffff0b;border:1px solid #ffffff25;color:#eaf1ff}.status{min-height:44px;margin:14px 0 0;color:#a9d8d1;font-size:12px;line-height:1.9;text-align:center}.back{display:block;text-align:center;color:#9eb0ca;font-size:12px;margin-top:12px}.note{font-size:11px;color:#8492ac;text-align:center;line-height:1.9;margin-top:18px}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<main class="card">
+<div class="orb"></div><div class="brand">EMA · CITY</div>
+<h1>ورود به شهر ایما</h1>
+<p class="sub">مستقیم وارد شهر سه‌بعدی شو؛ بدون باز کردن اپلیکیشن ایما جونیور.</p>
+<form id="cityForm">
+<label for="email">ایمیل حساب شهر</label><input id="email" type="email" autocomplete="username" required placeholder="name@example.com">
+<label for="password">رمز عبور</label><input id="password" type="password" autocomplete="current-password" minlength="8" required placeholder="حداقل ۸ کاراکتر">
+<div class="actions"><button class="primary" id="loginBtn" type="submit">ورود و رفتن به شهر</button><button class="secondary" id="signupBtn" type="button">ساخت حساب شهر</button></div>
+</form>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<a class="back" href="index.html">بازگشت به سایت ایما</a>
+<p class="note">حساب این صفحه برای ورود به خود شهر استفاده می‌شود. پس از تأیید ایمیل، ورود مستقیم فعال خواهد شد.</p>
+</main>
+<script>
+const CITY_SUPABASE_URL="https://slfvjrekgomgilbbiyed.supabase.co";
+const CITY_SUPABASE_KEY="sb_publishable_iIcseg4lJ876pwpixiRVsQ_RazqY8Cp";
+const sb=window.supabase.createClient(CITY_SUPABASE_URL,CITY_SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const $=id=>document.getElementById(id);
+function say(message,error=false){$("status").textContent=message;$("status").style.color=error?"#ffb4a8":"#a9d8d1"}
+async function enterCity(session){
+ if(!session?.access_token){say("نشست ورود پیدا نشد؛ دوباره وارد شو.",true);return}
+ $("loginBtn").disabled=true;$("signupBtn").disabled=true;say("ورود تأیید شد؛ در حال آماده‌سازی شهر…");
+ try{
+  const response=await fetch(CITY_SUPABASE_URL+"/functions/v1/junior-city-launch",{method:"POST",headers:{apikey:CITY_SUPABASE_KEY,Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:"{}"});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error==="verified_email_required"?"ابتدا ایمیل حساب را از طریق پیامی که برایت فرستاده شده تأیید کن.":data.error==="city_unavailable"?"سرور شهر فعلاً پاسخ نمی‌دهد؛ کمی بعد دوباره تلاش کن.":data.error||"ورود به شهر ناموفق بود.");
+  if(!data.url)throw new Error("نشانی ورود شهر دریافت نشد.");
+  say("شهر آماده است؛ در حال انتقال…");location.replace(data.url);
+ }catch(e){say(e.message||"ارتباط با شهر برقرار نشد.",true);$("loginBtn").disabled=false;$("signupBtn").disabled=false}
+}
+$("cityForm").addEventListener("submit",async e=>{
+ e.preventDefault();const email=$("email").value.trim(),password=$("password").value;
+ $("loginBtn").disabled=true;$("signupBtn").disabled=true;say("در حال بررسی حساب…");
+ try{const {data,error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;await enterCity(data.session)}
+ catch(e){say(e.message||"ورود ناموفق بود.",true);$("loginBtn").disabled=false;$("signupBtn").disabled=false}
+});
+$("signupBtn").addEventListener("click",async()=>{
+ const email=$("email").value.trim(),password=$("password").value;
+ if(!email||password.length<8){say("ایمیل معتبر و رمز حداقل ۸ کاراکتری وارد کن.",true);return}
+ $("loginBtn").disabled=true;$("signupBtn").disabled=true;say("در حال ساخت حساب شهر…");
+ try{
+  const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});
+  if(error)throw error;
+  if(data.session)await enterCity(data.session);
+  else say("حساب ساخته شد. ایمیل تأیید را باز کن و لینک را بزن؛ بعد از تأیید، به همین صفحه برگرد و وارد شو.");
+ }catch(e){say(e.message||"ساخت حساب انجام نشد.",true);$("loginBtn").disabled=false;$("signupBtn").disabled=false}
+});
+(async()=>{try{const {data:{session}}=await sb.auth.getSession();if(session)await enterCity(session)}catch(e){say("برای ورود، ایمیل و رمز عبور را وارد کن.",true)}})();
+</script>
+</body></html>
