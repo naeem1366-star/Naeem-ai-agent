@@ -148,7 +148,7 @@ export function pages(screen, c) {
       action('ببین', () => go('daily'), r, 'soft');
     }
     const list = box(root, 'passGrid');
-    card(list, '🌤️', 'امروز', fa(dailyEarn) + ' کردیت گرفته‌ای', 'daily');
+    card(list, '🌤️', 'تمرین امروز', fa(today.length) + ' از ۳ تمرین ثبت‌شده', 'daily');
     card(list, '🏡', 'خانهٔ من', u.finish ? 'در حال ارتقا' : levels[v.building ? u.rank : 1], 'home');
     card(list, '🏦', 'بانک', fa(v.vault) + ' پس‌انداز', 'bank');
     card(list, '🗺️', 'محله‌ها', stage > 1 ? 'خیابان سپیدار' : 'بانک سپیدار', 'places');
