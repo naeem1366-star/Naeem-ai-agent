@@ -154,7 +154,7 @@ Deno.serve(async(req:Request)=>{
   const name=path.endsWith("/skin.css")?"skin.css":path.endsWith("/city.js")?"city.js":path.endsWith("/font.woff2")?"font.woff2":path.endsWith("/motors.webp")?"motors.webp":"index.html";
   try {
     const file=await asset(name);
-    const responseHeaders=new Headers(headers); responseHeaders.set("content-type",name==="index.html"?"text/html; charset=utf-8":file.type); responseHeaders.set("content-disposition","inline"); responseHeaders.set("cache-control","no-store"); responseHeaders.set("x-content-type-options","nosniff"); const payload=req.method==="HEAD"?null:(name==="index.html"?new TextDecoder().decode(file.body):file.body);
+    const responseHeaders=new Headers(headers); responseHeaders.set("content-type",name==="index.html"?"text/html; charset=utf-8":file.type); responseHeaders.set("content-disposition","inline"); responseHeaders.set("cache-control","no-store"); responseHeaders.set("x-content-type-options","nosniff"); const payload=req.method==="HEAD"?null:(name==="index.html"?new TextDecoder().decode(file.body):file.body.buffer as ArrayBuffer);
      if(name==="index.html") {
        responseHeaders.set("Content-Type","text/html; charset=utf-8");
        responseHeaders.set("X-EMA-City-Renderer","html-v43-showroom");
