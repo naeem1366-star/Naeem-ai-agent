@@ -15,12 +15,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.LocationCity
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import com.ema.junior.data.JuniorApi
@@ -70,21 +70,8 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF090D13))) {
-        Row(
-            Modifier.fillMaxWidth().background(Color(0xE817202B)).padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Rounded.ArrowBack, contentDescription = "بازگشت", tint = Color.White)
-            }
-            Icon(Icons.Rounded.LocationCity, contentDescription = null, tint = Color(0xFF69D8FF))
-            Spacer(Modifier.width(8.dp))
-            Text("شهر ایما جونیور", color = Color.White, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.weight(1f))
-            if (pageLoading || loading) CircularProgressIndicator(Modifier.size(18.dp), color = Color(0xFF69D8FF), strokeWidth = 2.dp)
-        }
-        Box(Modifier.fillMaxWidth().weight(1f)) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF090D13))) {
+        Box(Modifier.fillMaxSize()) {
             val target = cityUrl
             if (target != null && error.isNullOrBlank()) {
                 AndroidView(
@@ -218,6 +205,23 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                     }) { Text("تلاش دوباره") }
                 }
             }
+        }
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(8.dp)
+                .size(40.dp)
+                .background(Color(0xB817202B), RoundedCornerShape(14.dp))
+        ) {
+            Icon(Icons.Rounded.ArrowBack, contentDescription = "بازگشت", tint = Color.White)
+        }
+        if (pageLoading || loading) {
+            CircularProgressIndicator(
+                Modifier.align(Alignment.TopEnd).padding(12.dp).size(18.dp),
+                color = Color(0xFF69D8FF),
+                strokeWidth = 2.dp
+            )
         }
     }
 }
