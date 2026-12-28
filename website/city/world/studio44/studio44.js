@@ -21,7 +21,8 @@ var EMA44Studio = (() => {
   var entry_exports = {};
   __export(entry_exports, {
     makeAvatar: () => makeAvatar,
-    mount: () => mount
+    mount: () => mount,
+    portrait: () => portrait
   });
 
   // node_modules/three/build/three.module.js
@@ -31620,15 +31621,72 @@ void main() {
     }
   };
 
-  // website/city/world/studio44/src/studio/mesh.js
-  var { PI, sin, cos, pow, abs, sqrt, max, min } = Math;
+  // website/city/world/studio44/src/core.js
+  var PI = Math.PI;
   var TAU = 2 * PI;
+  var v = new Vector3();
+  var m = new Matrix4();
+  var rot = new Euler();
+  var col = new Color();
+  function put(parent, obj, x = 0, y = 0, z = 0) {
+    parent.add(obj);
+    obj.position.set(x, y, z);
+    return obj;
+  }
+  var material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+  var bright = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide });
+  function clear(root) {
+    const resources = /* @__PURE__ */ new Set();
+    root.traverse((o) => {
+      o.userData.release?.();
+      if (o.geometry) resources.add(o.geometry);
+      const m2 = o.material;
+      if (m2 && m2 !== material && m2 !== bright && m2 !== shade) {
+        resources.add(m2);
+        if (m2.map) resources.add(m2.map);
+      }
+    });
+    resources.forEach((o) => o.dispose());
+    root.removeFromParent();
+    root.clear();
+  }
+  function texture(w, h, paint) {
+    const cv = document.createElement("canvas");
+    cv.width = w;
+    cv.height = h;
+    paint(cv.getContext("2d"), w, h);
+    const tex = new CanvasTexture(cv);
+    tex.colorSpace = SRGBColorSpace;
+    return tex;
+  }
+  var shade;
+  function shadow(parent, w, d, x = 0, z = 0, y = 0.026) {
+    if (!shade)
+      shade = new MeshBasicMaterial({
+        transparent: true,
+        opacity: 0.8,
+        depthWrite: false,
+        map: texture(96, 96, (g) => {
+          const f = g.createRadialGradient(48, 48, 3, 48, 48, 47);
+          f.addColorStop(0, "#080c1aef");
+          f.addColorStop(0.58, "#0809189e");
+          f.addColorStop(1, "#0c091800");
+          g.fillStyle = f;
+          g.fillRect(0, 0, 96, 96);
+        })
+      });
+    return put(parent, new Mesh(new PlaneGeometry(w, d).rotateX(-PI / 2), shade), x, y, z);
+  }
+
+  // website/city/world/studio44/src/studio/mesh.js
+  var { PI: PI2, sin, cos, pow, abs, sqrt, max, min } = Math;
+  var TAU2 = 2 * PI2;
   var clamp2 = (x, l = 0, h = 1) => max(l, min(h, x));
   var smooth = (x) => clamp2(x) ** 2 * (3 - 2 * clamp2(x));
   var mix = (a, b, t) => a + (b - a) * t;
   var signPow = (x, p) => Math.sign(x) * abs(x) ** p;
   var rgb = (c) => c?.isColor ? c : new Color(c);
-  var shade = (c, f) => rgb(c).clone().multiplyScalar(f);
+  var shade2 = (c, f) => rgb(c).clone().multiplyScalar(f);
   var tint = (a, b, t) => rgb(a).clone().lerp(rgb(b), t);
   var V = (a) => new Vector3(...a);
   var Batch = class {
@@ -31676,7 +31734,7 @@ void main() {
         rows.length - 1,
         (u, v2, i, j) => {
           let [y, w, d, x = 0, z = 0, c] = rows[j];
-          let a = TAU * u, X = x + w * signPow(sin(a), p), Z2 = z + d * signPow(cos(a), p);
+          let a = TAU2 * u, X = x + w * signPow(sin(a), p), Z2 = z + d * signPow(cos(a), p);
           return detail2 ? detail2(X, y, Z2, c ?? col2, a, j) : [X, y, Z2, c];
         },
         col2
@@ -31688,7 +31746,7 @@ void main() {
         n,
         max(4, n >> 1),
         (u, v2) => {
-          const a = u * TAU, b = (v2 - 0.5) * PI, X = w * signPow(sin(a) * cos(b), p), Y = h * signPow(sin(b), p);
+          const a = u * TAU2, b = (v2 - 0.5) * PI2, X = w * signPow(sin(a) * cos(b), p), Y = h * signPow(sin(b), p);
           return [x + X * ca - Y * sa, y + X * sa + Y * ca, z + d * signPow(cos(a) * cos(b), p)];
         },
         c
@@ -31712,7 +31770,7 @@ void main() {
         m2,
         (u, v2, i, j) => {
           const [p, a, b] = rings[j], R = typeof r === "function" ? r(v2) : r;
-          const pt = p.clone().addScaledVector(a, R * cos(u * TAU)).addScaledVector(b, R * sin(u * TAU) * squash);
+          const pt = p.clone().addScaledVector(a, R * cos(u * TAU2)).addScaledVector(b, R * sin(u * TAU2) * squash);
           return [pt.x, pt.y, pt.z];
         },
         c
@@ -32456,14 +32514,14 @@ void main() {
     return z + d * max(0, 1 - (x / w) ** 2) ** 0.38 + sculpt(x, y);
   }
   function face(a, low) {
-    const b = new Batch(low), s = rgb(skin[a.skin]), lip = tint(s, 10433859, 0.49), crease = shade(lip, 0.32), brow = shade(pigments[a.pigment], 0.54), eye = iris[a.iris], ink3 = 2233630;
+    const b = new Batch(low), s = rgb(skin[a.skin]), lip = tint(s, 10433859, 0.49), crease = shade2(lip, 0.32), brow = shade2(pigments[a.pigment], 0.54), eye = iris[a.iris], ink3 = 2233630;
     const n = low ? 42 : 112, m2 = low ? 33 : 92;
     b.tag = "head";
     b.grid(
       n,
       m2,
       (u, v2) => {
-        let y = mix(-12, 14.4, v2), [w, d, z] = profile(y), al = TAU * (u - 0.5), x = w * sin(al), f = smooth(cos(al) * 2.15);
+        let y = mix(-12, 14.4, v2), [w, d, z] = profile(y), al = TAU2 * (u - 0.5), x = w * sin(al), f = smooth(cos(al) * 2.15);
         let dZ = z + d * Math.sign(cos(al)) * abs(cos(al)) ** (cos(al) > 0 ? 0.76 : 1) + sculpt(x, y) * f;
         let c = tint(s, 13390664, 0.21 * f * G(abs(x) - 5.8, 2.32) * G(y + 2.55, 1.68));
         c.multiplyScalar(
@@ -32476,7 +32534,7 @@ void main() {
     for (let h of [-1, 1]) {
       b.tag = "ear";
       b.orb(h * 9.6, -1, -0.54, 1.96, 3.24, 1.21, s, -h * 0.2, 18);
-      b.orb(h * 9.93, -0.8, 0.53, 1.05, 1.96, 0.43, shade(lip, 0.8), -h * 0.2, 14);
+      b.orb(h * 9.93, -0.8, 0.53, 1.05, 1.96, 0.43, shade2(lip, 0.8), -h * 0.2, 14);
       b.tube(
         [
           [h * 9.64, -2.7, 0.98],
@@ -32502,7 +32560,7 @@ void main() {
         7
       );
       b.tag = "nose";
-      b.orb(h * 1.2, -4.34, Z(h * 1.2, -4.34) + 0.01, 0.48, 0.19, 0.16, shade(crease, 0.53), -h * 0.15, 14);
+      b.orb(h * 1.2, -4.34, Z(h * 1.2, -4.34) + 0.01, 0.48, 0.19, 0.16, shade2(crease, 0.53), -h * 0.15, 14);
       b.tag = "eye";
       const x0 = h * 4.01, y0 = 0.31;
       const Y = (u, up) => y0 + 0.23 * u + (up ? 1.17 : -0.93) * max(0, 1 - u * u) ** 0.76;
@@ -32516,7 +32574,7 @@ void main() {
             x0 + h * u * 2.48,
             y,
             dome(u, y),
-            shade(16775149, 0.97 - 0.29 * G(v2 - 1, 0.25) - 0.28 * u ** 4)
+            shade2(16775149, 0.97 - 0.29 * G(v2 - 1, 0.25) - 0.28 * u ** 4)
           ];
         },
         s,
@@ -32532,12 +32590,12 @@ void main() {
           low ? 14 : 36,
           4,
           (u, v2) => {
-            const t = u * TAU, dx = sin(t) * v2 * r, y = y0 + 0.091 + cos(t) * v2 * r;
+            const t = u * TAU2, dx = sin(t) * v2 * r, y = y0 + 0.091 + cos(t) * v2 * r;
             return [
               x0 + dx,
               y,
               dome(dx * h / 2.48, y) + e,
-              shade(c, 1 + (0.43 - v2 * 0.42) - cos(t) * 0.34 + 0.1 * sin(31 * t))
+              shade2(c, 1 + (0.43 - v2 * 0.42) - cos(t) * 0.34 + 0.1 * sin(31 * t))
             ];
           },
           c,
@@ -32555,17 +32613,17 @@ void main() {
           let t = 2 * i / (points.length - 1) - 1, y = Y(t, top);
           return [x0 + h * t * 2.48, y, dome(t, y) + 0.09];
         });
-        b.tube(line2, (t) => (top ? 0.123 : 0.066) * (0.18 + sin(t * PI) ** 0.55), top ? ink3 : shade(lip, 0.89));
+        b.tube(line2, (t) => (top ? 0.123 : 0.066) * (0.18 + sin(t * PI2) ** 0.55), top ? ink3 : shade2(lip, 0.89));
         if (top)
           b.tube(
             line2.map(([x, y]) => [x, y + 0.36, Z(x, y + 0.36) + 0.126]),
-            (t) => 0.071 * sin(t * PI),
-            shade(s, 0.52)
+            (t) => 0.071 * sin(t * PI2),
+            shade2(s, 0.52)
           );
       }
       b.tag = "brow";
       const arch = Array.from({ length: 16 }, (_, i) => {
-        const t = i / 15, x = h * (1.51 + 5.5 * t), y = 2.87 + 0.83 * sin(t * PI * 0.97) - 0.21 * t;
+        const t = i / 15, x = h * (1.51 + 5.5 * t), y = 2.87 + 0.83 * sin(t * PI2 * 0.97) - 0.21 * t;
         return [x, y, Z(x, y) + 0.17];
       });
       b.tube(arch, (t) => 0.043 + 0.31 * (1 - t ** 2) * clamp2(t * 13 + 0.64), brow, 10, 0, 0.62);
@@ -32578,7 +32636,7 @@ void main() {
               [x + h * 0.41, y + 0.23, z + 0.15]
             ],
             (t) => 0.055 * (1 - t),
-            shade(brow, 1.43),
+            shade2(brow, 1.43),
             4
           );
         }
@@ -32586,7 +32644,7 @@ void main() {
         b.tag = "head";
         for (let j = 0; j < a.freckles * 8; j++) {
           const x = h * (2.6 + 4.8 * (0.5 + 0.5 * sin(11 * j + h))), y = -2.09 + 0.69 * sin(4.37 * j + h);
-          b.orb(x, y, Z(x, y) + 0.03, 0.057 + 0.041 * cos(j), 0.09, 0.049, shade(s, 0.58), 0, 7);
+          b.orb(x, y, Z(x, y) + 0.03, 0.057 + 0.041 * cos(j), 0.09, 0.049, shade2(s, 0.58), 0, 7);
         }
       }
     }
@@ -32601,8 +32659,8 @@ void main() {
           return [
             x,
             y,
-            Z(x, y) + 0.055 + (1 - t * t) * (0.26 * (1 - v2) + 0.31 * sin(v2 * PI)),
-            shade(lip, (upper2 ? 0.71 : 0.98) + 0.12 * sin(v2 * PI))
+            Z(x, y) + 0.055 + (1 - t * t) * (0.26 * (1 - v2) + 0.31 * sin(v2 * PI2)),
+            shade2(lip, (upper2 ? 0.71 : 0.98) + 0.12 * sin(v2 * PI2))
           ];
         },
         lip,
@@ -32616,7 +32674,7 @@ void main() {
         const t = i / 12 - 1, x = 3.47 * t, y = line(t);
         return [x, y, Z(x, y) + 0.1 + 0.27 * (1 - t * t)];
       }),
-      (t) => 0.079 * sin(PI * t) ** 0.56,
+      (t) => 0.079 * sin(PI2 * t) ** 0.56,
       crease
     );
     const g = b.geom();
@@ -32661,9 +32719,9 @@ void main() {
         set(15, 0, 0.57);
       }
       if (brow2) {
-        set(16, 0, (y - 2.87 - 0.83 * sin((X - 1.51) / 5.5 * PI * 0.97) + 0.21 * (X - 1.51) / 5.5) * 0.52);
+        set(16, 0, (y - 2.87 - 0.83 * sin((X - 1.51) / 5.5 * PI2 * 0.97) + 0.21 * (X - 1.51) / 5.5) * 0.52);
         set(17, 0, 0.73);
-        set(18, 0, 0.65 * sin((X - 1.51) * PI / 5.5));
+        set(18, 0, 0.65 * sin((X - 1.51) * PI2 / 5.5));
         set(19, (x - h * 4.18) * 0.19);
       }
       if (hull || nose) {
@@ -32875,9 +32933,9 @@ void main() {
 
   // website/city/world/studio44/src/studio/hair.js
   function haircut(b, k, color, hat) {
-    const short = [0, 1, 9, 13, 17].includes(k), cap = hat != null && ![9, 14].includes(hat), c = shade(color, 0.81), capY = cap ? 9 : 15.43;
+    const short = [0, 1, 9, 13, 17].includes(k), cap = hat != null && ![9, 14].includes(hat), c = shade2(color, 0.81), capY = cap ? 9 : 15.43;
     const lock = (p, r, n = 15, thick = 0.66) => {
-      const L = (t) => r * (0.29 + 0.76 * sin(PI * t) ** 0.58) * (1 - 0.49 * t);
+      const L = (t) => r * (0.29 + 0.76 * sin(PI2 * t) ** 0.58) * (1 - 0.49 * t);
       b.tube(p, L, color, 10, n, thick);
       if (!b.low) {
         for (let j = -1; j < 2; j++) {
@@ -32885,12 +32943,12 @@ void main() {
             const s = L(i / (p.length - 1));
             return [x + j * s * 0.37, y + (y > 11 ? s * 0.58 : 0), z + Math.sign(z + 1) * s * thick * 0.85];
           });
-          b.tube(q, (t) => r * 0.069 * sin(PI * t) ** 0.56, shade(color, 1.21 + j * 0.16), 5, n);
+          b.tube(q, (t) => r * 0.069 * sin(PI2 * t) ** 0.56, shade2(color, 1.21 + j * 0.16), 5, n);
         }
       }
     };
     const curl = (x, y, z, r) => {
-      b.orb(x, y, z, r, r * 0.96, r, shade(color, 1 + 0.17 * sin(x + y)), 0, 10);
+      b.orb(x, y, z, r, r * 0.96, r, shade2(color, 1 + 0.17 * sin(x + y)), 0, 10);
       if (!b.low) {
         let t = Math.atan2(x, z);
         b.tube(
@@ -32903,7 +32961,7 @@ void main() {
             ];
           }),
           0.17,
-          shade(color, 1.37),
+          shade2(color, 1.37),
           5
         );
       }
@@ -32916,13 +32974,13 @@ void main() {
       b.low ? 24 : 60,
       14,
       (u, v2) => {
-        const t = TAU * u, Y = base(t), q = 1.535 * v2, y = Y + (capY - Y) * sin(q);
+        const t = TAU2 * u, Y = base(t), q = 1.535 * v2, y = Y + (capY - Y) * sin(q);
         const [w, d, z] = profile(y * 0.939), R = 1.072 + 0.025 * sin(t * 27 + 3 * v2);
         return [
           w * sin(t) * R,
           y,
           z + Math.sign(cos(t)) * d * abs(cos(t)) ** (cos(t) > 0 ? 0.76 : 1) * R,
-          shade(c, 0.8 + 0.32 * v2 + 0.16 * cos(t * 28))
+          shade2(c, 0.8 + 0.32 * v2 + 0.16 * cos(t * 28))
         ];
       },
       color
@@ -33000,7 +33058,7 @@ void main() {
       for (let i = 0; i < 10; i++) {
         const r = 2.54 - i * 0.128;
         b.orb(
-          x + h * i * 0.24 + cos(i * PI) * 0.74,
+          x + h * i * 0.24 + cos(i * PI2) * 0.74,
           y - 2.39 * i,
           z + 0.41 * sin(i),
           r,
@@ -33045,7 +33103,7 @@ void main() {
             1.94,
             5.57 - abs(i) * 0.57,
             5.45 - abs(i) * 0.67,
-            shade(color, 1 + 0.1 * i),
+            shade2(color, 1 + 0.1 * i),
             -0.46,
             14
           );
@@ -33075,16 +33133,16 @@ void main() {
   var white = 16052198;
   var dark = 1975609;
   function headwear(b, i, c) {
-    const d = shade(c, 0.62);
+    const d = shade2(c, 0.62);
     if (i === 14) {
       b.grid(
         48,
         2,
-        (u, v2) => [11.72 * sin(TAU * u), 8 + v2 * (4.6 + 2.34 * cos(8 * TAU * u)), 12.64 * cos(TAU * u) - 1.31],
+        (u, v2) => [11.72 * sin(TAU2 * u), 8 + v2 * (4.6 + 2.34 * cos(8 * TAU2 * u)), 12.64 * cos(TAU2 * u) - 1.31],
         gold
       );
       for (let n = 0; n < 8; n++)
-        b.orb(11.72 * sin(PI * n / 4), 11, 12.64 * cos(PI * n / 4) - 1.31, 0.96, 1.1, 1, c);
+        b.orb(11.72 * sin(PI2 * n / 4), 11, 12.64 * cos(PI2 * n / 4) - 1.31, 0.96, 1.1, 1, c);
       return;
     }
     let [h, w, brim] = [
@@ -33160,7 +33218,7 @@ void main() {
     for (let h of [-1, 1]) {
       let points = [];
       for (let j = 0; j <= sides; j++) {
-        let t = j * TAU / sides, dx = signPow(sin(t), p), dy = signPow(cos(t), p);
+        let t = j * TAU2 / sides, dx = signPow(sin(t), p), dy = signPow(cos(t), p);
         if (k === 2) dy -= 0.29 * (1 - dx * dx);
         if ([3, 9].includes(k)) dy += dx * (k === 3 ? 0.45 : 0.27);
         if (k === 12) {
@@ -33248,7 +33306,7 @@ void main() {
       );
   }
   function extras(b, k, c, S) {
-    const d = shade(c, 0.49), Y = S.shoulder - 128, orb = (x, y, z, w, h, l, col2 = c, a = 0) => b.orb(x, y + Y, z, w, h, l, col2, a, 16, 0.38), line = (points, r = 0.71, col2 = c) => b.tube(
+    const d = shade2(c, 0.49), Y = S.shoulder - 128, orb = (x, y, z, w, h, l, col2 = c, a = 0) => b.orb(x, y + Y, z, w, h, l, col2, a, 16, 0.38), line = (points, r = 0.71, col2 = c) => b.tube(
       points.map(([x, y, z]) => [x, y + Y, z]),
       r,
       col2,
@@ -33259,8 +33317,8 @@ void main() {
       b.part = 2;
       b.tube(
         Array.from({ length: 23 }, (_, i) => [
-          12.91 * cos(i * PI / 22),
-          2 + 15.16 * sin(i * PI / 22),
+          12.91 * cos(i * PI2 / 22),
+          2 + 15.16 * sin(i * PI2 / 22),
           -0.65
         ]),
         k === 0 ? 1.14 : 0.77,
@@ -33308,7 +33366,7 @@ void main() {
         b.part = S.upper(h);
         if (k === 13) {
           for (let j = 0; j < 12; j++)
-            b.orb(x + 4.63 * sin(j * PI / 6), y, 5 * cos(j * PI / 6), 1.32, 1.32, 1.32, j % 2 ? c : gold);
+            b.orb(x + 4.63 * sin(j * PI2 / 6), y, 5 * cos(j * PI2 / 6), 1.32, 1.32, 1.32, j % 2 ? c : gold);
         } else {
           let r = k === 16 ? 8.9 : 5.29;
           b.orb(x, y, 0, r, k === 7 ? 4.15 : 2.2, r, c, 0, 14, 0.43);
@@ -33429,7 +33487,7 @@ void main() {
   var ink = 1910334;
   var gold2 = 16760148;
   function upper(b, S, slot, i, c) {
-    const [hem, len, e, neck, detail2] = patterns[slot][i], coat = slot === "coat", sweat = slot === "sweat", dim = shade(c, 0.62), trim = tint(c, cream, 0.71), s = S.s, tor = S.t, wide = S.w, arm = S.arm;
+    const [hem, len, e, neck, detail2] = patterns[slot][i], coat = slot === "coat", sweat = slot === "sweat", dim = shade2(c, 0.62), trim = tint(c, cream, 0.71), s = S.s, tor = S.t, wide = S.w, arm = S.arm;
     const Y = (y) => S.hip + (y - 86) * tor, shoulder = S.shoulder, hood = neck === "hood", long = hem < 73;
     const W = (y) => {
       let w = y > 126 ? mix(18 * s, 7, (y - 126) / 10) : y > 112 ? mix(16 * wide, 18 * s, (y - 112) / 14) : y > 96 ? mix(13.8 * wide, 16 * wide, (y - 96) / 16) : 14.4 * wide + max(0, 96 - y) * (long ? 0.26 : 0.088);
@@ -33442,7 +33500,7 @@ void main() {
       let rows = [];
       for (let j = 0; j <= steps; j++) {
         let y = mix(a, end, j / steps), fold = 0.26 * sin(y * 2) * smooth((106 - y) / 15);
-        if (detail2 === "puffer") fold += 1.71 * abs(sin(PI * (y - a) / 8));
+        if (detail2 === "puffer") fold += 1.71 * abs(sin(PI2 * (y - a) / 8));
         rows.push([Y(y), W(y) + expand + fold, D(y) + expand + fold, 0, 0]);
       }
       b.loft(rows, col2, 32, 0.95, (x, y, z, C2, t, j) => {
@@ -33661,7 +33719,7 @@ void main() {
   var ivory = 16183515;
   var ink2 = 2305092;
   function trousers(b, S, i, c) {
-    const [hem, ankle, knee, thigh, style] = cuts[i], dim = shade(c, 0.58), bright2 = tint(c, ivory, 0.31), T = S.thigh, L = S.leg;
+    const [hem, ankle, knee, thigh, style] = cuts[i], dim = shade2(c, 0.58), bright2 = tint(c, ivory, 0.31), T = S.thigh, L = S.leg;
     b.part = 0;
     b.loft(
       [
@@ -33737,7 +33795,7 @@ void main() {
     }
   }
   function shoes(b, S, i, c) {
-    const [w, H, d, n, type] = styles[i], dim = shade(c, 0.52), top = tint(c, ivory, 0.43), sole = ["trek", "combat", "loafer", "oxford"].includes(type) ? ink2 : ivory;
+    const [w, H, d, n, type] = styles[i], dim = shade2(c, 0.52), top = tint(c, ivory, 0.43), sole = ["trek", "combat", "loafer", "oxford"].includes(type) ? ink2 : ivory;
     for (const h of [-1, 1]) {
       b.part = S.foot(h);
       let x = h * S.lx;
@@ -33960,63 +34018,6 @@ void main() {
       S.pose();
     }
     return { root, S, skeleton };
-  }
-
-  // website/city/world/studio44/src/core.js
-  var PI2 = Math.PI;
-  var TAU2 = 2 * PI2;
-  var v = new Vector3();
-  var m = new Matrix4();
-  var rot = new Euler();
-  var col = new Color();
-  function put(parent, obj, x = 0, y = 0, z = 0) {
-    parent.add(obj);
-    obj.position.set(x, y, z);
-    return obj;
-  }
-  var material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
-  var bright = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide });
-  function clear(root) {
-    const resources = /* @__PURE__ */ new Set();
-    root.traverse((o) => {
-      o.userData.release?.();
-      if (o.geometry) resources.add(o.geometry);
-      const m2 = o.material;
-      if (m2 && m2 !== material && m2 !== bright && m2 !== shade2) {
-        resources.add(m2);
-        if (m2.map) resources.add(m2.map);
-      }
-    });
-    resources.forEach((o) => o.dispose());
-    root.removeFromParent();
-    root.clear();
-  }
-  function texture(w, h, paint) {
-    const cv = document.createElement("canvas");
-    cv.width = w;
-    cv.height = h;
-    paint(cv.getContext("2d"), w, h);
-    const tex = new CanvasTexture(cv);
-    tex.colorSpace = SRGBColorSpace;
-    return tex;
-  }
-  var shade2;
-  function shadow(parent, w, d, x = 0, z = 0, y = 0.026) {
-    if (!shade2)
-      shade2 = new MeshBasicMaterial({
-        transparent: true,
-        opacity: 0.8,
-        depthWrite: false,
-        map: texture(96, 96, (g) => {
-          const f = g.createRadialGradient(48, 48, 3, 48, 48, 47);
-          f.addColorStop(0, "#080c1aef");
-          f.addColorStop(0.58, "#0809189e");
-          f.addColorStop(1, "#0c091800");
-          g.fillStyle = f;
-          g.fillRect(0, 0, 96, 96);
-        })
-      });
-    return put(parent, new Mesh(new PlaneGeometry(w, d).rotateX(-PI2 / 2), shade2), x, y, z);
   }
 
   // website/city/world/studio44/src/studio/stage.js
@@ -34359,6 +34360,34 @@ void main() {
   }
   function makeAvatar(character, options = {}) {
     return avatar(character, options);
+  }
+  var portraitCache = /* @__PURE__ */ new Map();
+  var portraitRenderer;
+  function portrait(character) {
+    const key = JSON.stringify(character);
+    if (portraitCache.has(key)) return portraitCache.get(key);
+    if (!portraitRenderer) {
+      portraitRenderer = new WebGLRenderer({ alpha: true, antialias: false, powerPreference: "low-power" });
+      portraitRenderer.setSize(128, 128, false);
+    }
+    const scene = new Scene();
+    scene.background = new Color(14478327);
+    const model = avatar(character, { low: true }).root;
+    scene.add(model, new HemisphereLight(16775411, 14998507, 1.72));
+    const sun = new DirectionalLight(16773077, 2);
+    sun.position.set(-4, 4, 3.2);
+    scene.add(sun);
+    const camera = new PerspectiveCamera(24, 1, 0.03, 6);
+    const y = model.userData.headY - 0.03;
+    camera.position.set(-0.19, y, 1.11);
+    camera.lookAt(0, y, 0);
+    portraitRenderer.render(scene, camera);
+    const src = portraitRenderer.domElement.toDataURL("image/webp", 0.84);
+    clear(scene);
+    portraitRenderer.renderLists.dispose();
+    portraitCache.set(key, src);
+    if (portraitCache.size > 64) portraitCache.delete(portraitCache.keys().next().value);
+    return src;
   }
   return __toCommonJS(entry_exports);
 })();
