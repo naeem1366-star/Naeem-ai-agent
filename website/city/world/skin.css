@@ -5312,3 +5312,36 @@ THE SOFTWARE.
 
 
 #rotateNotice{display:none;position:fixed;inset:0;z-index:10000;background:#101321;color:#fff;align-items:center;justify-content:center;text-align:center;padding:28px;font:600 18px/1.9 system-ui;direction:rtl}#rotateNotice .inner{max-width:320px}#rotateNotice .symbol{font-size:48px;display:block;margin-bottom:12px}@media(max-width:700px) and (orientation:portrait){#rotateNotice{display:flex}}
+
+/* EMA Junior: typed AI conversations and the immersive classroom */
+.nametag.robot{pointer-events:auto;cursor:pointer}
+.nametag.robot:hover{background:#263b60;box-shadow:0 5px 16px #17294b55}
+.emaConversation,.emaClassroom{display:grid;gap:10px;min-width:0}
+.emaClassroomStage{height:clamp(180px,32dvh,290px);min-height:180px;position:relative;overflow:hidden;border-radius:17px;background:linear-gradient(145deg,#dcecf8,#9bb6cb 58%,#344b68);isolation:isolate}
+.emaClassroomCanvas{display:block;width:100%;height:100%;touch-action:pan-y}
+.emaTeacherBadge{position:absolute;top:10px;right:10px;z-index:2;padding:6px 11px;border-radius:10px;background:#172b45df;color:#fff;font-size:12px;font-weight:800;pointer-events:none}
+.emaClassroomHint{margin:0;color:#58617a;font-size:13px;line-height:1.8}
+.emaChatLog{display:flex;flex-direction:column;gap:8px;max-height:27dvh;min-height:100px;overflow:auto;padding:10px;border-radius:14px;background:#f3f5fa;overscroll-behavior:contain}
+.emaChatBubble{max-width:92%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere}
+.emaChatBubble.user{align-self:flex-start;background:#e8e4ff;color:#2d2850;border-bottom-left-radius:5px}
+.emaChatBubble.assistant{align-self:flex-end;background:#fff;color:#26344b;border:1px solid #e4e8f0;border-bottom-right-radius:5px}
+.emaChatForm{display:flex;align-items:flex-end;gap:8px;direction:rtl}
+.emaChatInput{flex:1;min-width:0;min-height:46px;max-height:120px;resize:vertical;border:1px solid #dce1ec;border-radius:13px;padding:10px 12px;background:#fff;color:#1f2940;font:inherit;font-size:14px;line-height:1.7;outline:none}
+.emaChatInput:focus{border-color:#8068df;box-shadow:0 0 0 3px #8068df22}
+.emaChatForm button{min-width:76px;min-height:46px;margin:0;border-radius:13px}
+.emaClassroomFallback{height:100%;min-height:180px;position:relative;overflow:hidden;perspective:700px;background:linear-gradient(#b8d5eb 0 58%,#819ab1 58% 100%)}
+.emaClassroomFallbackWall{position:absolute;inset:0 8% 30%;display:grid;place-items:center;background:linear-gradient(145deg,#253b59,#355d6a);color:#eaf7ff;font-weight:850;font-size:clamp(15px,3vw,24px);transform:rotateX(-3deg);box-shadow:0 12px 24px #17263b44}
+.emaClassroomFallbackTeacher{position:absolute;z-index:2;left:50%;top:42%;transform:translate(-50%,-50%);font-size:clamp(46px,10vw,76px);filter:drop-shadow(0 6px 6px #15243b55)}
+.emaClassroomFallbackDesk{position:absolute;z-index:3;left:34%;right:34%;top:64%;height:18%;border-radius:8px 8px 3px 3px;background:linear-gradient(#c9955d,#815b3e);box-shadow:0 13px 15px #1c2d4055;transform:rotateX(-8deg)}
+.emaClassroomFallbackFloor{position:absolute;left:-10%;right:-10%;bottom:-17%;height:45%;background:repeating-linear-gradient(90deg,#7d95aa 0 18%,#8ca5b9 18% 19%);transform:rotateX(58deg);transform-origin:top}
+.motorFallback{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:18px;background:radial-gradient(ellipse at 50% 70%,#fff 0%,#dcebf6 56%,#bfd9ea 100%);color:#36516e;text-align:center}
+.motorFallbackCar{width:min(88%,650px);height:72%;background:url(/city/world/motors.webp) center top/100% auto no-repeat;filter:drop-shadow(0 15px 12px #243a5a55);transition:filter .2s}
+.motorFallback small{padding:5px 9px;border-radius:9px;background:#ffffffc9;font-size:11px;font-weight:750}
+.schoolEmoji{font-size:23px;line-height:1}
+@media (orientation:landscape) and (max-height:520px){
+ .emaClassroomStage{height:170px;min-height:150px}
+ .emaChatLog{max-height:18dvh;min-height:76px}
+ .emaChatBubble{font-size:13px;padding:7px 10px}
+ .emaChatInput{min-height:40px}
+ .emaChatForm button{min-height:40px}
+}

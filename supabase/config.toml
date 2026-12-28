@@ -1,0 +1,5 @@
+[functions.junior-city-v4-api]
+verify_jwt = false
+
+[functions.junior-city-ai]
+verify_jwt = false
