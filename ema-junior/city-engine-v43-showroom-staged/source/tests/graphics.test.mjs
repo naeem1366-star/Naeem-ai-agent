@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pixelRatioFor, adaptiveScaleFor } from '../src/graphics.js';
+import { Form } from '../src/core.js';
 
 test('high preset keeps a high but bounded render scale', () => {
   const ratio = pixelRatioFor(2.8, 412, 915, 'high', 1);
@@ -21,4 +22,16 @@ test('adaptive resolution lowers scale when frame time is slow', () => {
 test('adaptive resolution recovers gently when frame time is healthy', () => {
   assert.ok(adaptiveScaleFor(13, 0.8, 'high') > 0.8);
   assert.equal(adaptiveScaleFor(17, 0.9, 'high'), 0.9);
+});
+
+test('foliage geometry receives a lightweight per-vertex wind weight', () => {
+  const form = new Form();
+  form.surface = 4;
+  form.box(0, 0, 0, 1, 1, 1, 0x52a83b);
+  const geometry = form.geometry();
+  const sway = geometry.getAttribute('sway');
+  assert.ok(sway);
+  assert.equal(sway.count, geometry.getAttribute('position').count);
+  assert.ok(Array.from(sway.array).some((value) => value === 1));
+  geometry.dispose();
 });
