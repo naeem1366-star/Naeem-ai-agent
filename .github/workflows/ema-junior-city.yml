@@ -1,4 +1,5 @@
 name: EMA Junior City Engine
+run-name: City validation (${{ github.event_name }})
 
 on:
   push:
