@@ -47,30 +47,22 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
         val chromeIntent = Intent(Intent.ACTION_VIEW, uri).apply {
             addCategory(Intent.CATEGORY_BROWSABLE)
             setPackage("com.android.chrome")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         val browserIntent = Intent(Intent.ACTION_VIEW, uri).apply {
             addCategory(Intent.CATEGORY_BROWSABLE)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         return try {
-            if (chromeIntent.resolveActivity(context.packageManager) != null) {
-                context.startActivity(chromeIntent)
-            } else if (browserIntent.resolveActivity(context.packageManager) != null) {
-                context.startActivity(browserIntent)
-            } else {
-                return "هیچ مرورگری روی گوشی برای بازکردن لینک پیدا نشد."
-            }
+            // Do not rely on resolveActivity: Android package-visibility rules can hide Chrome.
+            context.startActivity(chromeIntent)
             null
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             try {
-                if (browserIntent.resolveActivity(context.packageManager) != null) {
-                    context.startActivity(browserIntent)
-                    null
-                } else {
-                    e.message ?: "مرورگر قابل اجرا نیست."
-                }
+                context.startActivity(browserIntent)
+                null
             } catch (fallbackError: Exception) {
-                fallbackError.message ?: e.message ?: "اجرای مرورگر ناموفق بود."
+                fallbackError.message ?: "Chrome یا مرورگر دیگری برای بازکردن صفحه در دسترس نیست."
             }
         }
     }
@@ -95,6 +87,7 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                     error = "نشانی امن شهر از سرور دریافت نشد."
                 } else {
                     fallbackUrl = target
+                    cityUrl = target
                     // Supabase's edge response is being labeled text/plain on Android WebView.
                     // Fetch the document natively, then load it as text/html while preserving
                     // the HTTPS base URL and ticket fragment for relative assets and API calls.
@@ -262,6 +255,12 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                     Text(error.orEmpty(), color = Color(0xFFB8C5D0), style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(16.dp))
+                    if (!cityUrl.isNullOrBlank()) {
+                        Button(onClick = {
+                            openCityInBrowser(cityUrl!!)?.let { error = it }
+                        }) { Text("بازکردن در Chrome") }
+                        Spacer(Modifier.height(8.dp))
+                    }
                     Button(onClick = {
                         scope.launch {
                             loading = true
