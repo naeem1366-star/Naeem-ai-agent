@@ -51,6 +51,46 @@ export function effects(S) {
   );
   S.world.add(insects);
   insects.frustumCulled = false;
+  const trail = (count, color, size, opacity, additive = false) => {
+    const geometry = new T.BufferGeometry();
+    const positions = new Float32Array(count * 3);
+    const attribute = new T.BufferAttribute(positions, 3);
+    geometry.setAttribute('position', attribute);
+    const points = new T.Points(
+      geometry,
+      new T.PointsMaterial({
+        color, size, transparent: true, opacity, depthWrite: false,
+        blending: additive ? T.AdditiveBlending : T.NormalBlending,
+      }),
+    );
+    points.frustumCulled = false;
+    S.world.add(points);
+    return { points, attribute, count };
+  };
+  const tireSpray = trail(64, 0xcdeeff, 0.13, 0.58);
+  const roadDust = trail(48, 0xb9a18a, 0.16, 0.31);
+  const brakeSparks = trail(24, 0xffc36a, 0.085, 0.82, true);
+  const exhaust = trail(30, 0x87909b, 0.105, 0.22);
+  function updateTrail(field, t, pos, spread, height, speed, baseY = 0.18) {
+    const { points, attribute, count } = field;
+    const dx = Math.sin(pos.a), dz = Math.cos(pos.a);
+    const lx = Math.cos(pos.a), lz = -Math.sin(pos.a);
+    for (let i = 0; i < count; i++) {
+      const phase = (t * speed + i * 0.173) % 1;
+      const side = i % 2 ? 1 : -1;
+      const lateral = side * (spread * (0.32 + phase * 0.92));
+      const behind = 1.18 + phase * 2.45;
+      const drift = Math.sin(t * 3.2 + i * 2.4) * 0.09 * phase;
+      attribute.setXYZ(
+        i,
+        pos.x - dx * behind + lx * lateral + drift,
+        baseY + Math.sin(phase * Math.PI) * height,
+        pos.z - dz * behind + lz * lateral + Math.cos(t * 2.8 + i) * 0.07 * phase,
+      );
+    }
+    attribute.needsUpdate = true;
+    points.visible = true;
+  }
   let prev = '',
     rocket = null;
   return function (t) {
@@ -74,6 +114,16 @@ export function effects(S) {
           Math.floor(pos.z / 25) * 25 + 23 * Math.cos(i * 9.4) + Math.sin(t * 0.6 + i),
         );
     attr.needsUpdate = insects.visible;
+    const movingCar = !S.build && pos.car && Math.abs(pos.speed) > 0.55;
+    const wetRoad = S.weather === 'rain' || S.weather === 'storm';
+    tireSpray.points.visible = movingCar && wetRoad;
+    roadDust.points.visible = movingCar && !wetRoad && Math.abs(pos.speed) > 2.1;
+    brakeSparks.points.visible = movingCar && !!S.braking && Math.abs(pos.speed) > 1.2;
+    exhaust.points.visible = movingCar && Math.abs(pos.speed) > 1.1;
+    if (tireSpray.points.visible) updateTrail(tireSpray, t, pos, 1.1, 0.58, 2.4);
+    if (roadDust.points.visible) updateTrail(roadDust, t, pos, 0.82, 0.38, 1.7, 0.12);
+    if (brakeSparks.points.visible) updateTrail(brakeSparks, t, pos, 0.94, 0.22, 3.5, 0.13);
+    if (exhaust.points.visible) updateTrail(exhaust, t, pos, 0.24, 0.29, 1.1, 0.34);
     const loc = S.land.get(S.place);
     const contact =
       loc?.items.some(
