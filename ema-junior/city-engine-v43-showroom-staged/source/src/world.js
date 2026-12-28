@@ -34,7 +34,7 @@ export function startWorld(link, ui, audio) {
       vec3 d=texture2D(tDiffuse,vUv+vec2(0.,px.y)).rgb;vec3 e=texture2D(tDiffuse,vUv-vec2(0.,px.y)).rgb;
       glow=(max(a-vec3(.78),0.)+max(b-vec3(.78),0.)+max(d-vec3(.78),0.)+max(e-vec3(.78),0.))*.25;
       c+=glow*.12;float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,saturation);
-      c.r+=warmth;c.b-=warmth*.55;float v=smoothstep(1.42,.28,length((vUv-.5)*vec2(1.02,1.)));
+      c.r+=warmth;c.b-=warmth*.55;float v=1.-smoothstep(.28,1.42,length((vUv-.5)*vec2(1.02,1.)));
       c*=mix(.96,1.,v);gl_FragColor=vec4(c,src.a);}`,
   });
   composer.addPass(grade);
@@ -358,8 +358,10 @@ export function startWorld(link, ui, audio) {
     const elapsed = lastDraw ? (now - lastDraw) / 1000 : 0.016,
       dt = clamp(elapsed, 0.001, 0.142);
     lastDraw = now;
-    frameBudget += elapsed * 1000;
-    frameSamples++;
+    if (elapsed < 0.05) {
+      frameBudget += elapsed * 1000;
+      frameSamples++;
+    }
     if (frameSamples >= 24) {
       const nextScale = adaptiveScaleFor(frameBudget / frameSamples, adaptiveScale, S.prefs.render);
       frameBudget = 0;
@@ -378,10 +380,10 @@ export function startWorld(link, ui, audio) {
         : S.prefs.render === 'high'
           ? 1
           : S.build
-            ? 0.94
+            ? 0.97
             : lowPower
-              ? 0.67
-              : 0.89;
+              ? 0.86
+              : 0.95;
     if (quality !== q) {
       quality = q;
       resize();
