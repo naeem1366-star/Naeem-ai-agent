@@ -76,3 +76,11 @@ console.log('EMA Junior city toolbar and real service destination checks passed.
 if (!html.includes('/city/world/skin.css?v=54') || !html.includes('/city/world/city-v51.js?v=54')) {
   throw new Error('City web assets must use fresh cache-busted versions');
 }
+
+if (!html.includes('id="avatar"') || !html.includes('id="face"') || !html.includes('id="username"')) {
+  throw new Error('Persistent player identity profile elements are missing');
+}
+if (!css.includes('header .profileBox {') || !css.includes('order: -1;') ||
+    !css.includes('width: 76px;') || !css.includes('width: 60px;')) {
+  throw new Error('Prominent left-side player avatar profile layout is missing');
+}
