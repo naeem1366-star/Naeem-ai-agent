@@ -1,9 +1,10 @@
-name: Rebuild EMA Junior 4.3 showroom bundle
+name: Rebuild EMA Junior city bundle
 on:
   push:
     branches:
       - fix/ema43-showroom-visible-to-all
       - fix/ema43-dealer-landmark-id
+      - feat/ema-junior-city-v44-cinematic-world
     paths:
       - 'ema-junior/city-engine-v43-showroom-staged/source/src/**'
       - 'ema-junior/city-engine-v43-showroom-staged/source/shared/**'
