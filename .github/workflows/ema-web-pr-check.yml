@@ -25,7 +25,7 @@ jobs:
       - name: Validate EMA Junior city interaction and toolbar
         run: |
           node --check website/city/world/city-v51.js
-          node -e 'const fs=require("node:fs");const h=fs.readFileSync("website/city/world/index.html","utf8");const j=fs.readFileSync("website/city/world/city-v51.js","utf8");if(!h.includes("id=\\"characterTab\\"")||!h.includes("data-open=\\"avatar\\""))throw Error("Character shortcut missing");if(!h.includes("data-open=\\"friends\\"")||!h.includes("data-open=\\"talk\\""))throw Error("Existing citizen/chat shortcuts missing");if(h.includes("data-open=\\"map\\" class=\\"railBtn\\""))throw Error("Redundant map rail shortcut remains");if(!j.includes("برای تعامل، به یک ساختمان یا وسیله نزدیک‌تر شو."))throw Error("Safe interaction fallback missing");if(j.includes("i(\\"journey\\")}function V(Z)"))throw Error("Generic interaction still opens journey");console.log("EMA Junior city interaction and toolbar checks passed.")'
+          node website/city/world/city-regression-check.mjs
       - name: Validate orb placement and direct authentication
         run: |
           node <<'NODE'
