@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { valid as validCharacter } from '../shared/wardrobe.js';
 import { EDGE, LIMIT, catalog, colors, size, make, challenges, fa, specs } from '../shared/city.js';
 export class Problem extends Error {
   constructor(message, status = 400) {
@@ -22,9 +23,11 @@ export function number(v, a, b) {
   return v;
 }
 export function looks(current, update) {
-  shape(update, Object.keys(specs));
+  shape(update, [...Object.keys(specs), 'character']);
   for (const k of Object.keys(update)) {
-    if (k === 'alias') {
+    if (k === 'character') {
+      check(update[k] === null || validCharacter(update[k]), 'ظاهر شخصیت معتبر نیست.', 400);
+    } else if (k === 'alias') {
       const value = String(update[k] ?? '').normalize('NFC').trim();
       check([...value].length >= 2 && [...value].length <= 18 && /^[\p{L}\p{M}][\p{L}\p{M}\s‌-]*$/u.test(value), 'نام شخصیت باید ۲ تا ۱۸ حرف باشد.', 400);
       update[k] = value;
