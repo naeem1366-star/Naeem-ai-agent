@@ -63,7 +63,10 @@ export function enrich() {
            float grain=(macroGrain-.5)*.11+(fineGrain-.5)*.055;
            if(vFinish>3.5){
              float asphalt=imaNoise(vStreet.xz*1.85)*.72+imaNoise(vStreet.xz*7.4)*.28;
-             diffuseColor.rgb*=.91+asphalt*.14;
+             float crackA=abs(sin(vStreet.x*.13+sin(vStreet.z*.21)*.6));
+             float crackB=abs(sin(vStreet.z*.16+sin(vStreet.x*.11)*.4));
+             float cracks=smoothstep(.988,.999,max(crackA,crackB));
+             diffuseColor.rgb*=(.91+asphalt*.14)*(1.-cracks*.17);
            }else if(vSurface>3.5&&vSurface<4.5){
              diffuseColor.rgb*=.94+fineGrain*.13;
            }else if(vSurface>4.5){
