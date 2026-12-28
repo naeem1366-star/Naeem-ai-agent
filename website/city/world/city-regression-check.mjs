@@ -68,7 +68,7 @@ for (const [index, [key, label]] of rawServices.entries()) {
   assert.deepEqual(coordinate(id), { x: -460, z: (index - 7) * 46 });
 }
 assert.equal(rawServices.findIndex(([key]) => key === 'clinic'), 4);
-assert.equal(rawServices.findIndex(([key]) => key === 'fire'), 11);
+assert.equal(rawServices.findIndex(([key]) => key === 'fire'), 12);
 assert.equal(rawServices.findIndex(([key]) => key === 'school'), 5);
 
 console.log('EMA Junior city toolbar and real service destination checks passed.');
