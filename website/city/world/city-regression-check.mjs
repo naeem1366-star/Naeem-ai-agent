@@ -60,3 +60,7 @@ assert.deepEqual(coordinate(-20), { x: -460, z: -46 });
 assert.deepEqual(coordinate(-1), { x: 0, z: 46 });
 
 console.log('EMA Junior city interaction and toolbar checks passed.');
+
+if (!html.includes('/city/world/skin.css?v=53') || !html.includes('/city/world/city-v51.js?v=53')) {
+  throw new Error('City web assets must use fresh cache-busted versions');
+}
