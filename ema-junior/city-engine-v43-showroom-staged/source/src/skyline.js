@@ -1,4 +1,5 @@
 import { climate } from './atmosphere.js';
+import { cinematicEnvironment } from './environment.js';
 import { T, Form, put, PI, TAU, group, random, tint, bright, vec } from './core.js';
 // Layered, camera-centred day/night sky with low-poly scenery, star points and striped balloons.
 export function skyline(scene) {
@@ -14,6 +15,7 @@ export function skyline(scene) {
   sun.shadow.normalBias = 0.027;
   sun.shadow.radius = 2;
   const background = group(scene);
+  const cinematic = cinematicEnvironment(scene, background);
   scene.fog = new T.Fog(0xb8e8ff, 46, 198);
   const sky = new T.Mesh(
     new T.SphereGeometry(540, 48, 28),
@@ -27,7 +29,7 @@ export function skyline(scene) {
       },
       vertexShader:
         'varying vec3 v; void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-      fragmentShader: `uniform vec3 zen, line,sunDir;varying vec3 v;void main(){float y=normalize(v).y;vec3 c=mix(line,zen,smoothstep(-.17,.49,y));float d=distance(normalize(v),sunDir);c+=vec3(.99,.73,.35)*(.55*exp(-d*6.)+.38*exp(-d*17.));gl_FragColor=vec4(c,1.);
+      fragmentShader: `uniform vec3 zen, line,sunDir;varying vec3 v;void main(){vec3 rd=normalize(v);float y=rd.y;float horizon=exp(-abs(y)*8.5);float mie=pow(max(0.,dot(rd,normalize(sunDir))),7.);float rayleigh=.55+.45*pow(max(0.,1.-abs(y)),2.);vec3 c=mix(line,zen,smoothstep(-.17,.49,y));vec3 scatter=mix(vec3(.20,.42,.78),vec3(1.,.47,.24),clamp(1.-sunDir.y,0.,1.)*.82);c=mix(c,scatter,horizon*.48);c+=scatter*(mie*.72+horizon*.14)*rayleigh;float disc=pow(max(0.,dot(rd,normalize(sunDir))),420.);c+=vec3(1.,.78,.52)*disc*1.8;gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  }`,
     }),
@@ -72,6 +74,8 @@ export function skyline(scene) {
   const clouds = cloud.make(background),
     mountains = hills.make(background),
     stars = dots.make(background, 0, 0, 0, bright);
+  clouds.visible = false;
+  mountains.visible = false;
   for (const m of [clouds, mountains])
     m.material = new T.MeshBasicMaterial({ fog: false, vertexColors: true, side: T.DoubleSide });
   stars.visible = false;
@@ -128,6 +132,7 @@ export function skyline(scene) {
       background.position.set(x, 0, z);
       sun.target.position.set(x, 0, z);
       weather.update(t, S.prefs, S, time);
+      cinematic.update(t, S.cam, sky.material.uniforms.sunDir.value, sky.material.uniforms.zen.value, sky.material.uniforms.line.value, S.prefs.render === 'light' ? 0.6 : S.prefs.render === 'high' ? 1 : 0.9);
       balloons.forEach((k, i) => {
         const a = i * 1.256 - 1.81,
           r = 78 + i * 4;
