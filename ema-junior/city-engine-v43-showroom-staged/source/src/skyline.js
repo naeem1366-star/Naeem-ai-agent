@@ -1,4 +1,5 @@
 import { climate } from './atmosphere.js';
+import { cinematicEnvironment } from './environment.js';
 import { T, Form, put, PI, TAU, group, random, tint, bright, vec } from './core.js';
 // Layered, camera-centred day/night sky with low-poly scenery, star points and striped balloons.
 export function skyline(scene) {
@@ -14,6 +15,7 @@ export function skyline(scene) {
   sun.shadow.normalBias = 0.027;
   sun.shadow.radius = 2;
   const background = group(scene);
+  const cinematic = cinematicEnvironment(scene, background);
   scene.fog = new T.Fog(0xb8e8ff, 46, 198);
   const sky = new T.Mesh(
     new T.SphereGeometry(540, 48, 28),
@@ -72,6 +74,8 @@ export function skyline(scene) {
   const clouds = cloud.make(background),
     mountains = hills.make(background),
     stars = dots.make(background, 0, 0, 0, bright);
+  clouds.visible = false;
+  mountains.visible = false;
   for (const m of [clouds, mountains])
     m.material = new T.MeshBasicMaterial({ fog: false, vertexColors: true, side: T.DoubleSide });
   stars.visible = false;
@@ -128,6 +132,7 @@ export function skyline(scene) {
       background.position.set(x, 0, z);
       sun.target.position.set(x, 0, z);
       weather.update(t, S.prefs, S, time);
+      cinematic.update(t, S.cam, sky.material.uniforms.sunDir.value, sky.material.uniforms.zen.value, sky.material.uniforms.line.value, S.prefs.render === 'light' ? 0.6 : S.prefs.render === 'high' ? 1 : 0.9);
       balloons.forEach((k, i) => {
         const a = i * 1.256 - 1.81,
           r = 78 + i * 4;
