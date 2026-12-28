@@ -193,7 +193,7 @@ export function put(parent, obj, x = 0, y = 0, z = 0) {
   return obj;
 }
 export const group = (parent, ...xyz) => put(parent, new T.Group(), ...xyz);
-export const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+export const material = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.76, metalness: 0.055, envMapIntensity: 0.82 });
 export const bright = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
 export class Form extends Sculpt {
   poly(c, ...verts) {
