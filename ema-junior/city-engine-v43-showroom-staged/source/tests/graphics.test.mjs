@@ -16,6 +16,7 @@ test('large desktop output is capped to a practical render width', () => {
 
 test('adaptive resolution lowers scale when frame time is slow', () => {
   assert.ok(adaptiveScaleFor(25, 1, 'high') < 1);
+  assert.ok(adaptiveScaleFor(18.5, 1, 'high') < 1);
   assert.equal(adaptiveScaleFor(25, 0.74, 'high'), 0.72);
 });
 
