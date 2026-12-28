@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { valid as validCharacter } from '../shared/wardrobe.js';
+export const validStudioCharacter = validCharacter;
 import { EDGE, LIMIT, catalog, colors, size, make, challenges, fa, specs } from '../shared/city.js';
 export class Problem extends Error {
   constructor(message, status = 400) {
