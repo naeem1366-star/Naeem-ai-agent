@@ -39,4 +39,13 @@ for (const marker of [
 }
 assert.ok(city.includes('n.change("profile",{profile:q})'),
   'Studio appearance must use the existing profile save API');
+assert.ok(city.includes('EMAJuniorStudio44Renderer.create(i.character)'), 'city preview must render the Studio 4.4 model');
+assert.ok(city.includes('portrait(H.profile.character)'), 'HUD portrait must use the saved Studio appearance');
+assert.ok(city.includes('portrait(u.profile.character)'), 'social player portraits must use the saved Studio appearance');
+assert.ok(city.includes('window.__emaJuniorCharacterReady=!!g()?.profile?.character'), 'first-entry gate must derive from the server profile');
+assert.ok(city.includes('if(!window.__emaJuniorCharacterReady&&H!=="avatar")H="avatar"'), 'navigation must stay gated until character save');
+assert.ok(city.includes('if(!window.__emaJuniorCharacterReady){pn('), 'the avatar dialog cannot be dismissed before save');
+assert.ok(city.includes('!window.__emaJuniorCharacterReady?J("avatar")'), 'new players must be sent to character creation on first entry');
+const page = fs.readFileSync('website/city/world/index.html', 'utf8');
+assert.ok(page.includes('studio44/renderer.js?v=1'), 'Studio 4.4 renderer bundle must load before the city runtime');
 console.log('Studio 4.4 avatar modal integration markers: PASS');
