@@ -23,6 +23,8 @@ const edits = [
   ["wallet.textContent = fa(data.pocket) + ' کردیت';", "wallet.hidden = true;"],
   ["if ($('credits')) $('credits').textContent = fa(data.pocket);", ""],
   ["if (data.character)\n      action(", "if (false && data.character)\n      action("],
+  ["{ all: 'همه', my: 'کمد من', paid: 'ویژه' }", "{ all: 'همه', my: 'کمد من' }"],
+  [" || (view === 'paid' && !m.price)", ""],
 ];
 for (const [before, after] of edits) {
   if (!panel.includes(before)) throw new Error('Studio panel patch anchor missing: ' + before.slice(0, 80));
