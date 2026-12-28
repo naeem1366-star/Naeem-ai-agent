@@ -5311,7 +5311,7 @@ THE SOFTWARE.
 }
 
 
-#rotateNotice{display:none;position:fixed;inset:0;z-index:10000;background:#101321;color:#fff;align-items:center;justify-content:center;text-align:center;padding:28px;font:600 18px/1.9 system-ui;direction:rtl}#rotateNotice .inner{max-width:320px}#rotateNotice .symbol{font-size:48px;display:block;margin-bottom:12px}@media(max-width:700px) and (orientation:portrait){#rotateNotice{display:flex}}
+
 
 /* EMA Junior: typed AI conversations and the immersive classroom */
 .nametag.robot{pointer-events:auto;cursor:pointer}
