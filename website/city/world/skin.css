@@ -4265,3 +4265,134 @@ THE SOFTWARE.
   #studio #suggest { min-height: 24px; }
   #studio #suggest #shuffle { height: 23px; min-height: 23px; }
 }
+
+
+/* Unified mobile dock: build composer and all primary city controls share one bottom bar. */
+@media (max-width: 700px) {
+  #bottomDock {
+    position: fixed;
+    left: max(7px, env(safe-area-inset-left));
+    right: max(7px, env(safe-area-inset-right));
+    bottom: max(5px, env(safe-area-inset-bottom));
+    z-index: 45;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid #dfe3f3;
+    border-radius: 15px;
+    background: rgba(255,255,255,.97);
+    box-shadow: 0 5px 24px #10152b35;
+    padding: 0;
+  }
+  #bottomDock #builder {
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0;
+    padding: 5px 8px 6px;
+    border: 0;
+    border-bottom: 1px solid #e8eaf3;
+    border-radius: 0;
+    box-shadow: none;
+    z-index: auto;
+  }
+  #bottomDock .builderInfo { margin: 0 0 4px; gap: 6px; }
+  #bottomDock .line { gap: 5px; }
+  #bottomDock .line strong { font-size: 13px; }
+  #bottomDock .ai svg { width: 16px; height: 16px; }
+  #bottomDock .builderInfo small { font-size: 9px; }
+  #bottomDock .sub { min-height: 28px; padding: 2px 7px; font-size: 10px; }
+  #bottomDock #idea { display: flex; gap: 4px; padding: 3px; border-radius: 9px; }
+  #bottomDock #prompt { min-width: 0; min-height: 32px; padding: 4px 7px; font-size: 12px; }
+  #bottomDock #plan { min-height: 32px; padding: 4px 8px; font-size: 10px; white-space: nowrap; }
+  #bottomDock #plan svg { width: 15px; height: 15px; }
+  #bottomDock #suggest { display: flex !important; margin: 0; min-height: 0; }
+  #bottomDock #suggest button:not(#shuffle) { display: none !important; }
+  #bottomDock #shuffle { display: flex !important; width: 32px; height: 32px; min-height: 32px; padding: 4px; margin: 0; }
+  #bottomDock .rail {
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 3px;
+    width: 100%;
+    min-height: 42px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 3px 5px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    scrollbar-width: none;
+    white-space: nowrap;
+  }
+  #bottomDock .rail::-webkit-scrollbar { display: none; }
+  #bottomDock .railBtn,
+  #bottomDock .rail > .circle,
+  #bottomDock .camera button,
+  #bottomDock .history button {
+    position: relative !important;
+    flex: 0 0 36px;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 36px !important;
+    min-width: 36px;
+    height: 35px !important;
+    min-height: 35px;
+    padding: 3px;
+    gap: 0;
+    border-radius: 9px;
+    font-size: 0;
+    transform: none !important;
+  }
+  #bottomDock .railBtn svg,
+  #bottomDock .circle svg,
+  #bottomDock .camera svg,
+  #bottomDock .history svg { width: 18px; height: 18px; }
+  #bottomDock .rail i { display: none !important; }
+  #bottomDock .camera,
+  #bottomDock .history,
+  #bottomDock .camera .pair {
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    display: flex !important;
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 3px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  #bottomDock .camera .pair { gap: 2px; }
+  #bottomDock .camera .pair button { flex-basis: 31px; min-width: 31px; width: 31px !important; }
+  #bottomDock #audio, #bottomDock #night, #bottomDock #settings { flex: 0 0 36px; }
+  #bottomDock #profileBox { display: none; }
+  #studio header .profileBox { display: flex !important; }
+  #studio header .profileBox .person { display: flex !important; }
+  #studio header .profileBox .person span,
+  #studio header .profileBox .person svg { display: none !important; }
+  #studio #stick, #studio .dpad, #studio #walkActions {
+    bottom: calc(max(5px, env(safe-area-inset-bottom)) + 100px) !important;
+  }
+  #studio #notice { bottom: calc(max(5px, env(safe-area-inset-bottom)) + 112px) !important; }
+}
+@media (max-width: 590px) and (orientation: landscape) {
+  #bottomDock { left: 5px; right: 5px; bottom: 3px; }
+  #bottomDock #builder { padding: 3px 6px; }
+  #bottomDock .builderInfo { margin-bottom: 2px; }
+  #bottomDock .rail { min-height: 36px; }
+  #bottomDock .railBtn, #bottomDock .rail > .circle,
+  #bottomDock .camera button, #bottomDock .history button { height: 31px !important; min-height: 31px; }
+  #studio #stick, #studio .dpad, #studio #walkActions { bottom: 82px !important; }
+}
