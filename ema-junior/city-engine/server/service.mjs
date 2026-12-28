@@ -1,7 +1,9 @@
-import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
+import { fresh, onPitch, kick, evolve } from '../shared/field.js';
+import { economy } from './economy.mjs';
+import { randomUUID, randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { store } from './storage.mjs';
 import { planner } from './planner.mjs';
-import { check, number, shape, looks, transform } from './rules.mjs';
+import { check, number, shape, looks, validate, transform } from './rules.mjs';
 import { phrases, center, CAP, STEP, grid, challenges } from '../shared/city.js';
 const rand = () => randomBytes(32).toString('base64url');
 const digest = (s) => createHash('sha256').update(s).digest();
@@ -22,14 +24,21 @@ export function service(env = {}) {
   check(!env.IMA_MODE || ['app', 'demo'].includes(env.IMA_MODE), 'Invalid mode');
   if (onlyApp) check(env.IMA_APP_KEY?.length >= 32, 'Set IMA_APP_KEY (32+ characters)');
   const db = store(env.IMA_DB || 'data/ima.sqlite'),
+    money = economy(env),
     ai = planner(env),
     tokens = new Map(),
     tickets = new Map(),
-    rates = new Map();
+    rates = new Map(),
+    fields = new Map();
+  function field(room, now) {
+    if (!fields.has(room)) fields.set(room, fresh(now));
+    return evolve(fields.get(room), now);
+  }
   const roomKey = (s) => s.room + '#' + s.id;
   const permit = (s) => ({ build: s.build && !db.lock(s.room), chat: s.chat, ai: s.ai && ai.active });
   function clean() {
     const t = Date.now();
+    for (const [r, v] of fields) if (t - v.at > 300000) fields.delete(r);
     for (const m of [tokens, tickets, rates]) for (const [k, v] of m) if (v.expires <= t) m.delete(k);
   }
   const timer = setInterval(clean, 30000);
@@ -89,18 +98,20 @@ export function service(env = {}) {
       now,
       players,
       epoch,
-      permissions: permit(s),
+      ...(onPitch(s.pos) ? { ball: { ...field(r, now) } } : {}),
+      permissions: { ...permit(s), economy: !!money },
       ...(epoch === rev ? {} : { atlas: db.atlas(r, s.id), me: db.mine(r, s.id) }),
     };
   }
   function init(s) {
-    return { token: s.token, mode: onlyApp ? 'app' : 'demo', ...snapshot(s, -1) };
+    return { token: s.token, book: db.journey.read(s), mode: onlyApp ? 'app' : 'demo', ...snapshot(s, -1) };
   }
   async function api(path, b, auth, peer = 'local') {
     check(b && typeof b === 'object' && !Array.isArray(b));
     if (path === '/launch') {
       check(onlyApp && safeKey(auth, env.IMA_APP_KEY), 'Backend authorization required.', 403);
-      shape(b, ['room', 'member', 'canBuild', 'canChat', 'allowAI']);
+      shape(b, ['room', 'member', 'canBuild', 'canChat', 'allowAI', 'family']);
+      check(b.family === undefined || code(b.family));
       check(code(b.room) && code(b.member), 'Use stable opaque member and room IDs.');
       for (const k of ['canBuild', 'canChat', 'allowAI'])
         check(b[k] === undefined || typeof b[k] === 'boolean');
@@ -108,6 +119,7 @@ export function service(env = {}) {
       check(tickets.size < 2048, 'Too many pending launches.', 429);
       const ticket = rand();
       tickets.set(ticket, {
+        family: b.family,
         room: 'app_' + b.room,
         subject: digest(b.room + '|' + b.member).toString('hex'),
         build: b.canBuild !== false,
@@ -151,11 +163,28 @@ export function service(env = {}) {
       a = get(s),
       { room: r, id } = s;
     gate(rates, 'req:' + roomKey(s), 750);
+    const walletIdentity = () => ({
+      room: r,
+      subject: s.subject,
+      plot: id,
+      alias: JSON.parse(a.look).alias,
+      verified: onlyApp,
+      family: s.family,
+      canBuild: permit(s).build,
+      blocks: [...db.blocks(r, id)],
+      mine: () => db.mine(r, id),
+    });
+    if (path === '/economy') {
+      check(money, 'اقتصاد آزمایشی روی این سرور فعال نیست.', 503);
+      gate(rates, 'economy:' + roomKey(s), 80);
+      check(!['readLicense', 'installed', 'readBackup'].includes(b.action), 'فقط از کارگاه.', 403);
+      return money.run(walletIdentity(), b);
+    }
     if (path === '/logout') {
       tokens.delete(s.token);
       return { ok: true };
     }
-    if (path === '/sync') {
+    if (path === '/sync' || path === '/journey' || path === '/kick') {
       if (b.pos) {
         const { x, z, y, a, car, speed } = shape(b.pos, ['x', 'z', 'y', 'a', 'car', 'speed']);
         const limit = STEP * (Math.ceil(Math.sqrt(CAP + 4) / 2) + 1);
@@ -171,6 +200,18 @@ export function service(env = {}) {
         s.pos = { x, z, y, a, car, speed };
       }
       s.last = Date.now();
+      if (path === '/kick') {
+        shape(b, ['pos', 'yaw']);
+        gate(rates, 'kick:' + roomKey(s), 3, 1200);
+        const now = Date.now(),
+          ball = field(r, now);
+        check(kick(ball, s.pos, b.yaw, now), 'برای شوت، پیاده به توپ نزدیک شو.');
+        return { ball: { ...ball } };
+      }
+      if (path === '/journey') {
+        gate(rates, 'journey:' + roomKey(s), 100);
+        return db.journey.act(s, b);
+      }
       return snapshot(s, b.epoch);
     }
     if (path === '/lots') {
@@ -211,7 +252,18 @@ export function service(env = {}) {
     check(b.version === a.version, 'زمین عوض شده؛ دوباره تلاش کن.', 409);
     if (path === '/plan') {
       gate(rates, 'plan:' + roomKey(s), 36);
-      shape(b, ['plot', 'version', 'text', 'point', 'selected', 'op', 'strict', 'remix']);
+      shape(b, [
+        'plot',
+        'version',
+        'text',
+        'point',
+        'selected',
+        'op',
+        'strict',
+        'remix',
+        'license',
+        'backup',
+      ]);
       check(!s.busy, 'پیش‌نمایش قبلی هنوز آماده نیست.', 409);
       s.busy = true;
       try {
@@ -220,7 +272,31 @@ export function service(env = {}) {
           gate(rates, 'model:' + roomKey(s), 12);
         }
         let candidate;
-        if (b.remix !== undefined) {
+        if (b.license !== undefined || b.backup !== undefined) {
+          const saving = b.backup !== undefined;
+          shape(b, ['plot', 'version', saving ? 'backup' : 'license']);
+          check(money, 'سرویس بازارچه خاموش است.');
+          const { blueprint, category } = await money.run(walletIdentity(), {
+            action: saving ? 'readBackup' : 'readLicense',
+            data: { id: saving ? b.backup : b.license },
+          });
+          const bp = validate(structuredClone(blueprint));
+          for (const o of bp.items) o.id = randomUUID();
+          if (['item', 'decor'].includes(category)) {
+            const { id: unused, x, z, ...part } = bp.items[0];
+            candidate = {
+              ...transform(db.mine(r, id).bp, { action: 'add', parts: [part] }, { x: 5, z: 0 }, null, false),
+              engine: 'licensedPiece',
+            };
+          } else
+            candidate = {
+              bp,
+              action: 'replace',
+              engine: saving ? 'backup' : 'license',
+              changed: bp.items.map((v) => v.id),
+              shifted: false,
+            };
+        } else if (b.remix !== undefined) {
           shape(b, ['plot', 'version', 'remix']);
           const source = number(b.remix, 1, CAP);
           const owner = db.row(r, source);
@@ -255,7 +331,14 @@ export function service(env = {}) {
         } else candidate = await ai.make(db.mine(r, id).bp, b, s.ai);
         const current = get(s);
         check(current.version === a.version && permit(s).build, 'زمین تغییر کرده است.', 409);
-        s.draft = { token: rand(), version: a.version, expires: Date.now() + 120000, bp: candidate.bp };
+        s.draft = {
+          backup: b.backup,
+          license: b.license,
+          token: rand(),
+          version: a.version,
+          expires: Date.now() + 120000,
+          bp: candidate.bp,
+        };
         return { ...candidate, ticket: s.draft.token };
       } finally {
         s.busy = false;
@@ -271,8 +354,30 @@ export function service(env = {}) {
         'پیش‌نمایش منقضی شده. دوباره طرح بگیر.',
         409,
       );
-    db.publish(r, id, a.version, path.slice(1), s.draft?.bp);
+    const draft = s.draft;
+    if (path === '/commit' && (draft.license || draft.backup)) {
+      await money.run(walletIdentity(), {
+        action: draft.backup ? 'readBackup' : 'readLicense',
+        data: { id: draft.backup || draft.license },
+      });
+      check(
+        get(s).version === a.version && s.draft === draft && draft.expires > Date.now() && permit(s).build,
+        'زمین یا پیش‌نمایش تغییر کرد.',
+        409,
+      );
+    }
+    db.publish(r, id, a.version, path.slice(1), draft?.bp);
     s.draft = null;
+    if (path === '/commit' && draft.license) {
+      try {
+        await money.run(
+          { ...walletIdentity(), trustedInstall: true },
+          { action: 'installed', key: randomUUID(), data: { id: draft.license } },
+        );
+      } catch {
+        return { ...snapshot(s, -1), usageWarning: true };
+      }
+    }
     return snapshot(s, -1);
   }
   return {
@@ -280,6 +385,7 @@ export function service(env = {}) {
     close() {
       clearInterval(timer);
       db.close();
+      money?.close();
     },
   };
 }

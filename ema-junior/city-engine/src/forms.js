@@ -4,6 +4,7 @@ import {
   colors,
   colorName,
   actors,
+  aliases,
   cars,
   roles,
   specs,
@@ -28,6 +29,7 @@ export function btn(host, title, action, cls = 'opt') {
   el.onclick = action;
   return el;
 }
+const array = (a) => Object.fromEntries(a.map((x) => [x, x]));
 function select(host, label, id, data, value, change) {
   const l = add(host, 'label', '', label),
     s = add(l, 'select');
@@ -125,19 +127,8 @@ export function avatarForm(host, me, save) {
     i.alt = '';
   }
   const fields = add(options, 'div', 'fields');
-  const nameLabel = add(fields, 'label', '', 'نام بازیکن');
-  const nameInput = add(nameLabel, 'input');
-  nameInput.type = 'text';
-  nameInput.id = 'f-alias';
-  nameInput.value = data.alias || '';
-  nameInput.placeholder = 'مثلاً نیک یا آریا';
-  nameInput.maxLength = 18;
-  nameInput.minLength = 2;
-  nameInput.autocomplete = 'nickname';
-  nameInput.setAttribute('aria-label', 'نام بازیکن');
-  nameInput.oninput = () => (data.alias = nameInput.value);
-  add(options, 'p', 'muted', 'یک نام دلخواه انتخاب کن؛ نام خانوادگی، شماره تلفن یا نشانی ننویس.');
   for (const [id, label, values] of [
+    ['alias', 'نام نمایشی', array(aliases)],
     ['role', 'نقش شهر', roles],
     ['hair', 'مدل مو', haircuts],
     ['accessory', 'وسیله', extras],

@@ -186,6 +186,14 @@ export function human(parent, c) {
     tee = c.outfit === 'tee',
     H = new Form(),
     B = new Form();
+  // Junior compass stitched on a miniature day pack.
+  if (!jacket || c.accessory !== 'none') {
+    B.soft(0, -0.225, -0.179, 0.338, 0.378, 0.153, D)
+      .soft(0, -0.283, -0.259, 0.303, 0.163, 0.05, C)
+      .box(0, -0.218, -0.286, 0.266, 0.018, 0.02, 0xffeab7)
+      .star(0, -0.116, -0.273, 0.076, 0.021, 0xffca3a);
+    for (const sign of [-1, 1]) B.soft(sign * 0.147, -0.028, -0.077, 0.05, 0.142, 0.191, D);
+  }
   head(H, c, skin, female);
   H.make(neck).scale.setScalar(1.26);
   neck.rotation.y = 0.23;
@@ -390,22 +398,28 @@ export function human(parent, c) {
   }
   g.scale.setScalar(female ? 0.963 : 1);
   shadow(g, 1.38, 0.857);
-  function pose(t = 0, speed = 0, air = false, ready = false) {
+  function pose(t = 0, speed = 0, air = false, ready = false, fall = false, land = 0, reach = false) {
     const stride = Math.sin(t),
       run = Math.min(1, speed / 6),
       power = Math.min(1, speed * 0.46);
     body.position.y = 0.91 + power * 0.047 * Math.abs(stride) - 0.014 * power;
-    chest.rotation.x = air ? 0.22 : 0.165 * run;
+    body.position.y += 0.013 * Math.sin(t * 1.42) * (1 - power) - land * 0.118;
+    chest.rotation.x = air ? (fall ? -0.06 : 0.25) : 0.165 * run + land * 0.27 + (reach ? 0.13 : 0);
+    chest.rotation.z = power * 0.047 * Math.cos(t);
     chest.rotation.y = ready ? -0.14 : 0.115 * stride * power;
     neck.rotation.y = ready ? -0.16 : 0.035 * Math.cos(t * 0.55);
     neck.rotation.x = ready ? 0.023 : -0.118 * run;
     for (const { hip, knee, i } of legs) {
       hip.rotation.z = i * (ready ? 0.112 : 0.041);
       hip.rotation.x = air ? (i > 0 ? -0.92 : 0.12) : -0.085 + power * (stride * i * (0.43 + 0.392 * run));
-      knee.rotation.x = air ? 0.761 : 0.108 + Math.max(0, Math.cos(t) * i) * power * (0.56 + 0.86 * run);
+      knee.rotation.x = air
+        ? fall
+          ? 0.32
+          : 0.81
+        : 0.108 + land * 0.68 + Math.max(0, Math.cos(t) * i) * power * (0.56 + 0.86 * run);
     }
     for (const { shoulder, elbow, i } of arms) {
-      shoulder.rotation.z = i * (air ? 0.68 : 0.156);
+      shoulder.rotation.z = i * (air ? (fall ? 1.23 : 0.68) : 0.156);
       shoulder.rotation.x = ready ? 0.125 : 0.143 + 0.394 * run - stride * i * power * 0.74;
       elbow.rotation.x = ready ? -0.337 : -0.251 - 0.971 * run;
     }
@@ -413,6 +427,18 @@ export function human(parent, c) {
   g.userData.wave = (time) => {
     arms[1].shoulder.rotation.z = 2.4 + Math.sin(time * 12) * 0.39;
     arms[1].elbow.rotation.x = -0.16;
+  };
+  g.userData.rest = () => {
+    body.position.y = 0.554;
+    chest.rotation.x = 0.056;
+    for (const { hip, knee } of legs) {
+      hip.rotation.x = -1.43;
+      knee.rotation.x = 1.33;
+    }
+    for (const { shoulder, elbow } of arms) {
+      shoulder.rotation.x = -0.49;
+      elbow.rotation.x = -0.74;
+    }
   };
   g.userData.pose = pose;
   pose(0, 0, false, true);

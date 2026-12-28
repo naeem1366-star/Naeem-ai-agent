@@ -1,3 +1,4 @@
+import { climate } from './atmosphere.js';
 import { T, Form, put, PI, TAU, group, random, tint, bright, vec } from './core.js';
 // Layered, camera-centred day/night sky with low-poly scenery, star points and striped balloons.
 export function skyline(scene) {
@@ -19,10 +20,14 @@ export function skyline(scene) {
     new T.ShaderMaterial({
       depthWrite: false,
       side: T.BackSide,
-      uniforms: { zen: { value: new T.Color(0x328af6) }, line: { value: new T.Color(0xc0f1ff) } },
+      uniforms: {
+        sunDir: { value: vec() },
+        zen: { value: new T.Color(0x328af6) },
+        line: { value: new T.Color(0xc0f1ff) },
+      },
       vertexShader:
         'varying vec3 v; void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-      fragmentShader: `uniform vec3 zen, line;varying vec3 v;void main(){float y=normalize(v).y;vec3 c=mix(line,zen,smoothstep(-.17,.49,y));gl_FragColor=vec4(c,1.);
+      fragmentShader: `uniform vec3 zen, line,sunDir;varying vec3 v;void main(){float y=normalize(v).y;vec3 c=mix(line,zen,smoothstep(-.17,.49,y));float d=distance(normalize(v),sunDir);c+=vec3(.99,.73,.35)*(.55*exp(-d*6.)+.38*exp(-d*17.));gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  }`,
     }),
@@ -69,7 +74,6 @@ export function skyline(scene) {
     stars = dots.make(background, 0, 0, 0, bright);
   for (const m of [clouds, mountains])
     m.material = new T.MeshBasicMaterial({ fog: false, vertexColors: true, side: T.DoubleSide });
-  stars.material = clouds.material;
   stars.visible = false;
   for (let j = 0; j < 108; j++) {
     const a = (j / 108) * TAU,
@@ -117,28 +121,13 @@ export function skyline(scene) {
     b.make(k);
     balloons.push(k);
   }
-  let dark = false;
-  function night(on) {
-    dark = on;
-    lights.intensity = on ? 1.28 : 1.975;
-    lights.color.set(on ? 0x8c9cff : 0xfffffb);
-    lights.groundColor.set(on ? 0xb282cf : 0xffdfeb);
-    sun.color.set(on ? 0xffb3bf : 0xfff3dc);
-    sun.intensity = on ? 0.785 : 2.04;
-    edge.intensity = on ? 0.756 : 0.52;
-    sky.material.uniforms.zen.value.set(on ? 0x121638 : 0x328af6);
-    sky.material.uniforms.line.value.set(on ? 0x7567bd : 0xd4f6ff);
-    scene.fog.color.set(on ? 0x514a87 : 0xb8e8ff);
-    stars.visible = on;
-    clouds.material.color.set(on ? 0x475599 : 0xffffff);
-    mountains.material.color.set(on ? 0x424d9c : 0xffffff);
-  }
+  stars.material = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
+  const weather = climate(scene, background, sky, sun, edge, lights, stars, clouds, mountains);
   return {
-    night,
-    move(x, z, t) {
+    move(x, z, t, S, time) {
       background.position.set(x, 0, z);
       sun.target.position.set(x, 0, z);
-      sun.position.set(x - 31, 49, z + 26);
+      weather.update(t, S.prefs, S, time);
       balloons.forEach((k, i) => {
         const a = i * 1.256 - 1.81,
           r = 78 + i * 4;

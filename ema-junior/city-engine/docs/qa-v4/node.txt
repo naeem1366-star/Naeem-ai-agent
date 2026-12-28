@@ -1,0 +1,216 @@
+
+> ima-junior@4.0.0-beta.1 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: Training partner finds a bounded route around a house, not through its walls
+ok 1 - Training partner finds a bounded route around a house, not through its walls
+  ---
+  duration_ms: 7.566645
+  type: 'test'
+  ...
+# Subtest: Practice bot completes local mission without taking player objectives
+ok 2 - Practice bot completes local mission without taking player objectives
+  ---
+  duration_ms: 13.756311
+  type: 'test'
+  ...
+# (node:6719) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: All plots have distinct coordinates and valid starter layouts
+ok 3 - All plots have distinct coordinates and valid starter layouts
+  ---
+  duration_ms: 58.762463
+  type: 'test'
+  ...
+# Subtest: Compound Persian text, numbers and roof
+ok 4 - Compound Persian text, numbers and roof
+  ---
+  duration_ms: 23.612115
+  type: 'test'
+  ...
+# Subtest: Rules support mixtures of mechanics
+ok 5 - Rules support mixtures of mechanics
+  ---
+  duration_ms: 5.589997
+  type: 'test'
+  ...
+# Subtest: Membership and one-use launches, same member keeps original land
+ok 6 - Membership and one-use launches, same member keeps original land
+  ---
+  duration_ms: 8.503795
+  type: 'test'
+  ...
+# Subtest: Preview stays private, commit shared, no direct writes or editing a neighbour
+ok 7 - Preview stays private, commit shared, no direct writes or editing a neighbour
+  ---
+  duration_ms: 10.832285
+  type: 'test'
+  ...
+# Subtest: Data survives restart and external IDs never appear in public responses
+ok 8 - Data survives restart and external IDs never appear in public responses
+  ---
+  duration_ms: 15.799082
+  type: 'test'
+  ...
+# Subtest: Membership boundaries, disabled chat, view-only and maintenance
+ok 9 - Membership boundaries, disabled chat, view-only and maintenance
+  ---
+  duration_ms: 7.932546
+  type: 'test'
+  ...
+# Subtest: Fixed phrases, visibility, reporting and two-way block
+ok 10 - Fixed phrases, visibility, reporting and two-way block
+  ---
+  duration_ms: 3.871772
+  type: 'test'
+  ...
+# Subtest: Unsupported payload, bounds, quotas, collisions and private details
+ok 11 - Unsupported payload, bounds, quotas, collisions and private details
+  ---
+  duration_ms: 5.060833
+  type: 'test'
+  ...
+# Subtest: Fictional bots move on fixed routes, no live accounts
+ok 12 - Fictional bots move on fixed routes, no live accounts
+  ---
+  duration_ms: 1.816071
+  type: 'test'
+  ...
+# Subtest: Every primitive has nonempty geometry
+ok 13 - Every primitive has nonempty geometry
+  ---
+  duration_ms: 179.094805
+  type: 'test'
+  ...
+# (node:6726) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: Prior controls are translated once; a new setting wins without changing the old record
+ok 14 - Prior controls are translated once; a new setting wins without changing the old record
+  ---
+  duration_ms: 1.777681
+  type: 'test'
+  ...
+# Subtest: Distant parcels preserve bounded geometry for every item and restore full, selectable models nearby
+ok 15 - Distant parcels preserve bounded geometry for every item and restore full, selectable models nearby
+  ---
+  duration_ms: 643.647148
+  type: 'test'
+  ...
+# Subtest: A delayed stop from the previous departure cannot cancel a restarted itinerary
+ok 16 - A delayed stop from the previous departure cannot cancel a restarted itinerary
+  ---
+  duration_ms: 2.277686
+  type: 'test'
+  ...
+# Subtest: Fast-travel arrival: separate coincident avatars visually, preserving network and objective positions
+ok 17 - Fast-travel arrival: separate coincident avatars visually, preserving network and objective positions
+  ---
+  duration_ms: 1.093859
+  type: 'test'
+  ...
+# (node:6733) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: Copy a challenge as local editable goals, leave the creator untouched
+ok 18 - Copy a challenge as local editable goals, leave the creator untouched
+  ---
+  duration_ms: 38.840394
+  type: 'test'
+  ...
+# Subtest: Local edits preserve meaning of relative changes and roof details
+ok 19 - Local edits preserve meaning of relative changes and roof details
+  ---
+  duration_ms: 3.933329
+  type: 'test'
+  ...
+# Subtest: Analog: centre, dead zone, range, diagonal and configurable gain
+ok 20 - Analog: centre, dead zone, range, diagonal and configurable gain
+  ---
+  duration_ms: 1.867073
+  type: 'test'
+  ...
+# Subtest: Raycast uses CSS-relative coordinates even in a scaled, inset canvas
+ok 21 - Raycast uses CSS-relative coordinates even in a scaled, inset canvas
+  ---
+  duration_ms: 1.656212
+  type: 'test'
+  ...
+# (node:6747) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: External app bridge, HTTP sessions, position, persona, chat and real shared gameplay blueprint
+ok 22 - External app bridge, HTTP sessions, position, persona, chat and real shared gameplay blueprint
+  ---
+  duration_ms: 163.402184
+  type: 'test'
+  ...
+# Subtest: Text model adapter with consent, private input minimization and local fallback
+ok 23 - Text model adapter with consent, private input minimization and local fallback
+  ---
+  duration_ms: 67.502987
+  type: 'test'
+  ...
+# (node:6755) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: All analog directions, drift, sensitivity, diagonal cap and continuity
+ok 24 - All analog directions, drift, sensitivity, diagonal cap and continuity
+  ---
+  duration_ms: 2.475835
+  type: 'test'
+  ...
+# Subtest: Simulated steps: holding walk, turning, jumping, braking, release, no stuck motion
+ok 25 - Simulated steps: holding walk, turning, jumping, braking, release, no stuck motion
+  ---
+  duration_ms: 16.779806
+  type: 'test'
+  ...
+# Subtest: All 360 legacy parcel coordinates preserved; civic extensions are distinct
+ok 26 - All 360 legacy parcel coordinates preserved; civic extensions are distinct
+  ---
+  duration_ms: 7.07417
+  type: 'test'
+  ...
+# Subtest: Landmarks stream and all trail starts and gates are reachable in the static layout
+ok 27 - Landmarks stream and all trail starts and gates are reachable in the static layout
+  ---
+  duration_ms: 2427.867555
+  type: 'test'
+  ...
+# Subtest: Server route state: nine tracks, checkpoint order, expiration, awards, and best times
+ok 28 - Server route state: nine tracks, checkpoint order, expiration, awards, and best times
+  ---
+  duration_ms: 3.221714
+  type: 'test'
+  ...
+# Subtest: Festival changes on server time. Seals cannot be redeemed twice or from another district
+ok 29 - Festival changes on server time. Seals cannot be redeemed twice or from another district
+  ---
+  duration_ms: 0.648043
+  type: 'test'
+  ...
+# Subtest: Rejoin after restart restores personal travel log without exposing it to another member
+ok 30 - Rejoin after restart restores personal travel log without exposing it to another member
+  ---
+  duration_ms: 17.061591
+  type: 'test'
+  ...
+# Subtest: Ball travels, scores five goals, resets, and rejects cars
+ok 31 - Ball travels, scores five goals, resets, and rejects cars
+  ---
+  duration_ms: 0.5779
+  type: 'test'
+  ...
+# Subtest: Two members share the same moving ball; other rooms and distant users do not receive its state
+ok 32 - Two members share the same moving ball; other rooms and distant users do not receive its state
+  ---
+  duration_ms: 5.070429
+  type: 'test'
+  ...
+1..32
+# tests 32
+# suites 0
+# pass 32
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5265.201892

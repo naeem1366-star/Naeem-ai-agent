@@ -27,7 +27,7 @@ await build({
 fs.copyFileSync('assets/vazirmatn.woff2', 'public/font.woff2');
 fs.writeFileSync(
   'public/skin.css',
-  text('src/skin.css') + '\n' + text('src/panels.css') + '\n/*' + licenses + '*/',
+  text('src/skin.css') + '\n' + text('src/panels.css') + '\n' + text('src/plus.css') + '\n/*' + licenses + '*/',
 );
 fs.writeFileSync('public/index.html', symbols(text('src/index.html')));
 console.log('Ima Junior browser build ready');

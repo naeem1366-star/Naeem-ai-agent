@@ -1,6 +1,6 @@
 // Import ONLY from your trusted application backend, after checking the signed-in member.
 export async function cityLink(
-  { member, room = 'main', canBuild = true, canChat = false, allowAI = false },
+  { member, room = 'main', canBuild = true, canChat = false, allowAI = false, family },
   env = process.env,
 ) {
   const publicBase = new URL(env.IMA_PUBLIC_ORIGIN),
@@ -17,7 +17,7 @@ export async function cityLink(
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.IMA_APP_KEY}` },
     redirect: 'error',
     signal: AbortSignal.timeout(5000),
-    body: JSON.stringify({ member: String(member ?? ''), room, canBuild, canChat, allowAI }),
+    body: JSON.stringify({ member: String(member ?? ''), room, canBuild, canChat, allowAI, family }),
   });
   if (!response.ok) throw Error('Could not open city: ' + response.status);
   const { ticket } = await response.json();

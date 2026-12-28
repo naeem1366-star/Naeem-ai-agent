@@ -34,6 +34,7 @@ export function play(S, link, ui, audio) {
     }
   }
   function tryTask(id, withBot = false) {
+    if (S.onRoute) return ui.toast('اول مسیر سفر را تمام یا متوقف کن.');
     let p = land.get(id);
     if (!p || !p.items.some((o) => challenges.includes(o.kind)))
       return ui.toast('اول ستاره، دروازه یا سیبل بساز.');
@@ -117,7 +118,8 @@ export function play(S, link, ui, audio) {
     );
   }
   function drive() {
-    if (S.build) return;
+    if (S.build || S.rideStart) return;
+    S.rest = false;
     if (!pos.car && !valid(pos.x, pos.z, 1.22)) {
       ui.toast('کمی از ساختمان دور شو.');
       return;
@@ -128,9 +130,14 @@ export function play(S, link, ui, audio) {
     pos.a = S.yaw + PI;
     audio.tone('door');
     ui.vehicle(pos.car);
-    ui.toast(pos.car ? 'با جهت‌ها بران؛ فاصله برای ترمز' : 'پیاده شدی');
+    ui.toast(pos.car ? 'با جوی‌استیک یا جهت‌ها بران؛ برای توقف ترمز بگیر' : 'پیاده شدی');
   }
   function reset() {
+    S.rest = false;
+    S.rideStart = 0;
+    S.launch = 0;
+    S.splash = 0;
+    pos.y = 0;
     available = '';
     pos.car = false;
     pos.speed = 0;
@@ -140,8 +147,17 @@ export function play(S, link, ui, audio) {
     end();
   }
   function move(dt, keys) {
-    const h = Number(keys.has('right')) - Number(keys.has('left')),
+    let h = Number(keys.has('right')) - Number(keys.has('left')),
       v = Number(keys.has('up')) - Number(keys.has('down'));
+    let autoRun = false;
+    if (!h && !v && S.axis) {
+      h = S.axis.x;
+      v = S.axis.y;
+      if (S.prefs.layout.startsWith('solo') && !pos.car) {
+        autoRun = Math.hypot(h, v) > 0.94;
+        if (!S.looking && Math.abs(h) > 0.43) S.yaw -= dt * h * 1.78;
+      }
+    }
     const p = pos,
       k = clamp(dt * 8, 0, 1),
       angle = S.yaw;
@@ -155,20 +171,22 @@ export function play(S, link, ui, audio) {
       p.a -= dt * h * 1.57 * clamp(p.speed / 3, -1, 1);
       dx = Math.sin(p.a) * p.speed * dt;
       dz = Math.cos(p.a) * p.speed * dt;
-      if (Math.abs(p.speed) > 0.2) S.yaw = turn(S.yaw, p.a - PI, k);
+      if (!S.looking && Math.abs(p.speed) > 0.2) S.yaw = turn(S.yaw, p.a - PI, k);
       audio.rpm(p.speed);
     } else {
       if (keys.has('hop') && air <= 0.01) {
         vy = 6.34;
         audio.tone('jump');
       }
-      const run = keys.has('run') || boost > clock;
+      const run = autoRun || keys.has('run') || boost > clock;
       const len = Math.hypot(h, v);
-      p.speed = len ? (boost > clock ? 11.92 : run ? 8.38 : 4.74) : 0;
+      p.speed = Math.min(1, len) * (boost > clock ? 11.92 : run ? 8.38 : 4.74);
       dx = ((Math.cos(angle) * h - Math.sin(angle) * v) * p.speed * dt) / (len || 1);
       dz = ((-Math.sin(angle) * h - Math.cos(angle) * v) * p.speed * dt) / (len || 1);
       if (len) p.a = turn(p.a, Math.atan2(dx, dz), Math.min(dt * 17, 1));
     }
+    S.upSpeed = vy;
+    S.air = air;
     keys.delete('hop');
     let r = p.car ? 1.16 : 0.306;
     if (valid(p.x + dx, p.z, r)) p.x += dx;
@@ -188,6 +206,8 @@ export function play(S, link, ui, audio) {
       Math.max(Math.abs(p.x - Math.round(p.x / STEP) * STEP), Math.abs(p.z - Math.round(p.z / STEP) * STEP)) >
       18.55;
     p.y = air - (street ? 0.201 : 0);
+    if (S.place === -10 && Math.abs(p.x - 3 * STEP) < 15 && Math.abs(p.z + 460) < 14)
+      p.y += p.z + 460 > 5.35 ? 0.427 : 0.18;
   }
   function update(dt, keys) {
     clock += dt;
@@ -207,6 +227,11 @@ export function play(S, link, ui, audio) {
       }
       return;
     }
+    if (S.rideStart) {
+      pos.speed = 0;
+      return;
+    }
+    if (S.rest && (keys.size || S.axis.x || S.axis.y)) S.rest = false;
     let n = Math.ceil(dt / 0.02);
     for (let j = 0; j < n; j++) move(dt / n, keys);
     const l = land.get(S.place);
@@ -226,7 +251,8 @@ export function play(S, link, ui, audio) {
           audio.tone('jump');
         }
       }
-    const offer = l && !challenge && l.items.some((o) => challenges.includes(o.kind)) ? S.place : 0;
+    const offer =
+      !S.onRoute && l && !challenge && l.items.some((o) => challenges.includes(o.kind)) ? S.place : 0;
     if (offer !== available) {
       available = offer;
       ui.offer(offer);

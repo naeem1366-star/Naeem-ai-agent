@@ -1,3 +1,5 @@
+import { expedition, confetti } from './expedition.js';
+import { settings } from './input.js';
 import { connect } from './link.js';
 import { startWorld } from './world.js';
 import { sound } from './audio.js';
@@ -45,6 +47,7 @@ function cover(t) {
 async function main() {
   const link = await connect();
   let w,
+    journey,
     move = false,
     busy = false,
     resetForm = null,
@@ -81,7 +84,7 @@ async function main() {
     const p = mine();
     $('face').src = PORTRAITS[p.profile.actor];
     $('username').textContent = name(p);
-    $('role').textContent = roles[p.profile.role];
+    $('role').textContent = roles[p.profile.role] + (totalPoints ? ' · ' + fa(totalPoints) + ' ⭐' : '');
     $('talkTab').disabled = !link.perm.chat;
     $('buildTab').disabled = !link.perm.build;
     $('tool').querySelector('span').textContent = toys[p.profile.toy];
@@ -106,6 +109,7 @@ async function main() {
           rotate: 'چرخش',
           rules: 'قانون جدید',
           add: 'پیش‌نمایش ساخت',
+          replace: 'این طرح جایگزین کل زمین می‌شود',
         }[a.action]
       : selection
         ? catalog[selection.kind][0] + ' انتخاب شد'
@@ -116,6 +120,9 @@ async function main() {
           local: 'سازندهٔ محلی',
           manual: 'قطعه‌چین',
           remix: 'کپی چالش',
+          license: 'مجوز بازارچه',
+          licensedPiece: 'قطعهٔ خریداری‌شده',
+          backup: 'بایگانی من',
           fallback: 'جایگزین محلی',
         }[a.engine]
       : move
@@ -149,7 +156,10 @@ async function main() {
       if (a.shifted) text += ' · چیدمان نزدیک‌ترین جای خالی';
       if (a.action === 'rules' || list.some((o) => ['star', 'gate', 'target'].includes(o.kind)))
         text += ' · ' + fa(a.bp.rule.seconds) + ' ثانیه · ' + (a.bp.rule.ordered ? 'به‌ترتیب' : 'آزاد');
-      $('summary').textContent = text;
+      $('summary').textContent =
+        a.action === 'replace'
+          ? 'با تأیید، همهٔ قطعات فعلی با اثر خریداری‌شده جایگزین می‌شوند. برگشت با فلش undo ممکن است.'
+          : text;
       $('commit').lastChild.textContent =
         a.action === 'remove' ? 'تأیید حذف' : a.action === 'add' ? 'تأیید و ساخت' : 'ثبت تغییر';
     }
@@ -190,7 +200,7 @@ async function main() {
     travel(mine().id, true);
     plan(null, false, id);
   }
-  async function plan(op, strict = false, remixId = 0) {
+  async function plan(op, strict = false, remixId = 0, license = null, backup = null) {
     if (busy || !link.perm.build || !w.S.build || w.S.draft) return;
     busy = true;
     move = false;
@@ -200,15 +210,19 @@ async function main() {
     try {
       const draft = await link.call(
         'plan',
-        remixId
-          ? { ...base(), remix: remixId }
-          : {
-              ...base(),
-              point: w.S.point,
-              selected: w.S.selected,
-              ...(op ? { op } : { text: input.value.trim() }),
-              strict,
-            },
+        backup
+          ? { ...base(), backup }
+          : license
+            ? { ...base(), license }
+            : remixId
+              ? { ...base(), remix: remixId }
+              : {
+                  ...base(),
+                  point: w.S.point,
+                  selected: w.S.selected,
+                  ...(op ? { op } : { text: input.value.trim() }),
+                  strict,
+                },
       );
       if (v !== mine().version || !w.S.build) return;
       selectedVersion = v;
@@ -234,17 +248,19 @@ async function main() {
     reflect();
     try {
       const changes = path === 'commit' ? { ticket: w.S.draft.ticket } : {};
-      await link.change(path, { ...base(), ...changes });
+      const saved = await link.change(path, { ...base(), ...changes });
       w.S.draft = null;
       deselect();
       w.sync();
       audio.tone('win');
       toast(
-        path === 'commit'
-          ? 'ثبت شد و در شهر قرار گرفت!'
-          : path === 'undo'
-            ? 'تغییر قبلی برگشت.'
-            : 'تغییر دوباره ثبت شد.',
+        saved.usageWarning
+          ? 'زمین ذخیره شد اما ثبت استفاده در بازارچه نیاز به بررسی دارد.'
+          : path === 'commit'
+            ? 'ثبت شد و در شهر قرار گرفت!'
+            : path === 'undo'
+              ? 'تغییر قبلی برگشت.'
+              : 'تغییر دوباره ثبت شد.',
       );
     } catch (e) {
       error(e);
@@ -291,6 +307,7 @@ async function main() {
     if (!allowTravel()) return;
     close();
     if (w.S.selected) deselect();
+    journey?.stop();
     w.visit(id, build);
     reflect();
   }
@@ -341,6 +358,8 @@ async function main() {
     }
   }
   const titles = {
+    journey: 'سفرهای ایما',
+    controls: 'کنترل و آسمان',
     avatar: 'شخصیت من',
     help: 'راهنمای ایما جونیور',
     map: 'نقشهٔ ایما جونیور',
@@ -357,6 +376,7 @@ async function main() {
     resetForm = null;
   }
   function open(id, arg) {
+    if (id === 'missions') id = 'journey';
     if (!w || busy || (id === 'talk' && !link.perm.chat)) return;
     if (id === 'catalog' && w.S.draft) return;
     resetForm?.();
@@ -368,6 +388,48 @@ async function main() {
     if (!modal.open) modal.showModal();
     modal.scrollTop = 0;
     if (['friends', 'flag', 'map', 'talk', 'help'].includes(id)) soc[id](arg);
+    if (id === 'journey') journey.panel(host);
+    if (id === 'controls') settings(host, w.S.prefs, close);
+    if (id === 'journey') {
+      add(host, 'h3', '', 'چالش‌های محله · ' + fa(totalPoints) + ' ستارهٔ تمرینی');
+      add(
+        host,
+        'p',
+        'info',
+        'بازی‌های شهر را امتحان کن. ستاره‌های مسابقه فقط امتیاز بازی هستند و به پول تبدیل نمی‌شوند.',
+      );
+      for (const [key, label] of [
+        [-3, 'باشگاه ستاره'],
+        [-6, 'بازار فانوس'],
+        [-7, 'درهٔ بلور'],
+        [-8, 'رصدخانهٔ ماه'],
+        [-9, 'پیست شفق'],
+        [-11, 'باغ یخی'],
+      ]) {
+        const row = add(host, 'div', 'row');
+        add(row, 'b', '', label);
+        btn(
+          row,
+          'تکی',
+          () => {
+            if (!allowTravel()) return;
+            travel(key);
+            w.game.tryTask(key);
+          },
+          'visit',
+        );
+        btn(
+          row,
+          'با بات',
+          () => {
+            if (!allowTravel()) return;
+            travel(key);
+            w.game.tryTask(key, true);
+          },
+          'visit',
+        );
+      }
+    }
     if (id === 'catalog') choosePart(host, (k) => open('part', k));
     if (id === 'edit' || id === 'part') {
       const editing = id === 'edit',
@@ -398,6 +460,9 @@ async function main() {
     open,
     toast,
     toggle,
+    interact() {
+      journey?.interact();
+    },
     moving: () => move,
     escape,
     select,
@@ -428,10 +493,14 @@ async function main() {
       }
     },
     reward(v) {
+      confetti();
       totalPoints += v;
       $('role').textContent = roles[mine().profile.role] + ' · ' + fa(totalPoints) + ' ⭐';
     },
     frame(s, goal, t) {
+      if (!s.build) $('night').classList.toggle('on', s.sunlight > 0.5);
+      journey.frame(t, goal);
+      goal = goal || journey.goal();
       if (!s.build && t - lastDraw > 0.127) {
         lastDraw = t;
         mapDraw($('mini'), link, s, goal, true);
@@ -440,6 +509,11 @@ async function main() {
   };
   updateProfile();
   w = startWorld(link, ui, audio);
+  journey = expedition(w, link, audio, { travel, open, toast, canTravel: allowTravel });
+  $('stopRoute').onclick = () => {
+    journey.stop();
+    toast('مسیر متوقف شد.');
+  };
   reflect();
   for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => open(b.dataset.open);
   $('pointer').onclick = () => open('catalog');
@@ -459,7 +533,10 @@ async function main() {
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
     }
   };
-  $('night').onclick = () => w.night($('night').classList.toggle('on'));
+  $('night').onclick = () => {
+    w.night(w.S.sunlight < 0.5);
+    $('night').classList.toggle('on', w.S.prefs.clock === 'night');
+  };
   $('audio').onclick = () => {
     soundOn = audio.toggle();
     $('audio').classList.toggle('on', soundOn);
@@ -498,8 +575,7 @@ async function main() {
     if (id === mine().id) return toast('اینجا تعداد پسندهای زمینت را می‌بینی.');
     if (id > 0) react('like', id, !link.atlas.liked.includes(id));
   };
-  $('tool').onclick = w.game.tools;
-  $('drive').onclick = w.game.drive;
+
   $('stopQuest').onclick = () => w.game.end('چالش متوقف شد.');
   for (let b of document.querySelectorAll('[data-idea]'))
     b.onclick = () => {
@@ -544,11 +620,35 @@ async function main() {
   };
   link.start(w.position, (ok, e) => {
     document.body.classList.toggle('offline', !ok);
-    if (!ok && [401, 403].includes(e?.status)) cover(e.message);
-    else toast(ok ? 'دوباره وصل شدی.' : 'اتصال قطع شد. در حال تلاش دوباره…');
+    if (!ok && [401, 403].includes(e?.status)) {
+      w.stop();
+      cover(e.message);
+    } else toast(ok ? 'دوباره وصل شدی.' : 'اتصال قطع شد. در حال تلاش دوباره…');
   });
   $('splash').hidden = true;
-  if (!mine().profile.alias) open('avatar');
+  if (link.perm.economy) {
+    $('myWallet').hidden = false;
+    $('myWallet').onclick = () => {
+      if (allowTravel()) location.assign('/wallet');
+    };
+    const license = new URLSearchParams(location.search).get('license');
+    const backup = new URLSearchParams(location.search).get('backup');
+    if ((license || backup) && link.perm.build) {
+      history.replaceState(null, '', '/');
+      travel(mine().id, true);
+      plan(null, false, 0, license, backup);
+    }
+    link
+      .call('economy', { action: 'state' })
+      .then(({ perks, plans }) => {
+        const premium = plans.some((p) => Date.parse(p.expires) > Date.now());
+        if (premium || perks.some((p) => p.sku === 'frame')) $('avatar').classList.add('goldFrame');
+        if (premium || perks.some((p) => p.sku === 'nightpack')) document.body.classList.add('aurora');
+        if (plans.some((p) => p.plan === 'studio' && Date.parse(p.expires) > Date.now()))
+          $('avatar').classList.add('studioFrame');
+      })
+      .catch(() => {});
+  }
 }
 main().catch((e) => {
   console.error(e);

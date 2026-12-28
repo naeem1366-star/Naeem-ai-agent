@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#6348df" />
     <link rel="icon" href="data:," />
-    <title>ایما جونیور | شهر ما</title>
+    <title>ایما جونیور | فصل ماجراجویی</title>
     <link rel="stylesheet" href="/skin.css" />
     <script defer src="/city.js"></script>
   </head>
@@ -151,6 +151,30 @@
   <path d="M20 12h2" />
   <path d="m6.34 17.66-1.41 1.41" />
   <path d="m19.07 4.93-1.41 1.41" />
+</svg></button
+          ><button
+            class="circle panel"
+            id="settings"
+            data-open="controls"
+            title="کنترل‌ها و آسمان"
+            aria-label="تنظیمات"
+          >
+            <svg aria-hidden="true"
+  class="lucide lucide-settings-2"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M20 7h-9" />
+  <path d="M14 17H5" />
+  <circle cx="17" cy="17" r="3" />
+  <circle cx="7" cy="7" r="3" />
 </svg>
           </button>
         </div>
@@ -240,6 +264,21 @@
   <path d="M16 12h.01" />
 </svg><span>گفت‌وگو</span><u hidden></u>
         </button>
+        <button id="myWallet" hidden class="railBtn"><svg aria-hidden="true"
+  class="lucide lucide-wallet"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
+  <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
+</svg><span>کیف من</span></button>
       </aside>
       <aside class="camera">
         <div class="panel pair">
@@ -570,11 +609,135 @@
           </div>
         </div>
       </section>
+      <div id="celebrate" aria-hidden="true"></div>
       <div id="walkTools">
+        <div id="diagnostic"></div>
+        <div id="scoreboard" hidden></div>
+        <button id="journey" class="panel" data-open="journey" title="مسیرها و مأموریت‌ها">
+          <i><svg aria-hidden="true"
+  class="lucide lucide-compass"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z" />
+  <circle cx="12" cy="12" r="10" />
+</svg></i><b>سفرها</b><small id="stampCount" dir="ltr">۰ / ۱۳</small>
+        </button>
+        <button id="cityClock" data-open="controls"><svg aria-hidden="true"
+  class="lucide lucide-cloud-sun"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M12 2v2" />
+  <path d="m4.93 4.93 1.41 1.41" />
+  <path d="M20 12h2" />
+  <path d="m19.07 4.93-1.41 1.41" />
+  <path d="M15.947 12.65a4 4 0 0 0-5.925-4.128" />
+  <path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z" />
+</svg><span id="cityTime"></span></button>
+        <div id="routeHud" hidden>
+          <button id="stopRoute" title="توقف مسیر" aria-label="توقف مسیر"><svg aria-hidden="true"
+  class="lucide lucide-x"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M18 6 6 18" />
+  <path d="m6 6 12 12" />
+</svg></button
+          ><span id="routeInfo"></span><b id="distance"></b><i id="bearing"><svg aria-hidden="true"
+  class="lucide lucide-arrow-big-up"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M9 18v-6H5l7-7 7 7h-4v6H9z" />
+</svg></i>
+        </div>
         <button id="radar" data-open="map" class="panel" aria-label="نقشهٔ شهر">
           <canvas width="260" height="260" id="mini"></canvas>
         </button>
+        <div id="stick" aria-label="جوی‌استیک حرکت" dir="ltr">
+          <i></i><i></i><i></i><i></i>
+          <div id="knob"><svg aria-hidden="true"
+  class="lucide lucide-locate-fixed"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <line x1="2" x2="5" y1="12" y2="12" />
+  <line x1="19" x2="22" y1="12" y2="12" />
+  <line x1="12" x2="12" y1="2" y2="5" />
+  <line x1="12" x2="12" y1="19" y2="22" />
+  <circle cx="12" cy="12" r="7" />
+  <circle cx="12" cy="12" r="3" />
+</svg></div>
+        </div>
         <div id="walkActions">
+          <button class="panel" id="run" data-key="run"><svg aria-hidden="true"
+  class="lucide lucide-chevrons-up"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m17 11-5-5-5 5" />
+  <path d="m17 18-5-5-5 5" />
+</svg><span>دویدن</span></button
+          ><button class="panel" id="interact"><svg aria-hidden="true"
+  class="lucide lucide-hand"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2" />
+  <path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2" />
+  <path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8" />
+  <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+</svg><span>تعامل</span></button>
           <button id="drive" class="panel"><svg aria-hidden="true"
   class="lucide lucide-car-front"
   xmlns="http://www.w3.org/2000/svg"
@@ -628,8 +791,7 @@
 </svg><span>پرش</span></button>
         </div>
         <div class="dpad" dir="ltr">
-          <button data-key="run" class="panel">دویدن</button
-          ><button data-key="up" class="panel" aria-label="جلو"><svg aria-hidden="true"
+          <button data-key="up" class="panel" aria-label="جلو"><svg aria-hidden="true"
   class="lucide lucide-chevron-up"
   xmlns="http://www.w3.org/2000/svg"
   width="24"

@@ -12,6 +12,9 @@ export function mapDraw(cv, link, S, goal, mini = false) {
   const ctx = cv.getContext('2d'),
     w = cv.width,
     range = S.limit / STEP - 0.51,
+    mx = mini ? Math.round(S.pos.x / STEP) : 0,
+    mz = mini ? Math.round(S.pos.z / STEP) : 0,
+    rad = mini ? 2 : Math.round(range),
     span = mini ? 134 : 2 * S.limit + 10,
     zoom = w / span,
     mid = mini ? S.pos : { x: 0, z: 0 };
@@ -26,14 +29,15 @@ export function mapDraw(cv, link, S, goal, mini = false) {
   const labels = [],
     places = new Map(link.atlas.lots.map((v) => [grid[v.id].x + ':' + grid[v.id].z, v.id]));
   landmarks.forEach((p, i) => places.set(p.x + ':' + p.z, -i - 1));
-  for (let j = -Math.round(range); j <= Math.round(range); j++)
-    for (let i = -Math.round(range); i <= Math.round(range); i++) {
+  for (let j = mz - rad; j <= mz + rad; j++)
+    for (let i = mx - rad; i <= mx + rad; i++) {
       const x = i * STEP,
         z = j * STEP,
         id = places.get(i + ':' + j);
       ctx.fillStyle = id === link.me.id ? '#d3bcff' : id < 0 ? '#ffe49a' : id ? '#b3f2cd' : '#9bafac';
       ctx.beginPath();
-      ctx.roundRect(x - 19, z - 19, 38, 38, 2.6);
+      if (ctx.roundRect) ctx.roundRect(x - 19, z - 19, 38, 38, 2.6);
+      else ctx.rect(x - 19, z - 19, 38, 38);
       ctx.fill();
       if (id) {
         labels.push(id);

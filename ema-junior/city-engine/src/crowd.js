@@ -26,6 +26,51 @@ export function project(cam, el, pos, w, h) {
     el.style.top = Math.round((1 - p.y) * 0.5 * h) + 'px';
   }
 }
+// Fast travel can place several friends on one point. Separate overlapping avatars
+// in the view only, leaving simulation positions, goals and authorisation untouched.
+export function spacePeers(people, self, obstacles) {
+  const placed = [self],
+    result = [];
+  const radius = (p) => (p.car ? 1.44 : 0.68);
+  for (const p of people) {
+    const free = (q) => placed.every((other) => distance(other, q) >= radius(other) + radius(p));
+    let visible = p;
+    if (!free(p)) {
+      const sign = p.id % 2 ? -1 : 1;
+      const delta = p.car || self.car ? 3.35 : 1.8;
+      for (const [x, z] of [
+        [1, 0],
+        [-1, 0],
+        [2, 0],
+        [-2, 0],
+        [1, -1],
+        [-1, -1],
+        [2, -1],
+        [-2, -1],
+        [0, -1],
+        [3, 0],
+        [-3, 0],
+        [2, -2],
+        [-2, -2],
+        [0, -2],
+      ]) {
+        const q = { ...p, x: p.x + sign * x * delta, z: p.z + z * delta };
+        if (
+          free(q) &&
+          !obstacles.some(
+            ([a, b, w, h]) => Math.abs(a - q.x) < w + radius(p) && Math.abs(b - q.z) < h + radius(p),
+          )
+        ) {
+          visible = q;
+          break;
+        }
+      }
+    }
+    placed.push(visible);
+    result.push(visible);
+  }
+  return result;
+}
 export function crowd(world, link) {
   const labels = document.getElementById('labels'),
     units = new Map();
@@ -46,6 +91,7 @@ export function crowd(world, link) {
       tag.append(label, chip, bubble);
       labels.append(tag);
       bubble.hidden = true;
+      if (me) applyShadow(g, true);
       g.position.set(p.x, p.y, p.z);
       g.rotation.y = p.a;
       units.set(id, { g, tag, bubble, visual, seen: true, label });
@@ -53,11 +99,33 @@ export function crowd(world, link) {
     let u = units.get(id),
       { g, tag, bubble } = u;
     u.seen = true;
+    g.visible = !(me && state.rideStart);
+    if (!g.visible) {
+      tag.hidden = true;
+      return;
+    }
     u.label.textContent = nick;
     let k = me || bot || distance(g.position, p) > 9 ? 1 : 1 - Math.exp(-dt * 9.7);
     g.position.lerp(vec(p.x, p.y, p.z), k);
     g.rotation.y = turn(g.rotation.y, p.a, k);
-    if (!p.car) g.userData.pose(t * (p.speed > 5 ? 12 : 7), Math.abs(p.speed), p.y > 0.15);
+    if (!p.car) {
+      const airborne = me ? state.air > 0.12 : p.y > 0.5;
+      const phase = (u.phase = (u.phase || 0) + dt * (1.9 + Math.min(11, Math.abs(p.speed) * 1.11)));
+      if (!airborne && u.airborne) u.lastLand = t;
+      const landing = Math.max(0, 1 - (t - (u.lastLand ?? -3)) * 5.5);
+      u.airborne = airborne;
+      g.userData.pose(
+        phase,
+        Math.abs(p.speed),
+        airborne,
+        false,
+        me && state.upSpeed < -0.1,
+        landing,
+        me && state.waveUntil > t,
+      );
+      if (me && state.waveUntil > t) g.userData.wave(t);
+      if (me && state.rest) g.userData.rest();
+    }
     let line = bot ? p.line : p.speech && time - p.speech.time < 6200 ? phrases[p.speech.line] : '';
     if ((p.wave || line) && !p.car) g.userData.wave(t);
     if (me && !state.build && line === '') tag.classList.add('follow');
@@ -128,7 +196,7 @@ export function crowd(world, link) {
         .filter((v) => distance(v, pos) < (build ? 46 : 63))
         .sort((a, b) => distance(a, pos) - distance(b, pos))
         .slice(0, 14);
-      for (let v of people) {
+      for (let v of spacePeers(people, pos, state.land.solid)) {
         const q = link.atlas.lots.find((l) => l.id === v.id);
         if (q) show(v.id, v, q.profile, name(q), false, false, state, dt, t, time);
       }
@@ -143,6 +211,7 @@ export function crowd(world, link) {
       for (let [b, p] of nearby) {
         const d = distance(p, pos);
         if (d > (build ? 56 : 68) || shown >= 8) break;
+        if (!build && d < (p.car ? 2.5 : 1.05)) continue;
         const sold = state.land.solid.some(([x, z, w, h]) => Math.abs(p.x - x) < w && Math.abs(p.z - z) < h);
         if (sold && !p.car) {
           const c = state.land.solid.find(([x, z, w, h]) => Math.abs(p.x - x) < w && Math.abs(p.z - z) < h);

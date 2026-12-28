@@ -28,9 +28,26 @@ const v = new T.Vector3(),
   rot = new T.Euler(),
   col = new T.Color();
 // One vertex-coloured geometry for each prop; no texture downloads or per-face draw calls.
+// Per-vertex surface tags: no dynamic palette matching in every GPU frame.
+const surfaces = new Map([
+  [0x285578, 1],
+  [0x388bb4, 1],
+  [0x253448, 1],
+  [0x546179, 1],
+  [0x517998, 1],
+  [0xffc75a, 2],
+  [0xfff8d4, 2],
+  [0xa8bac6, 5],
+  [0x41e3dc, 3],
+  [0x3ac3e9, 3],
+  [0x66d9fc, 3],
+  [0x0ac5d2, 3],
+]);
 export class Sculpt {
   constructor() {
     this.p = [];
+    this.tags = [];
+    this.surface = 0;
     this.c = [];
     this.offset = [0, 0, 0];
   }
@@ -41,11 +58,13 @@ export class Sculpt {
   part(a, x, y, z, w, h, d, color, rx = 0, ry = 0, rz = 0) {
     m.makeRotationFromEuler(rot.set(rx, ry, rz, 'YXZ'));
     col.set(color);
+    const tag = this.surface || surfaces.get(color) || 0;
     const [ax, ay, az] = this.offset;
     for (let i = 0; i < a.length; i += 3) {
       v.set(a[i] * w, a[i + 1] * h, a[i + 2] * d).applyMatrix4(m);
       this.p.push(v.x + x + ax, v.y + y + ay, v.z + z + az);
       this.c.push(col.r, col.g, col.b);
+      this.tags.push(tag);
     }
     return this;
   }
@@ -156,6 +175,7 @@ export class Sculpt {
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3));
     g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3));
+    g.setAttribute('surfaceId', new T.Uint8BufferAttribute(this.tags, 1));
     g.computeVertexNormals();
     return g;
   }
@@ -179,10 +199,12 @@ export class Form extends Sculpt {
   poly(c, ...verts) {
     const [x, y, z] = this.offset;
     col.set(c);
+    const tag = this.surface || surfaces.get(c) || 0;
     for (let i = 1; i < verts.length - 1; i++)
       for (let p of [verts[0], verts[i], verts[i + 1]]) {
         this.p.push(x + p[0], y + p[1], z + p[2]);
         this.c.push(col.r, col.g, col.b);
+        this.tags.push(tag);
       }
     return this;
   }
@@ -225,6 +247,7 @@ export class Form extends Sculpt {
 export function clear(root) {
   const resources = new Set();
   root.traverse((o) => {
+    o.userData.release?.();
     if (o.geometry) resources.add(o.geometry);
     const m = o.material;
     if (m && m !== material && m !== bright && m !== shade) {

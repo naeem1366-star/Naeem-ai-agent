@@ -1,3 +1,4 @@
+import { water } from './climate.js';
 import { T, Form, PI, TAU, put, group, tint, mix, bright } from './core.js';
 import { building, enamel, wood, ink } from './homes.js';
 import { colors, catalog } from '../shared/city.js';
@@ -5,6 +6,8 @@ import { palm } from './trees.js';
 import { auto } from './vehicle.js';
 export const col = (c) => new T.Color(colors[c] || c).getHex();
 export function broad(b, x, z, h, c = 0x7fbf39) {
+  const original = b.surface;
+  b.surface = 4;
   let k = h / 5.6;
   b.tube(x, h * 0.31, z, 0.142 * k, 0.3 * k, h * 0.62, 7, 0x884433);
   for (const i of [-1, 1])
@@ -17,6 +20,7 @@ export function broad(b, x, z, h, c = 0x7fbf39) {
     [-0.52, 3.644, 0.862, 0.806, 1.1],
   ])
     b.stone(x + a * k, y * k, z + d * k, r * k, r * k * 1.102, r * k, tint(c, l), a, y, d);
+  b.surface = original;
 }
 export function fence(b, x, z, dir, w, color = enamel) {
   let n = Math.ceil(w / 1.09);
@@ -47,13 +51,15 @@ export function flowers(b, x, z, c = 0xff6257) {
     }
 }
 export function fountain(b, c = 0x3ac3e9) {
-  b.tube(0, 0.29, 0, 2.58, 2.615, 0.576, 20, enamel)
-    .tube(0, 0.612, 0, 2.325, 2.382, 0.118, 20, c)
-    .tube(0, 1.062, 0, 0.283, 0.56, 1.077, 10, 0xf5e1d8)
-    .tube(0, 1.751, 0, 1.144, 0.252, 0.52, 16, enamel)
-    .tube(0, 2.027, 0, 1.102, 1.115, 0.084, 16, c)
-    .tube(0, 2.346, 0, 0.091, 0.282, 0.518, 10, enamel)
-    .ball(0, 2.674, 0, 0.271, 0.276, 0.278, 0xffbf44);
+  b.tube(0, 0.29, 0, 2.58, 2.615, 0.576, 20, enamel);
+  b.surface = 3;
+  b.tube(0, 0.612, 0, 2.325, 2.382, 0.118, 20, c);
+  b.surface = 0;
+  b.tube(0, 1.062, 0, 0.283, 0.56, 1.077, 10, 0xf5e1d8).tube(0, 1.751, 0, 1.144, 0.252, 0.52, 16, enamel);
+  b.surface = 3;
+  b.tube(0, 2.027, 0, 1.102, 1.115, 0.084, 16, c);
+  b.surface = 0;
+  b.tube(0, 2.346, 0, 0.091, 0.282, 0.518, 10, enamel).ball(0, 2.674, 0, 0.271, 0.276, 0.278, 0xffbf44);
   for (let i = 0; i < 8; i++) {
     let a = (TAU * i) / 8,
       X = Math.cos(a),
@@ -71,7 +77,7 @@ export function bench(b, x, z, c = wood) {
       .box(x + i * 1.208, 0.33, z, 0.175, 0.647, 0.634, ink)
       .box(x + i * 1.208, 0.766, z - 0.452, 0.127, 1.24, 0.167, ink, 0.115);
 }
-function prop(b, k, c, r) {
+function prop(b, k, c, r, id) {
   switch (k) {
     case 'tree':
     case 'blossom':
@@ -107,14 +113,18 @@ function prop(b, k, c, r) {
       fountain(b, c);
       break;
     case 'pond':
-      b.tube(0, 0.135, 0, 2.843, 2.834, 0.249, 17, 0xc6ac83).tube(0, 0.259, 0, 2.63, 2.66, 0.087, 17, c);
+      b.tube(0, 0.135, 0, 2.843, 2.834, 0.249, 17, 0xc6ac83);
+      b.surface = 3;
+      b.tube(0, 0.259, 0, 2.63, 2.66, 0.087, 17, c);
+      b.surface = 0;
       for (let j = 0; j < 6; j++)
         b.tube(Math.sin(j * 4) * 2, 0.328, Math.cos(j * 4) * 2, 0.326, 0.372, 0.047, 9, 0x51aa6a);
       break;
     case 'pool':
-      b.box(0, 0.163, 0, 8.12, 0.333, 5.68, enamel)
-        .box(0, 0.341, 0, 7.37, 0.176, 5.074, 0x5cfcfa)
-        .box(0, 0.412, 0, 7.047, 0.08, 4.878, mix(c, 0x49e8ed, 0.55));
+      b.box(0, 0.163, 0, 8.12, 0.333, 5.68, enamel).box(0, 0.341, 0, 7.37, 0.176, 5.074, 0x5cfcfa);
+      b.surface = 3;
+      b.box(0, 0.412, 0, 7.047, 0.08, 4.878, mix(c, 0x49e8ed, 0.55));
+      b.surface = 0;
       for (let i = 0; i < 13; i++)
         b.box(Math.sin(i * 4) * 2.415, 0.458, i * 0.335 - 2, 0.846, 0.016, 0.04, 0xc8f5ff);
       for (const i of [-1, 1])
@@ -161,7 +171,7 @@ function prop(b, k, c, r) {
           .box(j * 5.51, 1.961, 0, 0.191, 0.179, 3.279, enamel);
         for (let v of [-1, 1]) b.box(j * 5.51, 0.98, v * 1.548, 0.17, 1.968, 0.184, enamel);
       }
-      b.ball(0, 0.623, 0, 0.447, 0.447, 0.447, 0xfff4d2);
+      if (id !== 'civic0') b.ball(0, 0.623, 0, 0.447, 0.447, 0.447, 0xfff4d2);
       break;
     case 'cube':
       b.box(0, 1.5, 0, 3, 3, 3, c);
@@ -236,8 +246,14 @@ export function object(parent, o, rich = true) {
   else {
     let b = new Form();
     if (catalog[o.kind][4]) building(b, o, rich);
-    else prop(b, o.kind, col(o.color), col(o.roof));
+    else {
+      if (['tree', 'pine', 'palm', 'blossom', 'flower', 'bush'].includes(o.kind)) b.surface = 4;
+      if (o.kind === 'lamp') b.surface = 0;
+      prop(b, o.kind, col(o.color), col(o.roof), o.id);
+    }
     if (b.p.length) b.make(g);
+    if (rich && ['pool', 'pond', 'fountain'].includes(o.kind)) water(g, o.kind);
+    if (['tree', 'pine', 'palm', 'blossom', 'flower', 'bush'].includes(o.kind)) g.userData.plant = true;
   }
   return g;
 }
