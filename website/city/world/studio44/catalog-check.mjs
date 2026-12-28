@@ -30,7 +30,10 @@ for (const marker of [
   'اندازه‌های بدن · ۸ تنظیم',
   'مو، لباس و اکسسوری · ۱۶۵ انتخاب',
   'i.character=ch',
-  'character:'
+  'ch={v:1,face:Array(34).fill(0),body:Array(8).fill(0)',
+  'ch[slot]??""',
+  'makeRange(faceBox',
+  'makeRange(bodyBox'
 ]) {
   assert.ok(city.includes(marker), 'avatar modal integration missing: ' + marker);
 }
