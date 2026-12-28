@@ -169,13 +169,14 @@ export function enamel(hue, studio) {
  env*=1.-.55*smoothstep(.05,.64,g);env+=vec3(.24,.25,.3)*band(g,-.32,.065,.025);
  float strip=band(g,.42,.045,.033)*smoothstep(.2,.55,abs(R.x)) + .8*band(R.x+.18*R.z,-.52,.065,.04)*smoothstep(.32,.64,g)+.7*band(R.z-.41*R.x,.4,.05,.04)*smoothstep(.64,.9,R.y);
  float hotspot=pow(max(0.,dot(R,normalize(vec3(3.,5.,4.)))),95.);
+ float clearcoat=pow(max(0.,dot(R,normalize(vec3(-2.5,7.,4.5)))),168.);
  vec3 spec=(env+vec3(strip*1.3+hotspot*2.));vec3 base=vC;float lit=.25+.52*key+.27*rim+.28*up;
  vec3 outcol=base*lit+vec3(.007*up+.012*key+.008*fres);
- if(tag>.5&&tag<1.5){base*=lacquer;outcol=base*(.36+key*.67+rim*.47+R.y*.24)+base*env*.4+spec*(.045+.21*fres)+vec3(.23*strip+.48*hotspot);}
+ if(tag>.5&&tag<1.5){base*=lacquer;outcol=base*(.36+key*.67+rim*.47+R.y*.24)+base*env*.4+spec*(.045+.21*fres)+vec3(.23*strip+.48*hotspot+clearcoat*(.16+.42*fres));}
  if(tag>1.5&&tag<2.5){outcol=vec3(.008,.021,.044)+vec3(.36,.58,.77)*env*(.14+.23*fres)+vec3(.12*strip+.25*hotspot);}
  if(tag>2.5&&tag<3.5)outcol=base*(.23+spec*1.05+key*.27)+vec3(.2*strip);
  outcol*=.46+.54*smoothstep(.0,.75,vP.y);outcol*=mix(vec3(.28,.35,.53),vec3(1.),day);
- if(tag>3.5&&tag<4.5)outcol=base*1.35;
+ if(tag>3.5&&tag<4.5)outcol=base*1.8;
  if(tag>4.5)outcol=mix(base,vec3(1.,.13,.04),brake);
  if(stage<.5)outcol=mix(outcol,vec3(.54,.72,.92),smoothstep(50.,125.,length(cameraPosition-vP))*.68);
  gl_FragColor=vec4(outcol,1.);
