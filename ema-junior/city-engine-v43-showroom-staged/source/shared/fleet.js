@@ -1,6 +1,7 @@
 // Stable IDs. Vehicle archetypes are fictional; all lengths and performance are game units.
+// The showroom's negative ID must match its 14th landmark slot.
 export const dealer = {
-  id: -43,
+  id: -14,
   x: -10,
   z: 9,
   key: 'motors',

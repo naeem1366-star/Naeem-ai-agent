@@ -76,7 +76,7 @@ test('Garage catalogue: compatible IDs, four free, distinct city slot and finite
     ids,
   );
   assert.equal(new Set(ids).size, 14);
-  assert.equal(sites.at(-1).id, -43);
+  assert.equal(sites.at(-1).id, -14);
   assert.equal(sites.at(-2).id, -42);
   assert.ok(
     ![...grid.slice(1, 361), ...landmarks, ...sites.slice(0, -1)].some(

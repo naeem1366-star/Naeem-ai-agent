@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - fix/ema43-showroom-visible-to-all
+      - fix/ema43-dealer-landmark-id
     paths:
       - 'ema-junior/city-engine-v43-showroom-staged/source/src/**'
       - 'ema-junior/city-engine-v43-showroom-staged/source/shared/**'
@@ -15,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: fix/ema43-showroom-visible-to-all
+          ref: ${{ github.ref_name }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -44,4 +45,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "$DEST/public"
           git commit -m "Build EMA Junior 4.3 showroom visibility fix" || echo "No browser bundle changes"
-          git push origin HEAD:fix/ema43-showroom-visible-to-all
+          git push origin HEAD:${{ github.ref_name }}
