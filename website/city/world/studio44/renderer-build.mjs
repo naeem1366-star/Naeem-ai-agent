@@ -19,11 +19,12 @@ function dispose(root, scene) {
     for (const m of materials) m?.dispose?.();
   });
 }
+let portraitRenderer;
 function portrait(character) {
   if (!character) return null;
   const key = JSON.stringify(character);
   if (cache.has(key)) return cache.get(key);
-  let renderer, model, scene;
+  let model, scene;
   try {
     model = avatar(character, { low: true }).root;
     scene = new T.Scene();
@@ -31,14 +32,14 @@ function portrait(character) {
     const sun = new T.DirectionalLight(0xffefd5, 2);
     sun.position.set(-4, 4, 3.2);
     scene.add(sun);
-    renderer = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
-    renderer.setSize(128, 128, false);
+    if (!portraitRenderer) portraitRenderer = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+    portraitRenderer.setSize(128, 128, false);
     const y = model.userData.headY - 0.03;
     const camera = new T.PerspectiveCamera(24, 1, 0.03, 6);
     camera.position.set(-0.19, y, 1.11);
     camera.lookAt(0, y, 0);
-    renderer.render(scene, camera);
-    const url = renderer.domElement.toDataURL('image/png');
+    portraitRenderer.render(scene, camera);
+    const url = portraitRenderer.domElement.toDataURL('image/png');
     cache.set(key, url);
     if (cache.size > 32) cache.delete(cache.keys().next().value);
     return url;
@@ -46,8 +47,11 @@ function portrait(character) {
     console.warn('Studio portrait unavailable', error);
     return null;
   } finally {
-    if (model && scene) dispose(model, scene);
-    if (renderer) { renderer.dispose(); renderer.forceContextLoss(); }
+    if (model && scene) {
+      dispose(model, scene);
+      portraitRenderer?.renderLists.dispose();
+      scene.clear();
+    }
   }
 }
 window.EMAJuniorStudio44Renderer = {
