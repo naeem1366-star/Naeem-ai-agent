@@ -1,3 +1,4 @@
+// EMA Junior Studio 4.4 free character creator entry.
 import * as T from 'three';
 import { clear } from './src/core.js';
 import { avatar } from './src/studio/avatar.js';
