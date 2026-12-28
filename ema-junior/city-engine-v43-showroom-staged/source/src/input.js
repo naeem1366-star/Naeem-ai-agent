@@ -25,7 +25,7 @@ export const defaults = {
   lift: 0,
   inset: 0,
   layout: 'left',
-  render: 'auto',
+  render: 'high',
   clock: 'cycle',
   weather: 'auto',
   pad: 'analog',
