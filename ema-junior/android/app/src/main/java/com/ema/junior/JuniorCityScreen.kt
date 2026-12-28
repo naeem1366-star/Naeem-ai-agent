@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.view.View
@@ -129,6 +128,14 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                                         val nativeLayout = "window.__IMA_NATIVE_LAYOUT__={width:" + w.getWidth() + ",height:" + w.getHeight() + ",measuredWidth:" + w.measuredWidth + ",measuredHeight:" + w.measuredHeight + ",parentWidth:" + ((w.parent as? View)?.getWidth() ?: -1) + ",parentHeight:" + ((w.parent as? View)?.getHeight() ?: -1) + "}"
                                         w.evaluateJavascript(nativeLayout, null)
                                         w.evaluateJavascript("(function(){var s=document.getElementById('EMA_NATIVE_CITY_TOUCH_FIX');if(!s){s=document.createElement('style');s.id='EMA_NATIVE_CITY_TOUCH_FIX';(document.head||document.documentElement).appendChild(s);}s.textContent='#studio>header{display:none!important}#walkTools .dpad{display:grid!important;left:max(12px,env(safe-area-inset-left))!important;right:auto!important;z-index:50!important;pointer-events:auto!important;touch-action:none!important}#walkTools .dpad button{pointer-events:auto!important;touch-action:none!important;position:relative!important;z-index:51!important}#walkTools #walkActions{left:auto!important;right:max(12px,env(safe-area-inset-right))!important;z-index:49!important;pointer-events:auto!important}#walkTools #walkActions button{pointer-events:auto!important;touch-action:none!important}#walkTools #radar{pointer-events:auto!important;z-index:20!important}';document.querySelectorAll('[data-key]').forEach(function(b){b.style.setProperty('touch-action','none','important');b.style.setProperty('pointer-events','auto','important');});return true;})();", null)
+                                    }
+                                }
+                                override fun onReceivedHttpError(
+                                    view: WebView?, request: WebResourceRequest?, response: WebResourceResponse?
+                                ) {
+                                    if (request?.isForMainFrame == true) {
+                                        pageLoading = false
+                                        error = "سرور شهر پاسخ ${response?.statusCode ?: 0} داد؛ لطفاً دوباره تلاش کن."
                                     }
                                 }
                                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
