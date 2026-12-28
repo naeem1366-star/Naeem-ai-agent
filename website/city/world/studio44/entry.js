@@ -1,6 +1,6 @@
 import { avatar } from './src/studio/avatar.js';
 import { fitting } from './src/studio/stage.js';
-import { blank, catalog, slots, zones, sizes, skin, iris, pigments, textures, channels, channel } from './src/shared/wardrobe.js';
+import { blank, catalog, slots, zones, sizes, skin, iris, pigments, textures, channels, channel } from './shared/wardrobe.js';
 
 const clone = value => JSON.parse(JSON.stringify(value));
 const fa = value => String(value).replace(/[0-9]/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
