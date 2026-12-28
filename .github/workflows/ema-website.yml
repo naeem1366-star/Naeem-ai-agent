@@ -35,23 +35,21 @@ jobs:
           const fs = require('node:fs');
           const vm = require('node:vm');
           const { spawnSync } = require('node:child_process');
-          const checked = spawnSync(process.execPath, ['--check', 'website/city/world/city-v51.js'], { encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 });
+          const file = 'website/city/world/city-v51.js';
+          const checked = spawnSync('npx', ['--yes', '--package=acorn', 'acorn', '--ecma2022', '--locations', file], { encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 });
           if (checked.status !== 0) {
             const diagnostic = String(checked.stderr || checked.stdout || '');
-            const lines = diagnostic.split(/\r?\n/);
-            const fileLine = lines.findIndex(line => /city-v51\.js:\d+/.test(line));
-            const sourceLine = fileLine >= 0 ? lines[fileLine + 1] || '' : '';
-            const caretLine = fileLine >= 0 ? lines[fileLine + 2] || '' : '';
-            const column = caretLine.indexOf('^');
+            const location = diagnostic.match(/\\((\\d+):(\\d+)\\)/);
             console.error('City JavaScript syntax validation failed.');
-            console.error(lines.slice(0, 2).join('\n').slice(0, 2000));
-            if (column >= 0) {
-              console.error('Exact error column: ' + (column + 1));
-              console.error(sourceLine.slice(Math.max(0, column - 180), column + 180));
+            if (location) {
+              const line = Number(location[1]);
+              const column = Number(location[2]);
+              const source = require('node:fs').readFileSync(file, 'utf8').split(/\\r?\\n/)[line - 1] || '';
+              console.error('Exact parser location: line ' + line + ', column ' + column);
+              console.error(source.slice(Math.max(0, column - 180), column + 180));
               console.error(' '.repeat(Math.min(180, column)) + '^');
-            } else {
-              console.error('Node diagnostic excerpt: ' + diagnostic.slice(-3000));
             }
+            console.error(diagnostic.slice(-3000));
             process.exit(1);
           }
           NODE
