@@ -1,4 +1,4 @@
-name: EMA Website # single validated deployment workflow
+name: EMA Website # single validated deployment workflow; parser location diagnostic
 on:
   push:
     branches: [main]
