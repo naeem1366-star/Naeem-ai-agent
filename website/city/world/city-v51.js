@@ -4327,7 +4327,7 @@ function emaJuniorSchoolInteriorScene(host,profile){
   try{renderer.render(scene,camera)}catch(err){fallbackView();if(canvas)canvas.hidden=true}
  }
  let camera;
- function setRoom(id){buildRoom(id);if(fallback){let wall=fallback.querySelector(".emaClassroomFallbackWall");if(wall)wall.textContent="مدرسهٔ دانا · "+rooms[current];}}
+ function setRoom(id){current=rooms[id]?id:"class";if(!scene){let wall=fallback?.querySelector(".emaClassroomFallbackWall");if(wall)wall.textContent="مدرسهٔ دانا · "+rooms[current];return;}buildRoom(current);if(fallback){let wall=fallback.querySelector(".emaClassroomFallbackWall");if(wall)wall.textContent="مدرسهٔ دانا · "+rooms[current];}}
  function fallbackDispose(){
   observer?.disconnect();fallback?.remove();canvas?.remove();if(group)Zt(group);
  }
