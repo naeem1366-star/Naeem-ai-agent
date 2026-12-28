@@ -1,4 +1,4 @@
-name: Junior Studio 4.4 Browser Integration
+name: Junior Studio 4.4 integration checks
 on:
   pull_request:
     paths:
@@ -6,35 +6,25 @@ on:
       - '.github/workflows/studio44-browser-test.yml'
   push:
     branches:
-      - feature/junior-studio44-browser-port
+      - feature/junior-studio44-free-catalog
     paths:
       - 'website/city/world/**'
       - '.github/workflows/studio44-browser-test.yml'
 permissions:
   contents: read
 jobs:
-  build-and-check:
+  integration:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22.13.1
-      - name: Download and verify the archived 4.4 source
-        env:
-          STUDIO44_SOURCE: ${{ runner.temp }}/EMA-Junior-4.4
+          node-version: 22
+      - name: Validate JavaScript syntax
         run: |
-          curl -fsSL "https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/junior-studio-4.4-character-creator/EMA-Junior-Studio-4.4.zip" -o "${{ runner.temp }}/studio44.zip"
-          echo "d9382baf035694fe0b0e9f3aa7b274c6853a5d67149f8287d36f0497ee785408  ${{ runner.temp }}/studio44.zip" | sha256sum -c -
-          unzip -q "${{ runner.temp }}/studio44.zip" -d "${{ runner.temp }}"
-          npm ci --prefix "$STUDIO44_SOURCE"
-          npm install --prefix "$STUDIO44_SOURCE" --no-save playwright
-          "$STUDIO44_SOURCE/node_modules/.bin/playwright" install chromium --with-deps
-          STUDIO44_SOURCE="$STUDIO44_SOURCE" node website/city/world/studio44-build.mjs
-      - name: Validate browser bundle and city integration
-        run: |
-          node --check website/city/world/studio44.js
           node --check website/city/world/city-v51.js
-          node website/city/world/studio44-contract-check.mjs
-          node website/city/world/city-regression-check.mjs
-          STUDIO44_SOURCE="${{ runner.temp }}/EMA-Junior-4.4" node website/city/world/studio44-browser-smoke.mjs
+          node --check website/city/world/studio44/renderer.js
+      - name: Validate Studio 4.4 catalogue, save path, and onboarding gate
+        run: node website/city/world/studio44/catalog-check.mjs
+      - name: Run existing city regression checks
+        run: node website/city/world/city-regression-check.mjs
