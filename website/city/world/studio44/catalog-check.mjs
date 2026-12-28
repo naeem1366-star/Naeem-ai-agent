@@ -42,7 +42,7 @@ assert.ok(city.includes('delete save.onboardingRequired;await n.change("profile"
 assert.ok(city.includes('EMAJuniorStudio44Renderer.create(i.character)'), 'city preview must render the Studio 4.4 model');
 assert.ok(city.includes('portrait(H.profile.character)'), 'HUD portrait must use the saved Studio appearance');
 assert.ok(city.includes('portrait(u.profile.character)'), 'social player portraits must use the saved Studio appearance');
-assert.ok(city.includes('window.__emaJuniorCharacterReady=!!g()?.profile?.character||!g()?.profile?.onboardingRequired'), 'existing profiles without the new-player marker must bypass first-entry onboarding');
+assert.ok(city.includes('let playerProfile=g()?.profile;window.__emaJuniorCharacterReady=!!playerProfile&&(!!playerProfile.character||playerProfile.onboardingRequired!==true)'), 'existing profiles without the new-player marker must bypass first-entry onboarding, while a missing profile stays gated');
 const shared = fs.readFileSync('supabase/functions/junior-city-v4-api/shared/city.js', 'utf8');
 assert.ok(shared.includes('onboardingRequired: true'), 'only newly created residents must receive the first-entry marker');
 const api = fs.readFileSync('supabase/functions/junior-city-v4-api/index.ts', 'utf8');
