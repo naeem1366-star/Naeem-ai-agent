@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
 
 const html = fs.readFileSync('website/city/world/index.html', 'utf8');
 const js = fs.readFileSync('website/city/world/city-v51.js', 'utf8');
@@ -35,32 +37,42 @@ if (js.includes('se.reward||i("journey")')) {
   throw new Error('Already-collected travel badges must not hijack building interaction');
 }
 
-import assert from 'node:assert/strict';
-
-if (!js.includes('function Ft(s){let e=s<0?(s>=-13?ln[-s-1]:Li(s)):Nn[s]')) {
-  throw new Error('Service-building destinations are not resolved through the site index');
-}
 const mapperSource = 'function Ft(s){let e=s<0?(s>=-13?ln[-s-1]:Li(s)):Nn[s];return{x:e.x*ut,z:e.z*ut}}';
-if (!js.includes(mapperSource)) throw new Error('City destination mapper must resolve service IDs through Li(s)');
+if (!js.includes(mapperSource)) throw new Error('City destination mapper is missing');
+if (!js.includes('siteIndexById=new Map(_h.map(e=>[e.id,e])),Li=s=>siteIndexById.get(s)')) {
+  throw new Error('City destinations must be resolved by their explicit stable IDs');
+}
 if (!js.includes('..._h.map(b=>[b.x+":"+b.z,b.id])') ||
     !js.includes('if(Li(b.id)&&n.push([T.x,T.z-4.4,9.2,5.2])')) {
   throw new Error('Service buildings must be streamed into the world with collision bounds');
 }
-const mapLandmarks = Array.from({ length: 13 }, (_, i) => ({ x: i, z: i + 1 }));
-const serviceSites = Array.from({ length: 30 }, (_, i) => ({ x: i, z: i }));
-serviceSites[5] = { x: -10, z: -2 }; // school: id -19
-serviceSites[6] = { x: -10, z: -1 }; // library: id -20
-const siteById = (id) => serviceSites[-14 - id];
-const coordinate = (id) => {
-  const site = id < 0 ? (id >= -13 ? mapLandmarks[-id - 1] : siteById(id)) : { x: id, z: id };
+
+// Read the actual service catalog embedded in the production city bundle.
+// This deliberately avoids fabricated fixture coordinates.
+const match = js.match(/var Ii=(\\[\\[.*?\\]\\])\\.map\\(\\(\\[s,e,t,n,i,r,o,a,l,c,h\\],u\\)=>/s);
+if (!match) throw new Error('Could not read the real city service catalog');
+const rawServices = vm.runInNewContext(match[1]);
+const services = rawServices.map(([key, label], index) => ({
+  id: -14 - index, key, label, x: -10, z: index - 7
+}));
+const sitesById = new Map(services.map(site => [site.id, site]));
+const coordinate = id => {
+  const site = sitesById.get(id);
+  if (!site) throw new Error('Unknown service destination ID: ' + id);
   return { x: site.x * 46, z: site.z * 46 };
 };
-assert.deepEqual(coordinate(-19), { x: -460, z: -92 });
-assert.deepEqual(coordinate(-20), { x: -460, z: -46 });
-assert.deepEqual(coordinate(-1), { x: 0, z: 46 });
+for (const [index, [key, label]] of rawServices.entries()) {
+  const id = -14 - index;
+  assert.equal(sitesById.get(id)?.key, key, 'service key mismatch for ' + label);
+  assert.equal(sitesById.get(id)?.label, label, 'service label mismatch for ' + key);
+  assert.deepEqual(coordinate(id), { x: -460, z: (index - 7) * 46 });
+}
+assert.equal(rawServices.findIndex(([key]) => key === 'clinic'), 4);
+assert.equal(rawServices.findIndex(([key]) => key === 'fire'), 11);
+assert.equal(rawServices.findIndex(([key]) => key === 'school'), 5);
 
-console.log('EMA Junior city interaction and toolbar checks passed.');
+console.log('EMA Junior city toolbar and real service destination checks passed.');
 
-if (!html.includes('/city/world/skin.css?v=53') || !html.includes('/city/world/city-v51.js?v=53')) {
+if (!html.includes('/city/world/skin.css?v=54') || !html.includes('/city/world/city-v51.js?v=54')) {
   throw new Error('City web assets must use fresh cache-busted versions');
 }
