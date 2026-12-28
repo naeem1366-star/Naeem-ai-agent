@@ -5375,3 +5375,73 @@ THE SOFTWARE.
     max-width: calc(100vw - 112px);
   }
 }
+
+
+/* Landscape HUD correction: anchor the tool rail to the top and move the
+   EMA Junior character/pass chip away from the right-side controls. */
+@media (orientation: landscape) and (max-height: 700px) {
+  #studio .rail {
+    display: flex !important;
+    top: max(6px, env(safe-area-inset-top)) !important;
+    bottom: auto !important;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: max-content !important;
+    max-width: calc(100vw - 120px) !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    gap: 3px !important;
+    padding: 4px 6px !important;
+    z-index: 8 !important;
+    scrollbar-width: none;
+  }
+  #studio .rail::-webkit-scrollbar { display: none; }
+  #studio .railBtn {
+    flex: 0 0 38px !important;
+    width: 38px !important;
+    min-width: 38px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 !important;
+  }
+  #studio .railBtn span,
+  #studio .rail i { display: none !important; }
+  #studio .railBtn svg {
+    width: 19px !important;
+    height: 19px !important;
+  }
+  #studio .rail > .circle,
+  #studio .camera button,
+  #studio .history button {
+    flex: 0 0 34px !important;
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+  }
+  #studio .camera,
+  #studio .history,
+  #studio .camera .pair {
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 2px !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+  #studio .camera .pair { flex-direction: row !important; }
+  #pass {
+    left: max(12px, env(safe-area-inset-left)) !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: max(78px, calc(env(safe-area-inset-bottom) + 72px)) !important;
+    max-width: min(46vw, 260px) !important;
+    z-index: 6 !important;
+  }
+}
