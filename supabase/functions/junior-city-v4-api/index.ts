@@ -12,6 +12,7 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SECRET_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const APP_KEY = Deno.env.get("IMA_CITY_APP_KEY") || SERVICE_KEY;
 const AI_URL = Deno.env.get("IMA_AI_URL") || (SUPABASE_URL + "/functions/v1/junior-city-ai");
+const CHAT_AI_URL = SUPABASE_URL + "/functions/v1/junior-city-ai";
 const AI_MODEL = Deno.env.get("IMA_AI_MODEL") || "openai/gpt-oss-20b";
 const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 const ai = planner({ IMA_AI_URL: AI_URL, IMA_AI_MODEL: AI_MODEL, IMA_AI_KEY: APP_KEY, IMA_APP_KEY: APP_KEY });
@@ -679,7 +680,7 @@ async function api(path:string,b:any,auth:string,peer:string) {
     const prompt="گفت‌وگوی قبلی (فقط برای فهم زمینه):\n"+(prior||"گفت‌وگوی تازه")+"\n\nپیام تازه:\n"+message;
     let response:Response;
     try {
-      response=await fetch(AI_URL,{
+      response=await fetch(CHAT_AI_URL,{
         method:"POST",
         headers:{"Authorization":"Bearer "+APP_KEY,"Content-Type":"application/json"},
         redirect:"error",
