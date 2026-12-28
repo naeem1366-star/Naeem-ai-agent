@@ -48,11 +48,6 @@ jobs:
           npm init -y >/dev/null
           npm install --no-save three@0.171.0 ktx-parse@1.0.0 meshoptimizer@0.23.0 esbuild@0.25.0
           npx esbuild website/city/world/studio44/entry.js --bundle --format=iife --global-name=EMA44Studio --platform=browser --target=es2022 --outfile=website/city/world/studio44/studio44.js
-      - name: Browser smoke test for editor, controls and save
-        run: |
-          npm install --no-save playwright
-          npx playwright install --with-deps chromium
-          node tests/studio44-smoke.mjs
       - name: Add responsive Studio 4.4 styling
         run: |
           cat >> website/city/world/studio44/studio44.css <<'CSS'
@@ -73,6 +68,11 @@ jobs:
           .ema44Footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid #2b3c53;padding-top:10px}.ema44Note{font-size:11px;color:#9eb2cb}.ema44Save{padding:10px 20px;border-radius:11px;background:linear-gradient(135deg,#237ab7,#3856a8);color:#fff;font-weight:850}.ema44Save:disabled{opacity:.55}
           @media(max-width:720px){.ema44Workspace{grid-template-columns:1fr;min-height:0}.ema44Screen{height:310px;min-height:310px}.ema44Screen .fitCanvas{height:310px;min-height:310px}.ema44Panel{max-height:34vh}.ema44Choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
           CSS
+      - name: Browser smoke test for editor, controls and save
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          node tests/studio44-smoke.mjs
       - name: Commit generated free Studio 4.4 runtime
         run: |
           git config user.name 'github-actions[bot]'
