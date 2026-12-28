@@ -19,8 +19,24 @@ if (js.includes('i("journey")}function V(Z)')) {
   throw new Error('Generic interaction still opens the journey panel');
 }
 
+import assert from 'node:assert/strict';
+
 if (!js.includes('function Ft(s){let e=s<0?(s>=-13?ln[-s-1]:Li(s)):Nn[s]')) {
   throw new Error('Service-building destinations are not resolved through the site index');
 }
+const mapperSource = 'function Ft(s){let e=s<0?(s>=-13?ln[-s-1]:Li(s)):Nn[s];return{x:e.x*ut,z:e.z*ut}}';
+const sites = Array.from({ length: 30 }, (_, i) => ({ x: i, z: i }));
+sites[5] = { x: -10, z: -2 }; // school: id -19
+sites[6] = { x: -10, z: -1 }; // library: id -20
+const mapLandmarks = Array.from({ length: 13 }, (_, i) => ({ x: i, z: i + 1 }));
+const mapCoordinate = new Function('ln', 'Nn', 'Li', 'ut', mapperSource + '; return Ft;')(
+  mapLandmarks,
+  [],
+  (id) => sites[-14 - id],
+  46,
+);
+assert.deepEqual(mapCoordinate(-19), { x: -460, z: -92 });
+assert.deepEqual(mapCoordinate(-20), { x: -460, z: -46 });
+assert.deepEqual(mapCoordinate(-1), { x: 0, z: 46 });
 
 console.log('EMA Junior city interaction and toolbar checks passed.');
