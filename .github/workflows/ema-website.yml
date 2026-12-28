@@ -31,7 +31,7 @@ jobs:
           node --check website/ema-particle-welcome.js
           node --check website/ema-particle-orb.js
           node --check website/ema-entry-flow.js
-          node --check website/city/world/city-v51.js
+          node --check website/city/world/city-v51.js 2> /tmp/city-syntax.log || { tail -n 3 /tmp/city-syntax.log | cut -c1-400; exit 1; }
           node website/city/world/city-regression-check.mjs
           node --check app/src/main/assets/ema-particle-orb.js
           node <<'NODE'
