@@ -5445,3 +5445,6 @@ THE SOFTWARE.
     z-index: 6 !important;
   }
 }
+
+/* Richer city palette and subtle architectural contrast. */
+#studio { --city-accent: #d7b875; }
