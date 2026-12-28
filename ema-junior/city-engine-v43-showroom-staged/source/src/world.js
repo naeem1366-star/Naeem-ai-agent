@@ -358,7 +358,7 @@ export function startWorld(link, ui, audio) {
     const elapsed = lastDraw ? (now - lastDraw) / 1000 : 0.016,
       dt = clamp(elapsed, 0.001, 0.142);
     lastDraw = now;
-    if (elapsed < 0.05) {
+    if (elapsed < 0.05 && (active || !S.build)) {
       frameBudget += elapsed * 1000;
       frameSamples++;
     }
