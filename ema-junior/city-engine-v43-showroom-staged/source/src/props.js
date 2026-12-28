@@ -18,8 +18,11 @@ export function broad(b, x, z, h, c = 0x7fbf39) {
     [-0.445, 3.364, -0.764, 1.263, 0.79],
     [0.02, 4.237, 0.021, 1.442, 1.22],
     [-0.52, 3.644, 0.862, 0.806, 1.1],
+    [0.73, 2.82, -0.71, 0.72, 0.82],
+    [-0.92, 4.08, -0.28, 0.71, 0.91],
+    [0.19, 3.02, 0.91, 0.76, 1.04],
   ])
-    b.stone(x + a * k, y * k, z + d * k, r * k, r * k * 1.102, r * k, tint(c, l), a, y, d);
+    b.ball(x + a * k, y * k, z + d * k, r * k, r * k * 1.102, r * k, tint(c, l), a, y, d);
   b.surface = original;
 }
 export function fence(b, x, z, dir, w, color = enamel) {

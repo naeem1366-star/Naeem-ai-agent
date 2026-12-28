@@ -48,8 +48,9 @@ function head(h, c, skin, female) {
     h.ball(i * 0.131, -0.016, -0.016, 0.025, 0.048, 0.03, skin);
     if (female) h.ball(i * 0.146, -0.054, -0.002, 0.013, 0.017, 0.013, gold);
     h.box(0.059 * i, 0.046, 0.128, 0.081, 0.014, 0.018, hair, 0, i * 0.264, 0.134 * i);
-    h.box(0.056 * i, 0.011, 0.133, 0.053, 0.015, 0.008, 0xfff4df, 0, i * 0.233);
-    h.box(0.054 * i, 0.012, 0.139, 0.021, 0.022, 0.009, ink, 0, i * 0.233);
+    h.ball(0.056 * i, 0.011, 0.133, 0.052, 0.031, 0.018, 0xfff4df, 0, i * 0.233);
+    h.ball(0.054 * i, 0.012, 0.148, 0.018, 0.022, 0.009, ink, 0, i * 0.233);
+    h.ball(0.05 * i, 0.02, 0.156, 0.007, 0.008, 0.004, 0xffffff);
     h.box(0.06 * i, 0.023, 0.136, 0.066, 0.006, 0.007, hair, 0, i * 0.234, 0.06 * i);
     h.box(0.13 * i, 0.041, -0.015, 0.018, 0.091, 0.092, hair);
   }
@@ -410,6 +411,10 @@ export function human(parent, c) {
     neck.rotation.y = ready ? -0.16 : 0.035 * Math.cos(t * 0.55);
     neck.rotation.x = ready ? 0.023 : -0.118 * run;
     for (const { hip, knee, i } of legs) {
+      const gait = t + (i > 0 ? Math.PI : 0);
+      const swingLift = Math.pow(Math.max(0, Math.sin(gait)), 1.45) * power * 0.105;
+      knee.position.y = -0.418 + (air ? 0 : swingLift);
+      knee.rotation.z = air ? 0 : -i * Math.max(0, -Math.sin(gait)) * power * 0.028;
       hip.rotation.z = i * (ready ? 0.112 : 0.041);
       hip.rotation.x = air ? (i > 0 ? -0.92 : 0.12) : -0.085 + power * (stride * i * (0.43 + 0.392 * run));
       knee.rotation.x = air
@@ -433,6 +438,8 @@ export function human(parent, c) {
     chest.rotation.x = 0.056;
     for (const { hip, knee } of legs) {
       hip.rotation.x = -1.43;
+      knee.position.y = -0.418;
+      knee.rotation.z = 0;
       knee.rotation.x = 1.33;
     }
     for (const { shoulder, elbow } of arms) {

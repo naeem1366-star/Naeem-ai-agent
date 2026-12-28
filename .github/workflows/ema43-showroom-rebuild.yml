@@ -6,6 +6,7 @@ on:
       - fix/ema43-dealer-landmark-id
       - feat/ema-junior-city-v44-cinematic-world
       - feat/ema-junior-v45-full-city-pbr-polish
+      - feat/ema-junior-v46-ultra-graphics
     paths:
       - 'ema-junior/city-engine-v43-showroom-staged/source/src/**'
       - 'ema-junior/city-engine-v43-showroom-staged/source/shared/**'

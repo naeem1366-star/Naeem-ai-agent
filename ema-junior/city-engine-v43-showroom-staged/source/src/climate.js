@@ -20,52 +20,114 @@ vec3 reflectWorld(vec3 rd,vec3 p){
 }`;
 // Existing vertex colours encode window glass, lamps, and road strips. Keep one draw per prop.
 // One shared physically-based material drives merged buildings, streets, props and foliage.
-export function enrich(){
- material.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,climate);
-  s.vertexShader=`attribute float sway;attribute float surfaceId;uniform float uTime,uGust; varying vec3 vStreet; varying float vFinish; varying float vSurface;\n`+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-   vec3 q=(modelMatrix*vec4(position,1.)).xyz;
-   float canopy=step(1.6,position.y)*sway;
-   float blade=step(.05,position.y)*step(position.y,.42)*sway;
-   transformed.x+=(canopy*min(.14,position.y*.019)+blade*.064)*uGust*(sin(uTime*1.8+q.x*.45+q.z*.6)+.37*sin(uTime*3.6+q.z*.62));
-   vStreet=q;
-   vSurface=surfaceId;
-   vFinish=0.;
-   if(distance(color,vec3(.02122,.09084,.18782))<.002||distance(color,vec3(.03955,.25818,.45641))<.002)vFinish=1.;
-   if(distance(color,vec3(.0185,.03434,.0648))<.002)vFinish=2.;
-   if(distance(color,vec3(1.,.571,.10224))<.003)vFinish=3.;
-   if(distance(color,vec3(.14126,.16827,.2462))<.002&&q.y<-.17)vFinish=4.;`);
-  s.fragmentShader=env+`varying vec3 vStreet; varying float vFinish; varying float vSurface;\n`+s.fragmentShader
-   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-   float micro = fract(sin(dot(floor(vStreet.xz*3.7),vec2(127.1,311.7)))*43758.5453);
-   if(vSurface>3.5&&vSurface<4.5) roughnessFactor=clamp(roughnessFactor+.12+micro*.12,.72,1.);
-   else if(vSurface>4.5) roughnessFactor=clamp(roughnessFactor-.48,.16,.42);
-   else if(vSurface>2.5&&vSurface<3.5) roughnessFactor=clamp(roughnessFactor-.22,.2,.52);
-   else if(vFinish>0.5&&vFinish<2.5) roughnessFactor=clamp(roughnessFactor-.24,.16,.4);
-   else roughnessFactor=clamp(roughnessFactor+(micro-.5)*.09,.22,.96);`)
-   .replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
-   if(vSurface>4.5) metalnessFactor=max(metalnessFactor,.62);
-   else if(vSurface>2.5&&vSurface<3.5) metalnessFactor=max(metalnessFactor,.18);
-   else if(vFinish>0.5&&vFinish<1.5) metalnessFactor=max(metalnessFactor,.12);
-   else metalnessFactor=min(metalnessFactor,.16);`)
-   .replace('#include <opaque_fragment>',`
-   if(vFinish>.5){
-    vec3 N=inverseTransformDirection(normal,viewMatrix);
-    vec3 V=normalize(cameraPosition-vStreet);
-    vec3 reflected=reflect(-V,N);
-    float f=pow(1.-abs(dot(V,N)),3.);
-    if(vFinish<2.5){
-      vec3 mirror=reflectWorld(reflected,vStreet);
-      outgoingLight=mix(outgoingLight,mirror*vec3(.52,.84,1.),.22+.5*f);
-      float lit=step(.31,fract(sin(floor(vStreet.x*.42)*73.+floor(vStreet.z*.38)*41.+floor(vStreet.y*.32)*19.)*409.));
-      if(vFinish<1.5)outgoingLight+=vec3(1.,.57,.13)*lit*(1.-uDay)*.97;
-    }else if(vFinish<3.5){outgoingLight+=vec3(1.,.7,.28)*(1.-uDay)*1.6;}
-    else {float wet=uWet*(.44+.18*sin(vStreet.x*1.8+sin(vStreet.z*2.3))+.1*sin(vStreet.z*3.1));
-      outgoingLight=mix(outgoingLight,reflectWorld(reflected,vStreet),wet*(.11+.62*f));}
-   }
-   #include <opaque_fragment>`);
- };
- material.needsUpdate=true;
+export function enrich() {
+  material.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, climate);
+    s.vertexShader =
+      `attribute float sway;attribute float surfaceId;
+       uniform float uTime,uGust;
+       varying vec3 vStreet;varying float vFinish;varying float vSurface;\n` +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+         vec3 q=(modelMatrix*vec4(position,1.)).xyz;
+         float canopy=step(1.6,position.y)*sway;
+         float blade=step(.05,position.y)*step(position.y,.42)*sway;
+         float wind=sin(uTime*1.65+q.x*.45+q.z*.6)+.37*sin(uTime*3.25+q.z*.62);
+         transformed.x+=(canopy*min(.17,position.y*.022)+blade*.07)*uGust*wind;
+         transformed.z+=canopy*.025*uGust*cos(uTime*1.3+q.x*.4+q.z*.55);
+         vStreet=q;
+         vSurface=surfaceId;
+         vFinish=0.;
+         if(distance(color,vec3(.02122,.09084,.18782))<.002||distance(color,vec3(.03955,.25818,.45641))<.002)vFinish=1.;
+         if(distance(color,vec3(.0185,.03434,.0648))<.002)vFinish=2.;
+         if(distance(color,vec3(1.,.571,.10224))<.003)vFinish=3.;
+         if(distance(color,vec3(.14126,.16827,.2462))<.002&&q.y<-.17)vFinish=4.;`,
+      );
+    const detail = `
+      float imaHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      float imaNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+        return mix(mix(imaHash(i),imaHash(i+vec2(1.,0.)),f.x),
+                   mix(imaHash(i+vec2(0.,1.)),imaHash(i+vec2(1.,1.)),f.x),f.y);}
+    `;
+    s.fragmentShader =
+      `uniform float uTime,uDay,uWet,uGust;uniform vec3 uTop,uHorizon,uSun,uFoot;
+       varying vec3 vStreet;varying float vFinish;varying float vSurface;\n` +
+      detail +
+      s.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+           float macroGrain=imaNoise(vStreet.xz*.19);
+           float fineGrain=imaNoise(vStreet.xz*3.7);
+           float grain=(macroGrain-.5)*.11+(fineGrain-.5)*.055;
+           if(vFinish>3.5){
+             float asphalt=imaNoise(vStreet.xz*1.85)*.72+imaNoise(vStreet.xz*7.4)*.28;
+             float crackA=abs(sin(vStreet.x*.13+sin(vStreet.z*.21)*.6));
+             float crackB=abs(sin(vStreet.z*.16+sin(vStreet.x*.11)*.4));
+             float cracks=smoothstep(.988,.999,max(crackA,crackB));
+             diffuseColor.rgb*=(.91+asphalt*.14)*(1.-cracks*.17);
+           }else if(vSurface>3.5&&vSurface<4.5){
+             diffuseColor.rgb*=.94+fineGrain*.13;
+           }else if(vSurface>4.5){
+             diffuseColor.rgb*=.965+fineGrain*.07;
+           }else if(vFinish<.5&&vSurface<.5){
+             diffuseColor.rgb*=1.+grain;
+           }`,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+           float micro=imaNoise(vStreet.xz*5.2);
+           float puddleNoise=imaNoise(vStreet.xz*.34)*.68+imaNoise(vStreet.xz*1.17)*.32;
+           float puddle=vWet*smoothstep(.57,.82,puddleNoise)*step(3.5,vFinish);
+           if(vSurface>3.5&&vSurface<4.5) roughnessFactor=clamp(roughnessFactor+.1+micro*.1,.7,1.);
+           else if(vSurface>4.5) roughnessFactor=clamp(roughnessFactor-.48,.16,.42);
+           else if(vSurface>2.5&&vSurface<3.5) roughnessFactor=clamp(roughnessFactor-.22,.2,.52);
+           else if(vFinish>.5&&vFinish<2.5) roughnessFactor=clamp(roughnessFactor-.25,.12,.4);
+           else roughnessFactor=clamp(roughnessFactor+(micro-.5)*.12,.2,.98);
+           if(vFinish>3.5) roughnessFactor=mix(roughnessFactor,.105,puddle*.84);`,
+        )
+        .replace(
+          '#include <metalnessmap_fragment>',
+          `#include <metalnessmap_fragment>
+           if(vSurface>4.5) metalnessFactor=max(metalnessFactor,.62);
+           else if(vSurface>2.5&&vSurface<3.5) metalnessFactor=max(metalnessFactor,.18);
+           else if(vFinish>.5&&vFinish<1.5) metalnessFactor=max(metalnessFactor,.12);
+           else metalnessFactor=min(metalnessFactor,.16);`,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `if(vFinish>.5){
+             vec3 N=inverseTransformDirection(normal,viewMatrix);
+             vec3 V=normalize(cameraPosition-vStreet);
+             vec3 reflected=reflect(-V,N);
+             float f=pow(1.-abs(dot(V,N)),3.);
+             if(vFinish<2.5){
+               vec3 mirror=reflectWorld(reflected,vStreet);
+               outgoingLight=mix(outgoingLight,mirror*vec3(.58,.86,1.),.24+.48*f);
+               float lit=step(.31,fract(sin(floor(vStreet.x*.42)*73.+floor(vStreet.z*.38)*41.+floor(vStreet.y*.32)*19.)*409.));
+               if(vFinish<1.5)outgoingLight+=vec3(1.,.57,.13)*lit*(1.-uDay)*.97;
+             }else if(vFinish<3.5){outgoingLight+=vec3(1.,.7,.28)*(1.-uDay)*1.6;}
+             else {
+               float wet=uWet*(.16+.2*imaNoise(vStreet.xz*.7));
+               float ripple=sin(length(vStreet.xz-uFoot.xz)*15.-uTime*5.8)*exp(-length(vStreet.xz-uFoot.xz)*.34)*uWet;
+               vec3 rippleN=normalize(N+vec3(ripple*.028,0.,ripple*.021));
+               vec3 reflection=reflectWorld(reflect(-V,rippleN),vStreet);
+               outgoingLight=mix(outgoingLight,reflection,puddle*(.18+.68*f)+wet*(.06+.22*f));
+               float grit=imaNoise(vStreet.xz*12.);
+               outgoingLight*=.97+grit*.035;
+             }
+           }
+           if(vSurface>3.5&&vSurface<4.5){
+             vec3 sunView=normalize(mat3(viewMatrix)*uSun);
+             float backlit=pow(max(0.,dot(-normalize(normal),sunView)),1.7)*uDay;
+             outgoingLight+=vec3(.11,.18,.035)*backlit*.34;
+           }
+           #include <opaque_fragment>`,
+        );
+  };
+  material.needsUpdate = true;
 }
 // A tiny wave grid; edges follow the shoreline, plus an expanding ring at the player's feet.
 export function water(g,kind,x=0,z=0){

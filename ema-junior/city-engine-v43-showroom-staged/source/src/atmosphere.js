@@ -14,26 +14,98 @@ const uniforms = {
 function decorate() {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
-    const both = `uniform float uHour, uWind, uDark, uRain;uniform vec3 uSky, uSun, uFeet; varying vec3 vWorld;varying float vMaterial;\n`;
+    const both = `uniform float uHour,uWind,uDark,uRain;uniform vec3 uSky,uSun,uFeet;
+      varying vec3 vWorld;varying float vMaterial;varying float vFinish;\n`;
     shader.vertexShader =
-      'attribute float surfaceId;\n' +
+      'attribute float surfaceId;attribute float sway;\n' +
       both +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
- vWorld=(modelMatrix*vec4(transformed,1.)).xyz;vMaterial=surfaceId;
- if(vMaterial==4.&&position.y>.12){
- float sway=sin(uHour*1.9+vWorld.z*.72+vWorld.x*.39)+.33*sin(4.*uHour+vWorld.x);
- transformed.x+=uWind*sway*min(1.,position.y*.13);}
- if(abs(vMaterial-3.)<.01) transformed.y+=.026*sin(vWorld.x*3.+uHour*1.8)*cos(vWorld.z*2.1+uHour);`,
+         vec3 q=(modelMatrix*vec4(transformed,1.)).xyz;
+         vWorld=q;
+         vMaterial=surfaceId;
+         vFinish=0.;
+         if(distance(color,vec3(.02122,.09084,.18782))<.002||distance(color,vec3(.03955,.25818,.45641))<.002)vFinish=1.;
+         if(distance(color,vec3(.0185,.03434,.0648))<.002)vFinish=2.;
+         if(distance(color,vec3(1.,.571,.10224))<.003)vFinish=3.;
+         if(distance(color,vec3(.14126,.16827,.2462))<.002&&q.y<-.17)vFinish=4.;
+         if(vMaterial==4.&&sway>.5&&position.y>.12){
+           float wind=sin(uHour*1.72+q.z*.72+q.x*.39)+.33*sin(3.9*uHour+q.x);
+           transformed.x+=uWind*wind*min(1.,position.y*.15);
+           transformed.z+=uWind*.035*cos(uHour*1.3+q.x*.4+q.z*.55);
+         }
+         if(abs(vMaterial-3.)<.01)
+           transformed.y+=.026*sin(q.x*3.+uHour*1.8)*cos(q.z*2.1+uHour);`,
       );
+    const detail = `
+      float imaHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      float imaNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+        return mix(mix(imaHash(i),imaHash(i+vec2(1.,0.)),f.x),
+                   mix(imaHash(i+vec2(0.,1.)),imaHash(i+vec2(1.,1.)),f.x),f.y);}
+    `;
     shader.fragmentShader =
       both +
-      shader.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
+      detail +
+      shader.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+           float macroGrain=imaNoise(vWorld.xz*.19);
+           float fineGrain=imaNoise(vWorld.xz*3.7);
+           float grain=(macroGrain-.5)*.11+(fineGrain-.5)*.055;
+           if(vFinish>3.5){
+             float asphalt=imaNoise(vWorld.xz*1.85)*.72+imaNoise(vWorld.xz*7.4)*.28;
+             float crackA=abs(sin(vWorld.x*.13+sin(vWorld.z*.21)*.6));
+             float crackB=abs(sin(vWorld.z*.16+sin(vWorld.x*.11)*.4));
+             float cracks=smoothstep(.988,.999,max(crackA,crackB));
+             diffuseColor.rgb*=(.91+asphalt*.14)*(1.-cracks*.17);
+           }else if(vMaterial==4.) diffuseColor.rgb*=.94+fineGrain*.13;
+           else if(vMaterial>4.5) diffuseColor.rgb*=.965+fineGrain*.07;
+           else if(vFinish<.5&&vMaterial<.5) diffuseColor.rgb*=1.+grain;`,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+           float micro=imaNoise(vWorld.xz*5.2);
+           float puddle=0.;
+           if(vFinish>3.5){
+             float puddleNoise=imaNoise(vWorld.xz*.34)*.68+imaNoise(vWorld.xz*1.17)*.32;
+             puddle=uRain*smoothstep(.57,.82,puddleNoise);
+             roughnessFactor=mix(roughnessFactor,.105,puddle*.84);
+           }
+           if(vMaterial==4.) roughnessFactor=clamp(roughnessFactor+.1+micro*.1,.7,1.);
+           else if(vMaterial>4.5) roughnessFactor=clamp(roughnessFactor-.48,.16,.42);
+           else if(vMaterial>2.5&&vMaterial<3.5) roughnessFactor=clamp(roughnessFactor-.22,.2,.52);
+           else if(vFinish>.5&&vFinish<2.5) roughnessFactor=clamp(roughnessFactor-.25,.12,.4);
+           else roughnessFactor=clamp(roughnessFactor+(micro-.5)*.12,.2,.98);`,
+        )
+        .replace(
+          '#include <metalnessmap_fragment>',
+          `#include <metalnessmap_fragment>
+           if(vMaterial>4.5) metalnessFactor=max(metalnessFactor,.62);
+           else if(vMaterial>2.5&&vMaterial<3.5) metalnessFactor=max(metalnessFactor,.18);
+           else if(vFinish>.5&&vFinish<1.5) metalnessFactor=max(metalnessFactor,.12);
+           else metalnessFactor=min(metalnessFactor,.16);`,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
  vec3 eye=normalize(vWorld-cameraPosition);
  vec3 wn=normalize(inverseTransformDirection(normal,viewMatrix));
+ if(vFinish>3.5){
+   float ripple=sin(length(vWorld.xz-uFeet.xz)*15.-uHour*5.8)*exp(-length(vWorld.xz-uFeet.xz)*.34)*uRain;
+   vec3 rippleN=normalize(wn+vec3(ripple*.028,0.,ripple*.021));
+   vec3 ray=reflect(eye,rippleN);
+   float fres=pow(1.-abs(dot(eye,wn)),3.);
+   vec3 roadEnv=mix(vec3(.025,.045,.068),uSky,clamp(ray.y*.5+.5,0.,1.));
+   outgoingLight=mix(outgoingLight,roadEnv,puddle*(.18+.68*fres)+uRain*(.025+.12*fres));
+ }
+ if(vMaterial==4.){
+   vec3 sunView=normalize(mat3(viewMatrix)*uSun);
+   float backlit=pow(max(0.,dot(-normalize(normal),sunView)),1.7)*(1.-uDark);
+   outgoingLight+=vec3(.11,.18,.035)*backlit*.34;
+ }
  if(abs(vMaterial-1.)<.01||abs(vMaterial-5.)<.01){
  vec3 ray=reflect(eye,wn);float stripe=smoothstep(.01,.1,ray.y+.22)*(.65+.35*cos(ray.x*14.+ray.z*2.));
  vec3 reflection=mix(vec3(.06,.12,.19),uSky,stripe);
@@ -47,7 +119,7 @@ function decorate() {
  outgoingLight=mix(outgoingLight,uSky,.31+.16*sin(wave))+vec3(.74,.92,1.)*(.24*smoothstep(1.78,2.2,wave)+0.38*pow(max(0.,dot(ray,uSun)),25.));}
  if(uRain>0.&&vWorld.y<0.01&&wn.y>.8){float wet=pow(1.-abs(eye.y),3.);outgoingLight=mix(outgoingLight*.83,uSky,wet*.36*uRain);}
  #include <opaque_fragment>`,
-      );
+        );
   };
   material.needsUpdate = true;
 }

@@ -25,7 +25,7 @@ export const defaults = {
   lift: 0,
   inset: 0,
   layout: 'left',
-  render: 'auto',
+  render: 'high',
   clock: 'cycle',
   weather: 'auto',
   pad: 'analog',
@@ -75,6 +75,8 @@ export function prefs() {
           }
         : {};
     }
+    // v4.6 raises the previous automatic default to high; adaptive resolution protects frame time.
+    if (a?.render === 'auto') a.render = 'high';
     for (let k in p)
       if (
         options[k]

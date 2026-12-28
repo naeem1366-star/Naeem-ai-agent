@@ -10,6 +10,7 @@ import { skyline } from './skyline.js';
 import { terrain } from './terrain.js';
 import { crowd } from './crowd.js';
 import { play } from './play.js';
+import { configureRenderer, pixelRatioFor, adaptiveScaleFor } from './graphics.js';
 import { center, grid, landmarks, EDGE, STEP, size, distance } from '../shared/city.js';
 const $ = (s) => document.getElementById(s);
 export function startWorld(link, ui, audio) {
@@ -17,20 +18,24 @@ export function startWorld(link, ui, audio) {
     world = new T.Scene(),
     cam = new T.PerspectiveCamera(44, 1, 0.12, 670),
     renderer = new T.WebGLRenderer({ canvas: el, antialias: true, powerPreference: 'high-performance' });
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  configureRenderer(renderer);
   renderer.shadowMap.autoUpdate = false;
-  renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
-  renderer.outputColorSpace = T.SRGBColorSpace;
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(world, cam));
   const motionBlur = new AfterimagePass();
   composer.addPass(motionBlur);
   const grade = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, saturation: { value: 1.08 }, warmth: { value: 0.018 }, contrast: { value: 1.035 } },
+    uniforms: { tDiffuse: { value: null }, saturation: { value: 1.055 }, warmth: { value: 0.012 }, contrast: { value: 1.04 }, resolution: { value: new T.Vector2(1, 1) } },
     vertexShader: 'varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform sampler2D tDiffuse;uniform float saturation,warmth,contrast;varying vec2 vUv;void main(){vec4 src=texture2D(tDiffuse,vUv);vec3 c=(src.rgb-.5)*contrast+.5;float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,saturation);c.r+=warmth;c.b-=warmth*.55;gl_FragColor=vec4(c,src.a);}`,
+    fragmentShader: `uniform sampler2D tDiffuse;uniform float saturation,warmth,contrast;uniform vec2 resolution;varying vec2 vUv;
+      void main(){vec4 src=texture2D(tDiffuse,vUv);vec3 c=(src.rgb-.5)*contrast+.5;
+      vec2 px=1.35/max(resolution,vec2(1.));vec3 glow=vec3(0.);
+      vec3 a=texture2D(tDiffuse,vUv+vec2(px.x,0.)).rgb;vec3 b=texture2D(tDiffuse,vUv-vec2(px.x,0.)).rgb;
+      vec3 d=texture2D(tDiffuse,vUv+vec2(0.,px.y)).rgb;vec3 e=texture2D(tDiffuse,vUv-vec2(0.,px.y)).rgb;
+      glow=(max(a-vec3(.78),0.)+max(b-vec3(.78),0.)+max(d-vec3(.78),0.)+max(e-vec3(.78),0.))*.25;
+      c+=glow*.12;float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,saturation);
+      c.r+=warmth;c.b-=warmth*.55;float v=1.-smoothstep(.28,1.42,length((vUv-.5)*vec2(1.02,1.)));
+      c*=mix(.96,1.,v);gl_FragColor=vec4(c,src.a);}`,
   });
   composer.addPass(grade);
   composer.addPass(new OutputPass());
@@ -285,6 +290,9 @@ export function startWorld(link, ui, audio) {
   let lastDraw = 0,
     slow = 0,
     quality = 1,
+    adaptiveScale = 1,
+    frameBudget = 0,
+    frameSamples = 0,
     previousView = '',
     lowPower = false,
     dirty = true;
@@ -300,16 +308,18 @@ export function startWorld(link, ui, audio) {
     if (
       S.w === el.clientWidth &&
       S.h === el.clientHeight &&
-      renderer.domElement.dataset.quality === String(quality)
+      renderer.domElement.dataset.quality === quality + ':' + adaptiveScale.toFixed(3)
     )
       return;
-    el.dataset.quality = String(quality);
+    el.dataset.quality = quality + ':' + adaptiveScale.toFixed(3);
     S.w = el.clientWidth;
     S.h = el.clientHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.65, 1710 / S.w, 1580 / S.h) * quality);
+    const ratio = pixelRatioFor(devicePixelRatio || 1, S.w, S.h, S.prefs.render, adaptiveScale) * quality;
+    renderer.setPixelRatio(ratio);
     renderer.setSize(S.w, S.h, false);
-    composer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.65, 1710 / S.w, 1580 / S.h) * quality);
+    composer.setPixelRatio(ratio);
     composer.setSize(S.w, S.h);
+    grade.uniforms.resolution.value.set(S.w * ratio, S.h * ratio);
     needsShadow = true;
   }
   function frame(now) {
@@ -348,6 +358,19 @@ export function startWorld(link, ui, audio) {
     const elapsed = lastDraw ? (now - lastDraw) / 1000 : 0.016,
       dt = clamp(elapsed, 0.001, 0.142);
     lastDraw = now;
+    if (elapsed < 0.05 && (active || !S.build)) {
+      frameBudget += elapsed * 1000;
+      frameSamples++;
+    }
+    if (frameSamples >= 24) {
+      const nextScale = adaptiveScaleFor(frameBudget / frameSamples, adaptiveScale, S.prefs.render);
+      frameBudget = 0;
+      frameSamples = 0;
+      if (Math.abs(nextScale - adaptiveScale) > 0.02) {
+        adaptiveScale = nextScale;
+        resize();
+      }
+    }
     if (!S.build && elapsed > 0.074) slow++;
     else slow = Math.max(slow - 1, 0);
     if (slow > 7) lowPower = true;
@@ -357,18 +380,18 @@ export function startWorld(link, ui, audio) {
         : S.prefs.render === 'high'
           ? 1
           : S.build
-            ? 0.94
+            ? 0.97
             : lowPower
-              ? 0.67
-              : 0.89;
+              ? 0.86
+              : 0.95;
     if (quality !== q) {
       quality = q;
       resize();
     }
     if (
-      renderer.shadowMap.enabled !== (S.prefs.render !== 'light' && !(lowPower && S.prefs.render === 'auto'))
+      renderer.shadowMap.enabled !== (S.prefs.render !== 'light')
     ) {
-      renderer.shadowMap.enabled = S.prefs.render !== 'light' && !(lowPower && S.prefs.render === 'auto');
+      renderer.shadowMap.enabled = S.prefs.render !== 'light';
       needsShadow = true;
     }
     const t = now / 1000;
@@ -397,7 +420,7 @@ export function startWorld(link, ui, audio) {
     }
     input.diagnostic(now);
     ui.frame(S, game.goal(), t);
-    motionBlur.uniforms.damp.value = S.flight ? 0.84 : pos.car && Math.abs(pos.speed) > 2.2 ? 0.79 : 0;
+    motionBlur.uniforms.damp.value = S.flight ? 0.92 : pos.car && Math.abs(pos.speed) > 2.2 ? 0.94 : 0;
     composer.render();
   }
   link.onLand = () => sync();
