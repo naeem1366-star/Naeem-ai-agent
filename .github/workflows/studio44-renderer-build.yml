@@ -32,6 +32,8 @@ jobs:
         env:
           STUDIO44_SOURCE: ${{ runner.temp }}/EMA-Junior-4.4
         run: node website/city/world/studio44/renderer-build.mjs
+      - name: Smoke-test real Studio 4.4 avatar geometry
+        run: node website/city/world/studio44/renderer-smoke.mjs
       - name: Commit generated bundle
         run: |
           git config user.name "github-actions[bot]"
