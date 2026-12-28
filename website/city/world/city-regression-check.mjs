@@ -2,9 +2,13 @@ import fs from 'node:fs';
 
 const html = fs.readFileSync('website/city/world/index.html', 'utf8');
 const js = fs.readFileSync('website/city/world/city-v51.js', 'utf8');
+const css = fs.readFileSync('website/city/world/skin.css', 'utf8');
 
 if (!html.includes('id="characterTab"') || !html.includes('data-open="avatar"')) {
   throw new Error('Character shortcut is missing');
+}
+if (html.includes('id="rotateNotice"') || css.includes('@media(max-width:700px) and (orientation:portrait){#rotateNotice{display:flex}}')) {
+  throw new Error('Portrait city mode must not be blocked by a forced landscape overlay');
 }
 if (!html.includes('data-open="friends"') || !html.includes('data-open="talk"')) {
   throw new Error('Existing citizen/chat shortcuts must be preserved');
