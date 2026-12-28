@@ -1,3 +1,5 @@
+import * as T from 'three';
+import { clear } from './src/core.js';
 import { avatar } from './src/studio/avatar.js';
 import { fitting } from './src/studio/stage.js';
 import { blank, catalog, slots, zones, sizes, skin, iris, pigments, textures, channels, channel } from './shared/wardrobe.js';
@@ -160,6 +162,36 @@ export function mount(host, me, save) {
   };
 }
 
+
 export function makeAvatar(character, options = {}) {
   return avatar(character, options);
+}
+
+const portraitCache = new Map();
+let portraitRenderer;
+export function portrait(character) {
+  const key = JSON.stringify(character);
+  if (portraitCache.has(key)) return portraitCache.get(key);
+  if (!portraitRenderer) {
+    portraitRenderer = new T.WebGLRenderer({ alpha: true, antialias: false, powerPreference: 'low-power' });
+    portraitRenderer.setSize(128, 128, false);
+  }
+  const scene = new T.Scene();
+  scene.background = new T.Color(0xdcebf7);
+  const model = avatar(character, { low: true }).root;
+  scene.add(model, new T.HemisphereLight(0xfff8f3, 0xe4dbeb, 1.72));
+  const sun = new T.DirectionalLight(0xffefd5, 2);
+  sun.position.set(-4, 4, 3.2);
+  scene.add(sun);
+  const camera = new T.PerspectiveCamera(24, 1, 0.03, 6);
+  const y = model.userData.headY - 0.03;
+  camera.position.set(-0.19, y, 1.11);
+  camera.lookAt(0, y, 0);
+  portraitRenderer.render(scene, camera);
+  const src = portraitRenderer.domElement.toDataURL('image/webp', 0.84);
+  clear(scene);
+  portraitRenderer.renderLists.dispose();
+  portraitCache.set(key, src);
+  if (portraitCache.size > 64) portraitCache.delete(portraitCache.keys().next().value);
+  return src;
 }
