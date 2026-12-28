@@ -22,3 +22,18 @@ const html = fs.readFileSync('website/city/world/index.html', 'utf8');
 assert.ok(html.indexOf('studio44/catalog.js') < html.indexOf('city-v51.js'),
   'free catalogue must load before the city bundle');
 console.log('Studio 4.4 catalogue: 165/165 free items, 34 face morphs, 8 body measurements. PASS');
+
+const city = fs.readFileSync('website/city/world/city-v51.js', 'utf8');
+for (const marker of [
+  'studio44-editor',
+  'فرم چهره · ۳۴ تنظیم دقیق',
+  'اندازه‌های بدن · ۸ تنظیم',
+  'مو، لباس و اکسسوری · ۱۶۵ انتخاب',
+  'i.character=ch',
+  'character:'
+]) {
+  assert.ok(city.includes(marker), 'avatar modal integration missing: ' + marker);
+}
+assert.ok(city.includes('n.change("profile",{profile:q})'),
+  'Studio appearance must use the existing profile save API');
+console.log('Studio 4.4 avatar modal integration markers: PASS');
