@@ -62,7 +62,24 @@ try {
   assert.equal(saved.character.hair, 'hair0');
   assert.equal(saved.alias, 'آزمایشی');
   assert.deepEqual(errors, [], 'Studio 4.4 editor must not throw browser errors');
-  console.log('Studio 4.4 browser smoke test passed: preview mounted, body controls and 20 hairstyles rendered, character saved.');
+
+  const mobile = await browser.newPage({ viewport:{width:390,height:844}, isMobile:true, hasTouch:true });
+  await mobile.goto('http://127.0.0.1:4173/city/world/studio44/.smoke.html');
+  await mobile.waitForSelector('.ema44Workspace', { timeout:30000 });
+  const mobileLayout = await mobile.evaluate(() => {
+    const screen = document.querySelector('.ema44Screen').getBoundingClientRect();
+    const editor = document.querySelector('.ema44Editor').getBoundingClientRect();
+    return { screen:{top:screen.top,bottom:screen.bottom,height:screen.height}, editor:{top:editor.top,bottom:editor.bottom}, width:document.documentElement.scrollWidth, viewport:innerWidth };
+  });
+  assert.ok(mobileLayout.editor.top >= mobileLayout.screen.bottom - 1, 'On mobile, editor controls must sit below the 3D preview');
+  assert.ok(mobileLayout.width <= mobileLayout.viewport + 1, 'Studio 4.4 must not cause horizontal overflow on mobile');
+  assert.ok(mobileLayout.screen.height >= 300, 'Mobile 3D preview must remain large enough to use');
+  await mobile.locator('.ema44Tabs').getByRole('button', { name:'اندام' }).click();
+  assert.equal(await mobile.locator('.ema44Slider').count(), 8, 'Mobile body controls must be reachable');
+  await mobile.getByRole('button', { name:'ذخیرهٔ شخصیت' }).click();
+  await mobile.waitForFunction(() => window.savedProfile?.character?.face?.length === 34);
+  await mobile.close();
+  console.log('Studio 4.4 browser smoke test passed: 34 face morphs, 8 body controls, 20 hairstyles, save flow and mobile layout.');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));
