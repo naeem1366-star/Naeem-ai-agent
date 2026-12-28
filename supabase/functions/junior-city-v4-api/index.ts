@@ -645,6 +645,7 @@ async function api(path:string,b:any,auth:string,peer:string) {
   if(path==="/profile") {
     shape(b,["profile"]);
     const p=looks(r.look,b.profile);
+    if (p.character) delete p.onboardingRequired;
     check(freeCars.includes(p.car),"این خودرو هنوز در گاراژت نیست.",403);
     check(Object.hasOwn(vehicleFinishes,p.paint),"رنگ خودرو معتبر نیست.",400);
     await query(db.from("city_residents").update({look:p,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id).select("user_id").single());
