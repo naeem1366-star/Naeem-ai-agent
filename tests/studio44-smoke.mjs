@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 
 const root = path.resolve('website');
 const smoke = path.join(root, 'city/world/studio44/.smoke.html');
-fs.writeFileSync(smoke, `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><link rel="stylesheet" href="/city/world/studio44/studio44.css"></head><body style="background:#101827"><div id="host"></div><script src="/city/world/studio44/studio44.js"></script><script>
+fs.writeFileSync(smoke, `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/city/world/studio44/studio44.css"></head><body style="background:#101827"><div id="host"></div><script src="/city/world/studio44/studio44.js"></script><script>
 window.savedProfile = null;
 window.cleanupStudio = EMA44Studio.mount(document.getElementById('host'), {profile:{alias:'آزمایشی'}}, async profile => { window.savedProfile = profile; });
 </script></body></html>`);
