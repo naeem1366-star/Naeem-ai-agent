@@ -1,6 +1,7 @@
 package com.ema.junior
 
 import android.graphics.Bitmap
+import android.content.Intent
 import android.net.Uri
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.ema.junior.data.JuniorApi
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +41,17 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    fun openCityInBrowser(url: String) {
+        val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        try {
+            viewIntent.setPackage("com.android.chrome")
+            context.startActivity(viewIntent)
+        } catch (_: Exception) {
+            viewIntent.setPackage(null)
+            context.startActivity(viewIntent)
+        }
+    }
 
     BackHandler(enabled = true) {
         val view = webView
@@ -93,7 +106,9 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                 }
             }
         } catch (e: Exception) {
+            val fallback = cityUrl
             error = e.message ?: "دریافت صفحهٔ شهر ناموفق بود."
+            if (!fallback.isNullOrBlank()) runCatching { openCityInBrowser(fallback) }
         } finally {
             loading = false
         }
@@ -179,7 +194,8 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                                 ) {
                                     if (request?.isForMainFrame == true) {
                                         pageLoading = false
-                                        error = "سرور شهر پاسخ ${response?.statusCode ?: 0} داد؛ لطفاً دوباره تلاش کن."
+                                        error = "سرور شهر پاسخ ${response?.statusCode ?: 0} داد؛ صفحه در مرورگر باز می‌شود."
+                                        runCatching { openCityInBrowser(target) }
                                     }
                                 }
                                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -191,7 +207,8 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                                 ) {
                                     if (request?.isForMainFrame == true) {
                                         pageLoading = false
-                                        error = "ارتباط با شهر برقرار نشد؛ اتصال اینترنت را بررسی کن."
+                                        error = "ارتباط داخل اپ برقرار نشد؛ صفحه در مرورگر باز می‌شود."
+                                        runCatching { openCityInBrowser(target) }
                                     }
                                 }
                             }
