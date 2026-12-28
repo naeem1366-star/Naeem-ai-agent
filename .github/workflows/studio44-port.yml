@@ -5,6 +5,7 @@ on:
       - feature/junior-studio44-free-profile-schema-20261228
     paths:
       - 'website/city/world/studio44/entry.js'
+      - 'tests/studio44-smoke.mjs'
       - '.github/workflows/studio44-port.yml'
   workflow_dispatch:
 concurrency:
