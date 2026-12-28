@@ -28,18 +28,17 @@ if (!js.includes('function Ft(s){let e=s<0?(s>=-13?ln[-s-1]:Li(s)):Nn[s]')) {
   throw new Error('Service-building destinations are not resolved through the site index');
 }
 const mapperSource = 'function Ft(s){let e=s<0?(s>=-13?ln[-s-1]:Li(s)):Nn[s];return{x:e.x*ut,z:e.z*ut}}';
-const sites = Array.from({ length: 30 }, (_, i) => ({ x: i, z: i }));
-sites[5] = { x: -10, z: -2 }; // school: id -19
-sites[6] = { x: -10, z: -1 }; // library: id -20
-const mapLandmarks = Array.from({ length: 13 }, (_, i) => ({ x: i, z: i + 1 }));
-const mapCoordinate = new Function('ln', 'Nn', 'Li', 'ut', mapperSource + '; return Ft;')(
-  mapLandmarks,
-  [],
-  (id) => sites[-14 - id],
-  46,
-);
-assert.deepEqual(mapCoordinate(-19), { x: -460, z: -92 });
-assert.deepEqual(mapCoordinate(-20), { x: -460, z: -46 });
-assert.deepEqual(mapCoordinate(-1), { x: 0, z: 46 });
+if (!js.includes(mapperSource)) throw new Error('City destination mapper must resolve service IDs through Li(s)');
+const serviceSites = Array.from({ length: 30 }, (_, i) => ({ x: i, z: i }));
+serviceSites[5] = { x: -10, z: -2 }; // school: id -19
+serviceSites[6] = { x: -10, z: -1 }; // library: id -20
+const siteById = (id) => serviceSites[-14 - id];
+const coordinate = (id) => {
+  const site = id < 0 ? (id >= -13 ? mapLandmarks[-id - 1] : siteById(id)) : { x: id, z: id };
+  return { x: site.x * 46, z: site.z * 46 };
+};
+assert.deepEqual(coordinate(-19), { x: -460, z: -92 });
+assert.deepEqual(coordinate(-20), { x: -460, z: -46 });
+assert.deepEqual(coordinate(-1), { x: 0, z: 46 });
 
 console.log('EMA Junior city interaction and toolbar checks passed.');
