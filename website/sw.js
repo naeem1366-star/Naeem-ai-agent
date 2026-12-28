@@ -1,4 +1,4 @@
-const CACHE = "ema-web-v65";
+const CACHE = "ema-web-v66";
 const ASSETS = [
   "./",
   "./index.html",
@@ -17,7 +17,7 @@ const ASSETS = [
   "./ema-social.css",
   "./ema-core-spaces.js",
   "./ema-core-spaces.css",
-  "./ema-floating-toolbar.js",
+  "./ema-floating-toolbar.js?v=20261229-1",
   "./ema-floating-toolbar.css"
 ];
 
