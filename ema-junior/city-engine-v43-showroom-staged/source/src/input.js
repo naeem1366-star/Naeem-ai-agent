@@ -25,7 +25,7 @@ export const defaults = {
   lift: 0,
   inset: 0,
   layout: 'left',
-  render: 'high',
+  render: 'auto',
   clock: 'cycle',
   weather: 'auto',
   pad: 'analog',
@@ -75,8 +75,11 @@ export function prefs() {
           }
         : {};
     }
-    // v4.6 raises the previous automatic default to high; adaptive resolution protects frame time.
-    if (a?.render === 'auto') a.render = 'high';
+    // One-time safety migration: 4.6 previously persisted its automatic default as high.
+    if (localStorage.getItem('ima.graphics.safe-default.46') !== '1') {
+      if (a?.render === 'high') a.render = 'auto';
+      localStorage.setItem?.('ima.graphics.safe-default.46', '1');
+    }
     for (let k in p)
       if (
         options[k]

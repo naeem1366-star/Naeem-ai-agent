@@ -1,14 +1,17 @@
 name: EMA Junior City Engine
+run-name: City validation (${{ github.event_name }})
 
 on:
   push:
     branches: [ema-junior-development]
     paths:
       - 'ema-junior/city-engine/**'
+      - 'ema-junior/city-engine-v43-showroom-staged/source/**'
       - '.github/workflows/ema-junior-city.yml'
   pull_request:
     paths:
       - 'ema-junior/city-engine/**'
+      - 'ema-junior/city-engine-v43-showroom-staged/source/**'
       - '.github/workflows/ema-junior-city.yml'
 
 permissions:
@@ -41,3 +44,23 @@ jobs:
       - name: Build production container
         working-directory: ema-junior/city-engine
         run: docker build -t ema-junior-city:ci .
+
+  test-staged-city-v46:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ema-junior/city-engine-v43-showroom-staged/source/package-lock.json
+      - name: Install staged city dependencies
+        working-directory: ema-junior/city-engine-v43-showroom-staged/source
+        run: npm ci
+      - name: Run staged city tests
+        working-directory: ema-junior/city-engine-v43-showroom-staged/source
+        run: npm test
+      - name: Build staged browser bundle
+        working-directory: ema-junior/city-engine-v43-showroom-staged/source
+        run: npm run build

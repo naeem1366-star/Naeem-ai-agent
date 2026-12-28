@@ -5,7 +5,16 @@ import { Form } from '../src/core.js';
 
 test('high preset keeps a high but bounded render scale', () => {
   const ratio = pixelRatioFor(2.8, 412, 915, 'high', 1);
-  assert.ok(ratio > 1.6 && ratio <= 1.85);
+  assert.ok(ratio > 1.5 && ratio <= 1.65);
+});
+
+test('mobile high preset stays within the safer 1.65 render cap', () => {
+  assert.equal(pixelRatioFor(2.8, 412, 915, 'auto', 1), 1.65);
+});
+
+test('very slow frames trigger stronger adaptive resolution reduction', () => {
+  assert.ok(adaptiveScaleFor(55, 1, 'auto') < adaptiveScaleFor(25, 1, 'auto'));
+  assert.ok(adaptiveScaleFor(55, 1, 'auto') <= 0.88);
 });
 
 test('large desktop output is capped to a practical render width', () => {
