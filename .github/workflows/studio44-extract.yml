@@ -1,0 +1,26 @@
+name: Extract Studio 4.4 package
+on:
+  push:
+    branches:
+      - tools/studio44-extract-20261228
+    paths:
+      - .github/workflows/studio44-extract.yml
+permissions:
+  contents: read
+jobs:
+  fetch-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Studio 4.4 from this repository's public release
+        shell: bash
+        run: |
+          set -euo pipefail
+          url='https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/junior-studio-4.4-character-creator/EMA-Junior-Studio-4.4.zip'
+          curl --fail --location --retry 3 --retry-delay 2 "$url" --output EMA-Junior-Studio-4.4.zip
+          echo 'd9382baf035694fe0b0e9f3aa7b274c6853a5d67149f8287d36f0497ee785408  EMA-Junior-Studio-4.4.zip' | sha256sum --check
+      - name: Preserve archive as a temporary Actions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio44-package
+          path: EMA-Junior-Studio-4.4.zip
+          retention-days: 1
