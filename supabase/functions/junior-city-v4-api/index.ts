@@ -222,7 +222,7 @@ async function actLife(s:any,b:any) {
     a=await lifeAccount(s.user_id,s.id);
     const [today,ledger,propertyRows,offerRows,orderRows,allUsers,gardenRows,historyRows]=await Promise.all([
       query<any[]>(db.from("city_life_reports").select("day,task,report,decision,reply,pay,submitted_at").eq("room_key",ROOM).eq("user_id",s.user_id).order("submitted_at",{ascending:false}).limit(30)),
-      query<any[]>(db.from("city_life_ledger").select("request_ref,kind,amount,saved,pocket_balance,vault_balance,created_at").eq("room_key",ROOM).eq("user_id",s.user_id).order("id",{ascending:false}).limit(50)),
+      query<any[]>(db.from("city_life_ledger").select("request_ref,kind,peer_user_id,amount,saved,pocket_balance,vault_balance,created_at").eq("room_key",ROOM).eq("user_id",s.user_id).order("id",{ascending:false}).limit(50)),
       stage>=2?query<any[]>(db.from("city_life_properties").select("*").eq("room_key",ROOM).order("property_id")):Promise.resolve([]),
       stage>=2?query<any[]>(db.from("city_life_offers").select("*").eq("room_key",ROOM).gt("qty",0)):Promise.resolve([]),
       stage>=2?query<any[]>(db.from("city_life_orders").select("*").eq("room_key",ROOM).eq("is_open",true)):Promise.resolve([]),
@@ -230,7 +230,7 @@ async function actLife(s:any,b:any) {
       stage>=3?query<any[]>(db.from("city_life_gardens").select("team,user_id").eq("room_key",ROOM).eq("cycle",cycle)):Promise.resolve([]),
       stage>=2?query<any[]>(db.from("city_life_titles").select("*").eq("room_key",ROOM).or("seller_user_id.eq."+s.user_id+",buyer_user_id.eq."+s.user_id).order("id",{ascending:false}).limit(30)):Promise.resolve([])
     ]);
-    const ids=[...new Set([...propertyRows.map((x:any)=>x.owner_user_id),...propertyRows.map((x:any)=>x.tenant_user_id),...offerRows.map((x:any)=>x.user_id),...orderRows.map((x:any)=>x.customer_user_id),...allUsers.map((x:any)=>x.user_id)].filter(Boolean))];
+    const ids=[...new Set([...propertyRows.map((x:any)=>x.owner_user_id),...propertyRows.map((x:any)=>x.tenant_user_id),...offerRows.map((x:any)=>x.user_id),...orderRows.map((x:any)=>x.customer_user_id),...allUsers.map((x:any)=>x.user_id),...ledger.map((x:any)=>x.peer_user_id)].filter(Boolean))];
     const residents=ids.length?await query<any[]>(db.from("city_residents").select("user_id,resident_no,banned").eq("room_key",ROOM).in("user_id",ids)): [];
     const no=(id:string|null)=>id?residents.find((x:any)=>x.user_id===id)?.resident_no||0:0;
     const myDesign=await mine(s.user_id);
@@ -243,7 +243,7 @@ async function actLife(s:any,b:any) {
     const eligible=allUsers.filter((x:any)=>x.user_id!==s.user_id&&x.state?.trade&&residents.find((r:any)=>r.user_id===x.user_id&&!r.banned)).map((x:any)=>x.resident_no);
     const board=[0,1,2].map(team=>({team,n:gardenRows.filter((x:any)=>x.team===team).length})).filter((x:any)=>x.n>0);
     const planted=gardenRows.some((x:any)=>x.user_id===s.user_id);
-    return {ref,duplicate,now,orders,neighbors,day,age,list:daily.map((v:any)=>v.id),stage,cycle,building,profile:a.state,priceList:[14,6,12,8,15,10,5,3].map((n,i)=>stage>=4?n+((i+day)%3)-1:n),rows:today,linked:false,pocket:a.pocket,vault:a.vault,bought:a.bought,ledger:ledger.map((x:any)=>({ref:x.request_ref,kind:x.kind,amount:x.amount,saved:x.saved,balance:x.pocket_balance,bank:x.vault_balance,at:Date.parse(x.created_at),peer:null})),totals,deals,history:historyRows.map((x:any)=>({pid:x.property_id,kind:x.kind,seller:no(x.seller_user_id),buyer:no(x.buyer_user_id),at:Date.parse(x.created_at),amount:x.amount,ref:x.request_ref})),eligible,offers,board,garden:gardenRows.length,planted,reportLimit:3,realMoney:false};
+    return {ref,duplicate,now,orders,neighbors,day,age,list:daily.map((v:any)=>v.id),stage,cycle,building,profile:a.state,priceList:[14,6,12,8,15,10,5,3].map((n,i)=>stage>=4?n+((i+day)%3)-1:n),rows:today,linked:false,pocket:a.pocket,vault:a.vault,bought:a.bought,ledger:ledger.map((x:any)=>({ref:x.request_ref,kind:x.kind,amount:x.amount,saved:x.saved,balance:x.pocket_balance,bank:x.vault_balance,at:Date.parse(x.created_at),peer:no(x.peer_user_id)})),totals,deals,history:historyRows.map((x:any)=>({pid:x.property_id,kind:x.kind,seller:no(x.seller_user_id),buyer:no(x.buyer_user_id),at:Date.parse(x.created_at),amount:x.amount,ref:x.request_ref})),eligible,offers,board,garden:gardenRows.length,planted,reportLimit:3,realMoney:false};
   };
   if(!b.action||b.action==="state") return await loadView();
   if(b.action==="save"||b.action==="take") {
@@ -262,7 +262,7 @@ async function actLife(s:any,b:any) {
   } else if(b.action==="answer") {
     shape(d,["answer"]);reqRef();const w=a.state.work,job=w&&LIFE_JOBS[w.job];check(w&&job&&w.step===3,"اول سه مرحلهٔ شغل را کامل کن.");
     check(number(d.answer,0,2)===job.correct,"پاسخ درست نبود؛ یک بار دیگر فکر کن.");const shifts=a.state.lastDay===day?Number(a.state.shifts||0):0;check(shifts<3,"برای امروز سه کار کافی است.",429);
-    const skill=Number(a.state.skills?.[w.job]||0),amount=12+Math.min(6,Math.floor(skill/2)*2)+(a.state.helper?4:0);
+    const skill=Number(a.state.skills?.[w.job]||0),owned=await query<any[]>(db.from("city_life_properties").select("rank").eq("room_key",ROOM).eq("owner_user_id",s.user_id)),propertyBonus=owned.reduce((m:number,x:any)=>Math.max(m,Number(x.rank||0)),0),amount=12+Math.min(6,Math.floor(skill/2)*2)+(a.state.helper?4:0)+propertyBonus;
     const bag=Array.isArray(a.state.bag)?[...a.state.bag]:[0,0,0,0,0,0,1,1];bag[job.product]=Number(bag[job.product]||0)+1;
     const next={...a.state,work:null,bag,skills:{...(a.state.skills||{}),[w.job]:skill+1},lastDay:day,shifts:shifts+1,intro:Math.max(Number(a.state.intro||0),4)};
     const paid=await db.rpc("city_life_job_finish",{p_room:ROOM,p_user:s.user_id,p_request_ref:"job:"+s.user_id+":"+b.key,p_job_key:w.job,p_amount:amount,p_state:next});
@@ -299,7 +299,7 @@ async function actLife(s:any,b:any) {
     if(b.action==="grow"){check(next.shop<5&&next.shop<next.rank,"اول خانه‌ات را ارتقا بده.");next.shop++;await apply(next,"grow",12*(next.shop-1));}
     else {check(!next.helper&&next.shop>=2,"برای دستیار به فروشگاه سطح دو نیاز داری.");next.helper=true;await apply(next,"helper",18);}
   } else if(b.action==="gift") {
-    shape(d,["to","amount"]);check(stage>=2);const amount=number(d.amount,1,15);const recipient=await residentNo(number(d.to,1,CAP));check(recipient&&!recipient.banned&&recipient.user_id!==s.user_id,"بازیکن پیدا نشد.");
+    shape(d,["to","amount"]);check(stage>=2);const amount=number(d.amount,1,15);const since=new Date(day*86400000-12600000).toISOString(),sent=await query<any[]>(db.from("city_life_ledger").select("amount").eq("room_key",ROOM).eq("user_id",s.user_id).eq("kind","gift").lt("amount",0).gte("created_at",since));check(sent.reduce((n:number,x:any)=>n+Math.abs(x.amount),0)+amount<=30,"سقف هدیهٔ روزانه ۳۰ کردیت است.",429);const recipient=await residentNo(number(d.to,1,CAP));check(recipient&&!recipient.banned&&recipient.user_id!==s.user_id,"بازیکن پیدا نشد.");const peerLife=await lifeAccount(recipient.user_id,recipient.resident_no);check(peerLife.state.trade,"معامله با این شهروند فعال نیست.",403);
     await apply(a.state,"gift",amount,recipient.user_id);
   } else if(b.action==="list"||b.action==="develop"||b.action==="completeProperty"||b.action==="buyProperty"||b.action==="swap") {
     check(stage>=2,"املاک هنوز باز نشده است.",403);shape(d,b.action==="list"?["pid","rev","mode","price","want"]:["pid","rev",...(b.action==="swap"?["otherRev"]:b.action==="buyProperty"?["price","mode"]:[])]);

@@ -21,10 +21,7 @@ import {
 } from '../shared/life.js';
 const sum = (a) => a.reduce((s, v) => s + v, 0);
 const status = {
-  yes: 'تأیید شد',
-  no: 'تأیید نشد',
-  pending: 'منتظر خانواده',
-  practice: 'تمرین مهمان',
+  practice: 'تمرین ثبت‌شده',
   cancelled: 'لغو شد',
 };
 const timing = (v, date) => fa(Math.ceil((date - v.now) / 60000)) + ' دقیقه';
@@ -65,7 +62,7 @@ export function pages(screen, c) {
     toast,
     approve,
   } = c;
-  const answered = v.rows.filter((x) => x.decision === 'yes'),
+  const answered = v.rows.filter((x) => x.decision === 'practice'),
     today = v.rows.filter((q) => q.day === v.day),
     real = sum(u.real),
     skill = sum(Object.values(u.skills)),
@@ -117,7 +114,7 @@ export function pages(screen, c) {
     const hero = box(root, 'passHero');
     sub(formattedDate(v.day) + (stage >= 4 ? ' · فصل ' + seasons[v.cycle % 4] : ''), hero);
     label('سلام، ' + link.me.profile.alias + '!', hero);
-    sub('سطح خانه ' + fa(v.building ? u.rank : 1) + '  ·  ' + fa(real) + ' کار واقعی تأییدشده', hero);
+    sub('سطح خانه ' + fa(v.building ? u.rank : 1) + '  ·  ' + fa(real) + ' شغل انجام‌شده', hero);
     const art = box(hero, 'sprouts');
     art.ariaHidden = 'true';
     for (let j = 0; j < 3; j++) add(art, 'i');
@@ -141,14 +138,14 @@ export function pages(screen, c) {
     if (next && today.length < 3) {
       const r = row(
         'پیشنهاد امروز: ' + next.title,
-        fa(next.min) + ' دقیقه · ' + fa(next.pay) + ' کردیت با تأیید خانواده',
+        fa(next.min) + ' دقیقه · تمرین اختیاری',
         root,
         icons[next.group],
       );
       action('ببین', () => go('daily'), r, 'soft');
     }
     const list = box(root, 'passGrid');
-    card(list, '🌤️', 'امروز', fa(dailyEarn) + ' کردیت گرفته‌ای', 'daily');
+    card(list, '🌤️', 'تمرین امروز', fa(today.length) + ' از ۳ تمرین ثبت‌شده', 'daily');
     card(list, '🏡', 'خانهٔ من', u.finish ? 'در حال ارتقا' : levels[v.building ? u.rank : 1], 'home');
     card(list, '🏦', 'بانک', fa(v.vault) + ' پس‌انداز', 'bank');
     card(list, '🗺️', 'محله‌ها', stage > 1 ? 'خیابان سپیدار' : 'بانک سپیدار', 'places');
@@ -169,13 +166,8 @@ export function pages(screen, c) {
   } else if (screen === 'daily') {
     const top = box(root, 'dayHero');
     label('امروز بیرون از بازی چه کنیم؟', top);
-    sub('حداکثر سه گزارش در روز · ' + fa(dailyEarn) + ' کردیت امروز · بدون جریمهٔ غیبت', top);
-    if (!v.linked)
-      hint(
-        link.mode === 'demo'
-          ? 'در حالت مهمان فقط مراحل گزارش را تمرین می‌کنی. تأیید و پاداش واقعی نیاز به ورود از اپ خانواده دارد.'
-          : 'برای ثبت گزارش باید اپ، حسابت را به بزرگ‌ترت متصل کند.',
-      );
+    sub('حداکثر سه تمرین در روز · بدون کردیت و بدون نیاز به تأیید', top);
+    hint('این تمرین‌ها اختیاری‌اند؛ کردیت بازی را از انجام شغل‌های داخل شهر به دست می‌آوری.');
     for (const task of v.list.map((i) => tasks[i])) {
       const item = today.find((x) => x.task === task.id),
         b = box();
@@ -185,14 +177,14 @@ export function pages(screen, c) {
         b,
         icons[task.group],
       );
-      add(r, 'span', 'price', fa(task.pay) + ' کردیت');
+      add(r, 'span', 'price', 'تمرین');
       p(task.about, b);
       if (item) {
         label(status[item.decision], b);
-        if (item.reply != null) sub('پاسخ خانواده: ' + replies[item.reply], b);
-      } else if (today.length < 3 && (v.linked || link.mode === 'demo'))
+        if (item.reply != null) sub('یادداشت: ' + replies[item.reply], b);
+      } else if (today.length < 3)
         action(
-          'گزارش انجام کار · ' + { 10: 'آسان', 20: 'متوسط', 30: 'ویژه' }[task.pay],
+          'ثبت تمرین · ' + { 10: 'آسان', 20: 'متوسط', 30: 'ویژه' }[task.pay],
           () => go('report', task.id),
           b,
           'soft',
@@ -207,15 +199,15 @@ export function pages(screen, c) {
     hint('اگر انجامش دادی، جملهٔ مناسب را انتخاب کن. هیچ عکسی از تو نمی‌خواهیم.');
     const s = select(root, reports);
     s.ariaLabel = 'گزارش من';
-    action(v.linked ? 'ارسال برای بزرگ‌ترم' : 'ثبت تمرینی بدون جایزه', () =>
+    action('ثبت تمرین بدون جایزه', () =>
       send('report', { day: v.day, task: task.id, report: +s.value }, () => go('daily')),
     );
     action('بعداً انجام می‌دهم', () => go('daily'), root, 'soft');
   } else if (screen === 'progress') {
-    const xp = real * 25 + skill * 8 + u.help * 10 + (u.rank - 2) * 15;
+    const xp = skill * 25 + u.help * 10 + (u.rank - 2) * 15;
     h('سطح ' + fa(1 + Math.floor(xp / 80)) + ' · ' + fa(xp) + ' تجربه');
     const last = answered.filter((a) => a.day > v.day - 7);
-    sub(fa(last.length) + ' تأیید در هفت روز اخیر · ' + fa(sum(last.map((a) => a.pay))) + ' کردیت');
+    sub(fa(last.length) + ' تمرین ثبت‌شده در هفت روز اخیر');
     const week = box(root, 'week');
     for (let i = 6; i >= 0; i--) {
       const n = last.filter((a) => a.day === v.day - i).length;
@@ -231,7 +223,7 @@ export function pages(screen, c) {
         d,
       );
     }
-    row('شهرت اجتماعی', fa(real * 2 + u.help * 3) + ' · فقط کارهای واقعی و همکاری عمومی');
+    row('شهرت اجتماعی', fa(skill * 2 + u.help * 3) + ' · مهارت و همکاری در شهر');
     row(
       'مهارت و کیفیت کسب‌وکار',
       fa(skill) +
@@ -243,15 +235,7 @@ export function pages(screen, c) {
     );
     row('مشارکت و دارایی', fa(u.help) + ' بذر عمومی · ارزش تخمینی املاک ' + fa(worth(v, id)) + ' کردیت');
     h('نشان‌ها');
-    const badges = [
-      u.real[0],
-      u.real[4],
-      u.real[3],
-      u.rank >= 3 && skill >= 1,
-      u.real[1],
-      u.sales >= 3,
-      u.help && u.real[2],
-    ];
+    const badges = [skill >= 1, u.help >= 1, skill >= 3, u.rank >= 3, skill >= 5, u.sales >= 3, u.help >= 3];
     const bar = box(root, 'choicesLife');
     medalNames.forEach((name, i) =>
       add(bar, 'span', badges[i] ? 'won' : 'locked', (badges[i] ? '★ ' : '○ ') + name),
@@ -278,7 +262,7 @@ export function pages(screen, c) {
         formattedDate(a.day) +
           ' · ' +
           status[a.decision] +
-          (a.decision === 'yes' ? ' · ' + fa(a.pay) + ' کردیت' : '') +
+          
           (a.reply != null ? ' · ' + replies[a.reply] : ''),
       );
   } else if (screen === 'home') {
@@ -353,10 +337,10 @@ export function pages(screen, c) {
           'soft',
         );
     } else {
-      const req = [0, 0, 0, 1, 3][u.rank];
+      const req = [0, 0, 1, 2, 4][u.rank];
       sub('یک جای تازه برای وسیله، یک هدیه و ظرفیت بیشتر برای فروشگاه.');
-      if (req > real) {
-        hint('برای این مرحله ' + fa(req - real) + ' کار واقعی دیگر باید تأیید شود.');
+      if (req > skill) {
+        hint('برای این مرحله ' + fa(req - skill) + ' شغل دیگر انجام بده تا مهارتت بالا برود.');
         action('کارهای امروز', () => go('daily'));
       } else {
         action('شروع رایگان · ۲۴ ساعت', () => send('upgrade', { rank: u.rank }));
