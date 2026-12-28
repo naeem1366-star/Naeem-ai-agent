@@ -19,4 +19,8 @@ if (js.includes('i("journey")}function V(Z)')) {
   throw new Error('Generic interaction still opens the journey panel');
 }
 
+if (!js.includes('function Ft(s){let e=s<0?(s>=-13?ln[-s-1]:Li(s)):Nn[s]')) {
+  throw new Error('Service-building destinations are not resolved through the site index');
+}
+
 console.log('EMA Junior city interaction and toolbar checks passed.');
