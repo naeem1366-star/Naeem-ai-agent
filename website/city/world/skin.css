@@ -5345,3 +5345,33 @@ THE SOFTWARE.
  .emaChatInput{min-height:40px}
  .emaChatForm button{min-height:40px}
 }
+
+
+/* Mobile city HUD: keep the main tool rail at the top and clear of the EMA Junior pass chip. */
+@media (max-width: 690px) and (orientation: portrait) {
+  #studio .rail {
+    top: calc(max(env(safe-area-inset-top), 10px) + 66px);
+    bottom: auto;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    z-index: 7;
+  }
+  #studio .rail::-webkit-scrollbar { display: none; }
+  #studio .railBtn {
+    flex: 0 0 48px;
+    min-width: 48px;
+    height: 48px;
+  }
+  body[data-layout^='solo'] #pass {
+    left: auto;
+    right: calc(var(--margin) + 88px);
+    top: 171px;
+    max-width: calc(100vw - 112px);
+  }
+}
