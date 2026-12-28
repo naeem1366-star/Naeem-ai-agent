@@ -15,9 +15,9 @@ function decorate() {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     const both = `uniform float uHour,uWind,uDark,uRain;uniform vec3 uSky,uSun,uFeet;
-      varying vec3 vWorld;varying float vMaterial;varying float vFinish;\\n`;
+      varying vec3 vWorld;varying float vMaterial;varying float vFinish;\n`;
     shader.vertexShader =
-      'attribute float surfaceId;attribute float sway;\\n' +
+      'attribute float surfaceId;attribute float sway;\n' +
       both +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
