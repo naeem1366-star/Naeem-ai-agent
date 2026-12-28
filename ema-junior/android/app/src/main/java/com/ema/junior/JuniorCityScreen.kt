@@ -1,6 +1,7 @@
 package com.ema.junior
 
 import android.graphics.Bitmap
+import android.content.Intent
 import android.net.Uri
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -22,18 +23,49 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.ema.junior.data.JuniorApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 
 @Composable
 fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
     var cityUrl by remember { mutableStateOf<String?>(null) }
+    var cityHtml by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var pageLoading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    fun openCityInBrowser(url: String): String? {
+        val uri = Uri.parse(url)
+        val chromeIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
+            setPackage("com.android.chrome")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val browserIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            // Do not rely on resolveActivity: Android package-visibility rules can hide Chrome.
+            context.startActivity(chromeIntent)
+            null
+        } catch (_: Exception) {
+            try {
+                context.startActivity(browserIntent)
+                null
+            } catch (fallbackError: Exception) {
+                fallbackError.message ?: "Chrome یا مرورگر دیگری برای بازکردن صفحه در دسترس نیست."
+            }
+        }
+    }
 
     BackHandler(enabled = true) {
         val view = webView
@@ -43,17 +75,61 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
     LaunchedEffect(Unit) {
         loading = true
         error = null
-        val result = api.cityLaunch()
-        loading = false
-        if (result.data != null) {
-            val parsed = runCatching { Uri.parse(result.data) }.getOrNull()
-            if (parsed?.scheme == "https" && !parsed.host.isNullOrBlank() && parsed.userInfo == null) {
-                cityUrl = result.data
+        var fallbackUrl: String? = null
+        try {
+            val result = api.cityLaunch()
+            val target = result.data
+            if (target.isNullOrBlank()) {
+                error = result.error ?: "ورود به شهر فعلاً ممکن نیست."
             } else {
-                error = "نشانی امن شهر از سرور دریافت نشد."
+                val parsed = Uri.parse(target)
+                if (parsed.scheme != "https" || parsed.host.isNullOrBlank() || parsed.userInfo != null) {
+                    error = "نشانی امن شهر از سرور دریافت نشد."
+                } else {
+                    fallbackUrl = target
+                    cityUrl = target
+                    // Supabase's edge response is being labeled text/plain on Android WebView.
+                    // Fetch the document natively, then load it as text/html while preserving
+                    // the HTTPS base URL and ticket fragment for relative assets and API calls.
+                    val html = withContext(Dispatchers.IO) {
+                        val documentUrl = target.substringBefore("#")
+                        val connection = (URL(documentUrl).openConnection() as HttpURLConnection).apply {
+                            requestMethod = "GET"
+                            connectTimeout = 20000
+                            readTimeout = 30000
+                            instanceFollowRedirects = true
+                            setRequestProperty("Accept", "text/html,application/xhtml+xml")
+                            setRequestProperty("Accept-Encoding", "identity")
+                            setRequestProperty("Cache-Control", "no-cache")
+                        }
+                        try {
+                            val status = connection.responseCode
+                            val finalUri = Uri.parse(connection.url.toString())
+                            require(status in 200..299) { "دریافت صفحهٔ شهر ناموفق بود (HTTP $status)." }
+                            require(finalUri.scheme == "https" && finalUri.host == parsed.host) {
+                                "مسیر امن دریافت صفحهٔ شهر تغییر کرد."
+                            }
+                            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                            require(body.contains("<html", ignoreCase = true) || body.contains("<!doctype html", ignoreCase = true)) {
+                                "سرور به‌جای صفحهٔ HTML، محتوای قابل‌نمایش شهر را نفرستاد."
+                            }
+                            body
+                        } finally {
+                            connection.disconnect()
+                        }
+                    }
+                    cityUrl = target
+                    cityHtml = html
+                }
             }
-        } else {
-            error = result.error ?: "ورود به شهر فعلاً ممکن نیست."
+        } catch (e: Exception) {
+            error = e.message ?: "دریافت صفحهٔ شهر ناموفق بود."
+            fallbackUrl?.let {
+                val browserError = openCityInBrowser(it)
+                if (browserError != null) error = "${error.orEmpty()}\n$browserError"
+            }
+        } finally {
+            loading = false
         }
     }
 
@@ -73,7 +149,8 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color(0xFF090D13))) {
         Box(Modifier.fillMaxSize()) {
             val target = cityUrl
-            if (target != null && error.isNullOrBlank()) {
+            val document = cityHtml
+            if (target != null && document != null && error.isNullOrBlank()) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
@@ -136,7 +213,8 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                                 ) {
                                     if (request?.isForMainFrame == true) {
                                         pageLoading = false
-                                        error = "سرور شهر پاسخ ${response?.statusCode ?: 0} داد؛ لطفاً دوباره تلاش کن."
+                                        error = "سرور شهر پاسخ ${response?.statusCode ?: 0} داد؛ صفحه در مرورگر باز می‌شود."
+                                        openCityInBrowser(target)?.let { error = "${error.orEmpty()}\n$it" }
                                     }
                                 }
                                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -148,18 +226,19 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                                 ) {
                                     if (request?.isForMainFrame == true) {
                                         pageLoading = false
-                                        error = "ارتباط با شهر برقرار نشد؛ اتصال اینترنت را بررسی کن."
+                                        error = "ارتباط داخل اپ برقرار نشد؛ صفحه در مرورگر باز می‌شود."
+                                        runCatching { openCityInBrowser(target) }
                                     }
                                 }
                             }
                             tag = target
-                            loadUrl(target)
+                            loadDataWithBaseURL(target, document, "text/html", "UTF-8", target)
                         }
                     },
                     update = { view ->
                         if (view.tag != target) {
                             view.tag = target
-                            view.loadUrl(target)
+                            view.loadDataWithBaseURL(target, document, "text/html", "UTF-8", target)
                         }
                     }
                 )
@@ -176,6 +255,12 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                     Text(error.orEmpty(), color = Color(0xFFB8C5D0), style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(16.dp))
+                    if (!cityUrl.isNullOrBlank()) {
+                        Button(onClick = {
+                            openCityInBrowser(cityUrl!!)?.let { error = it }
+                        }) { Text("بازکردن در Chrome") }
+                        Spacer(Modifier.height(8.dp))
+                    }
                     Button(onClick = {
                         scope.launch {
                             loading = true
