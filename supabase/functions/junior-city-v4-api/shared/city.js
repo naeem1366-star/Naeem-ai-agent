@@ -174,6 +174,7 @@ export function profile(n) {
     paint: 'blue',
     toy: 'bubble',
     character: null,
+    onboardingRequired: true,
   };
 }
 export function name(p) {
