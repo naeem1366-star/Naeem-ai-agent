@@ -21,6 +21,7 @@ jobs:
           node --check website/ema-floating-toolbar.js
           node --check website/ema-particle-welcome.js
           node --check website/ema-particle-orb.js
+          node --check website/city/world/city-v51.js 2> /tmp/city-syntax.log || { tail -n 3 /tmp/city-syntax.log | cut -c1-400; exit 1; }
           node --check app/src/main/assets/ema-particle-orb.js
       - name: Validate EMA Junior city interaction and toolbar
         run: |
