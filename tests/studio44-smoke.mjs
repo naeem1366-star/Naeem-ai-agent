@@ -71,6 +71,7 @@ try {
     const editor = document.querySelector('.ema44Editor').getBoundingClientRect();
     return { screen:{top:screen.top,bottom:screen.bottom,height:screen.height}, editor:{top:editor.top,bottom:editor.bottom}, width:document.documentElement.scrollWidth, viewport:innerWidth };
   });
+  console.log('Studio 4.4 mobile layout geometry:', JSON.stringify(mobileLayout));
   assert.ok(mobileLayout.editor.top >= mobileLayout.screen.bottom - 1, 'On mobile, editor controls must sit below the 3D preview');
   assert.ok(mobileLayout.width <= mobileLayout.viewport + 1, 'Studio 4.4 must not cause horizontal overflow on mobile');
   assert.ok(mobileLayout.screen.height >= 300, 'Mobile 3D preview must remain large enough to use');
