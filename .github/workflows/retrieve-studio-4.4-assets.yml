@@ -1,0 +1,25 @@
+name: Retrieve Studio 4.4 release assets
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/retrieve-studio-4.4-assets.yml
+permissions:
+  contents: read
+jobs:
+  retrieve:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release ZIPs
+        run: |
+          mkdir -p retrieved
+          curl -L --fail --retry 3 'https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/junior-studio-4.4-character-creator/EMA-Junior-Studio-4.4.zip' -o retrieved/EMA-Junior-Studio-4.4.zip
+          curl -L --fail --retry 3 'https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/junior-studio-4.4-character-creator/EMA-Junior-Studio-Recovery-4.4.zip' -o retrieved/EMA-Junior-Studio-Recovery-4.4.zip
+          sha256sum retrieved/*.zip
+      - name: Upload ZIPs as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-4.4-release-assets
+          path: retrieved/*.zip
+          retention-days: 1
