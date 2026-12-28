@@ -17,7 +17,7 @@ export function adaptiveScaleFor(avgFrameMs, current = 1, preset = 'high') {
   if (preset === 'light') return 0.88;
   const scale = clamp(Number(current) || 1, 0.72, 1);
   if (!Number.isFinite(avgFrameMs) || avgFrameMs <= 0) return scale;
-  if (avgFrameMs > 20.5) return Math.max(0.72, scale - 0.055);
+  if (avgFrameMs > 18) return Math.max(0.72, scale - 0.05);
   if (avgFrameMs < 15.2) return Math.min(1, scale + 0.025);
   return scale;
 }
