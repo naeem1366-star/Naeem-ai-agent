@@ -196,13 +196,13 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                                 }
                             }
                             tag = target
-                            loadUrl(target)
+                            loadDataWithBaseURL(target, document, "text/html", "UTF-8", target)
                         }
                     },
                     update = { view ->
                         if (view.tag != target) {
                             view.tag = target
-                            view.loadUrl(target)
+                            view.loadDataWithBaseURL(target, document, "text/html", "UTF-8", target)
                         }
                     }
                 )
