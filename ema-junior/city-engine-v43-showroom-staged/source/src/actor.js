@@ -411,6 +411,10 @@ export function human(parent, c) {
     neck.rotation.y = ready ? -0.16 : 0.035 * Math.cos(t * 0.55);
     neck.rotation.x = ready ? 0.023 : -0.118 * run;
     for (const { hip, knee, i } of legs) {
+      const gait = t + (i > 0 ? Math.PI : 0);
+      const swingLift = Math.pow(Math.max(0, Math.sin(gait)), 1.45) * power * 0.105;
+      knee.position.y = -0.418 + (air ? 0 : swingLift);
+      knee.rotation.z = air ? 0 : -i * Math.max(0, -Math.sin(gait)) * power * 0.028;
       hip.rotation.z = i * (ready ? 0.112 : 0.041);
       hip.rotation.x = air ? (i > 0 ? -0.92 : 0.12) : -0.085 + power * (stride * i * (0.43 + 0.392 * run));
       knee.rotation.x = air
@@ -434,6 +438,8 @@ export function human(parent, c) {
     chest.rotation.x = 0.056;
     for (const { hip, knee } of legs) {
       hip.rotation.x = -1.43;
+      knee.position.y = -0.418;
+      knee.rotation.z = 0;
       knee.rotation.x = 1.33;
     }
     for (const { shoulder, elbow } of arms) {
