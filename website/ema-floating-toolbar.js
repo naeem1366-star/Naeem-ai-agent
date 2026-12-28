@@ -209,6 +209,7 @@ function boot() {
   const shortcutItems = [
     ["plus","✦","ایما پلاس"],
     ["hub","▦","ابزارها"],
+    ["city","🚀","شهر جونیور"],
     ["settings","♧","امنیت"]
   ];
   shortcutItems.forEach(([view,icon,label]) => {
@@ -218,7 +219,13 @@ function boot() {
     button.title = label;
     button.setAttribute("aria-label",label);
     button.innerHTML = '<span aria-hidden="true">'+icon+'</span><small>'+label+'</small>';
-    button.addEventListener("click",()=>document.querySelector('#nav button[data-view="'+view+'"]')?.click());
+    button.addEventListener("click",()=>{
+      if (view === "city") {
+        window.location.assign(new URL("/city.html", window.location.origin).href);
+        return;
+      }
+      document.querySelector('#nav button[data-view="'+view+'"]')?.click();
+    });
     shortcuts.appendChild(button);
   });
   if (newChat) {
