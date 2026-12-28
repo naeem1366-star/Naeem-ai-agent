@@ -122,7 +122,7 @@ void main(){
 function volumetricClouds(parent) {
   const mat = new T.ShaderMaterial({ uniforms: { uTime:{value:0},uDensity:{value:.92},uSteps:{value:10},uCamera:{value:new T.Vector3()},uSun:{value:vec(0,1,0)},uSky:{value:new T.Color(0x7db9e8)},uHorizon:{value:new T.Color(0xffb18a)} }, vertexShader:cloudVertex, fragmentShader:cloudFragment, transparent:true, depthWrite:false, side:T.BackSide, blending:T.NormalBlending });
   const mesh = new T.Mesh(new T.SphereGeometry(540,48,32),mat); mesh.renderOrder=2; parent.add(mesh);
-  return (t,camera,sun,sky,horizon,quality=1)=>{mat.uniforms.uTime.value=t;mat.uniforms.uCamera.value.copy(camera);mat.uniforms.uSun.value.copy(sun);mat.uniforms.uSky.value.copy(sky);mat.uniforms.uHorizon.value.copy(horizon);mat.uniforms.uSteps.value=quality<.7?6:quality<.95?9:13;mat.uniforms.uDensity.value=quality<.7?.76:.92;};
+  return (t,camera,sun,sky,horizon,quality=1)=>{mat.uniforms.uTime.value=t;mat.uniforms.uCamera.value.copy(camera);mat.uniforms.uSun.value.copy(sun);mat.uniforms.uSky.value.copy(sky);mat.uniforms.uHorizon.value.copy(horizon);mat.uniforms.uSteps.value=quality<.7?6:quality<.95?10:15;mat.uniforms.uDensity.value=quality<.7?.76:quality<.95?.9:.98;};
 }
 export function cinematicEnvironment(scene, background) {
   const mountains = mountainRing(background), seaUpdate = seaRing(background), cloudsUpdate = volumetricClouds(background);
