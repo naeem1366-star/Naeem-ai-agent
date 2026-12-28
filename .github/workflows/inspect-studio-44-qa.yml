@@ -1,0 +1,44 @@
+name: EMA Junior Studio 4.4 QA
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/inspect-studio-44-qa.yml
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Download and verify Studio 4.4
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 'https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/junior-studio-4.4-character-creator/EMA-Junior-Studio-4.4.zip' -o studio44.zip
+          echo 'd9382baf035694fe0b0e9f3aa7b274c6853a5d67149f8287d36f0497ee785408  studio44.zip' | sha256sum -c -
+          mkdir package
+          unzip -q studio44.zip -d package
+      - name: Install dependencies
+        working-directory: package/EMA-Junior-4.4
+        run: npm ci --no-audit --no-fund
+      - name: Run test suite
+        working-directory: package/EMA-Junior-4.4
+        run: npm test
+      - name: Build runtime bundle
+        working-directory: package/EMA-Junior-4.4
+        run: npm run build
+      - name: Validate GLB assets
+        working-directory: package/EMA-Junior-4.4
+        run: npm run check:glb
+      - name: Upload QA outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMA-Junior-Studio-4.4-QA-outputs
+          path: |
+            package/EMA-Junior-4.4/public/
+            package/EMA-Junior-4.4/qa/
+          if-no-files-found: warn
+          retention-days: 7
