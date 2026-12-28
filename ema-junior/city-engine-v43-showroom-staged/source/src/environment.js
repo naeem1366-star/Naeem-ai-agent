@@ -31,7 +31,7 @@ function rockTexture(srgb = true) {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 256;
   const ctx = canvas.getContext('2d'), img = ctx.createImageData(256, 256), rnd = random(71291);
   for (let i = 0; i < img.data.length; i += 4) {
-    const n = 72 + Math.floor(rnd() * 82);
+    const n = srgb ? 184 + Math.floor(rnd() * 68) : 72 + Math.floor(rnd() * 82);
     img.data[i] = n; img.data[i + 1] = n; img.data[i + 2] = n; img.data[i + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
