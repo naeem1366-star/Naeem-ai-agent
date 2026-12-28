@@ -28,12 +28,12 @@ jobs:
           unzip -q /tmp/studio44.zip -d /tmp/studio44
           SRC=/tmp/studio44/EMA-Junior-4.4
           DEST=website/city/world/studio44
-          mkdir -p "$DEST/src/studio" "$DEST/src/shared" "$DEST/assets"
+          mkdir -p "$DEST/src/studio" "$DEST/shared" "$DEST/assets"
           cp "$SRC"/src/studio/*.js "$DEST/src/studio/"
           cp "$SRC"/src/studio/studio.css "$DEST/studio44.css"
           cp "$SRC"/src/core.js "$DEST/src/core.js"
-          cp "$SRC"/shared/wardrobe.js "$DEST/src/shared/wardrobe.js"
-          sed -i "s/price: slot === 'hair' || i < 3 ? 0 : 5 \* (1 + Math.floor(i \/ 3) + (slot === 'coat' ? 2 : 0))/price: 0/" "$DEST/src/shared/wardrobe.js"
+          cp "$SRC"/shared/wardrobe.js "$DEST/shared/wardrobe.js"
+          sed -i "s/price: slot === 'hair' || i < 3 ? 0 : 5 \* (1 + Math.floor(i \/ 3) + (slot === 'coat' ? 2 : 0))/price: 0/" "$DEST/shared/wardrobe.js"
           cp "$SRC"/assets/skin.ktx2 "$DEST/assets/"
           cp "$SRC"/assets/fabric.ktx2 "$DEST/assets/"
           cp "$SRC"/assets/face*.meshopt "$DEST/assets/"
