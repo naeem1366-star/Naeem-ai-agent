@@ -15,3 +15,13 @@ assert.match(rules, /validCharacter\(update\[k\]\)/);
 assert.match(api, /path===\"\/profile\"/);
 assert.match(api, /looks\(r\.look,b\.profile\)/);
 console.log('Studio 4.4 profile schema checks passed.');
+
+const studioCatalog = await import('./studio44/shared/wardrobe.js');
+assert.equal(studioCatalog.morphs.length, 34, 'Studio 4.4 must expose 34 face morph controls');
+assert.equal(studioCatalog.sizes.length, 8, 'Studio 4.4 must expose 8 body measurements');
+assert.equal(studioCatalog.catalog.length, 165, 'Studio 4.4 catalog must retain all 165 items');
+assert.ok(studioCatalog.catalog.every(item => item.price === 0), 'Every Studio 4.4 item must be free');
+assert.ok(studioCatalog.valid(studioCatalog.blank()), 'Default Studio 4.4 character must pass server validation');
+const cityHtml = fs.readFileSync('website/city/world/index.html', 'utf8');
+assert.match(cityHtml, /studio44\/studio44\.js/);
+assert.match(cityHtml, /studio44\/studio44\.css/);
