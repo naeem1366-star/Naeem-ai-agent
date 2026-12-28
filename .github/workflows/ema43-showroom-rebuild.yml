@@ -9,6 +9,9 @@ on:
       - 'ema-junior/city-engine-v43-showroom-staged/source/src/**'
       - 'ema-junior/city-engine-v43-showroom-staged/source/shared/**'
       - '.github/workflows/ema43-showroom-rebuild.yml'
+concurrency:
+  group: ema-junior-city-bundle-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
@@ -45,5 +48,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "$DEST/public"
-          git commit -m "Build EMA Junior 4.3 showroom visibility fix" || echo "No browser bundle changes"
+          git commit -m "Build EMA Junior cinematic city bundle" || echo "No browser bundle changes"
+          git pull --rebase origin ${{ github.ref_name }}
           git push origin HEAD:${{ github.ref_name }}
