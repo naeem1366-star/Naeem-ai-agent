@@ -85,7 +85,7 @@ function seaRing(parent) {
   const geo = new T.RingGeometry(350, 1120, 240, 12).rotateX(-Math.PI / 2);
   const mat = new T.MeshPhysicalMaterial({ color: 0x187d9c, metalness: 0.2, roughness: 0.22, clearcoat: 0.92, clearcoatRoughness: 0.12, side: T.DoubleSide });
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uSeaTime = { value: 0 }; shader.uniforms.uSeaSun = { value: new T.Vector3(0, 1, 0) };
+    shader.uniforms.uSeaTime = { value: 0 }; shader.uniforms.uSeaSun = { value: new T.Vector3(0, 1, 0) }; mat.userData.shader = shader;
     shader.vertexShader = 'uniform float uSeaTime; varying vec3 vSeaWorld;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       float swell=sin(position.x*.018+uSeaTime*.62)*.72+cos(position.z*.026-uSeaTime*.48)*.42+sin((position.x+position.z)*.011+uSeaTime*.31)*.34;
       transformed.y+=swell;
@@ -127,9 +127,9 @@ function volumetricClouds(parent) {
 export function cinematicEnvironment(scene, background) {
   const mountains = mountainRing(background), seaUpdate = seaRing(background), cloudsUpdate = volumetricClouds(background);
   const sun = new T.Vector3(0,1,0);
-  return { update(t,camera,sky,horizon,quality=1) {
+  return { update(t,camera,sunDirection,sky,horizon,quality=1) {
     const localCamera = camera.position.clone().sub(background.position);
-    sun.set(-.42,.78,.31).normalize();
+    sun.copy(sunDirection).normalize();
     seaUpdate(t,sun);
     cloudsUpdate(t,localCamera,sun,sky,horizon,quality);
     mountains.visible = true;
