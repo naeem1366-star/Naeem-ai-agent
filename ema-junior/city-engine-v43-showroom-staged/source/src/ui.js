@@ -542,6 +542,10 @@ async function main() {
     location: locationInfo,
     mode(build) {
       document.body.dataset.view = build ? 'build' : 'walk';
+      $('fly').hidden = build;
+      $('fly').querySelector('span').textContent = 'پرواز';
+      $('fly').setAttribute('aria-pressed', 'false');
+      $('fly').classList.remove('active');
     },
     vehicle(car) {
       $('drive').querySelector('span').textContent = car ? 'پیاده شو' : 'ماشین';
@@ -595,6 +599,13 @@ async function main() {
   };
   updateProfile();
   w = startWorld(link, ui, audio);
+  $('fly').onclick = () => {
+    const enabled = w.flight();
+    $('fly').querySelector('span').textContent = enabled ? 'فرود' : 'پرواز';
+    $('fly').setAttribute('aria-pressed', String(enabled));
+    $('fly').classList.toggle('active', enabled);
+    toast(enabled ? 'نمای پرواز میان ابرها فعال شد.' : 'به نمای زمینی برگشتی.');
+  };
   journey = expedition(w, link, audio, { travel, open, toast, canTravel: allowTravel });
   if (link.perm.life && !link.perm.academy)
     life = pass(w, link, { host, open, close, toast, travel, allowTravel, confetti });
