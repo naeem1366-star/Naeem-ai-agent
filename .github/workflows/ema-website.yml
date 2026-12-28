@@ -36,6 +36,14 @@ jobs:
           const vm = require('node:vm');
           const source = fs.readFileSync('website/city/world/city-v51.js', 'utf8');
           try { new vm.Script(source, { filename: 'city-v51.js' }); }
+          catch (firstError) {
+            const lines = source.split(/\\r?\\n/);
+            const badLine = Number(String(firstError.stack || '').match(/city-v51\\.js:(\\d+)/)?.[1] || 0);
+            if (badLine) lines[badLine - 1] = lines[badLine - 1].replace(/;/g, ';\\n');
+            try { new vm.Script(lines.join('\\n'), { filename: 'city-v51-expanded.js' }); }
+            catch (error) { console.error(error.stack || error); process.exit(1); }
+            throw firstError;
+          }
           catch (error) {
             const stack = String(error.stack || error);
             const match = stack.match(/city-v51\.js:(\d+)(?::(\d+))?/);
