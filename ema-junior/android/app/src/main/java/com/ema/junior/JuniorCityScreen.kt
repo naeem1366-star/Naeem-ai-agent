@@ -61,6 +61,7 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
     LaunchedEffect(Unit) {
         loading = true
         error = null
+        var fallbackUrl: String? = null
         try {
             val result = api.cityLaunch()
             val target = result.data
@@ -71,6 +72,7 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                 if (parsed.scheme != "https" || parsed.host.isNullOrBlank() || parsed.userInfo != null) {
                     error = "نشانی امن شهر از سرور دریافت نشد."
                 } else {
+                    fallbackUrl = target
                     // Supabase's edge response is being labeled text/plain on Android WebView.
                     // Fetch the document natively, then load it as text/html while preserving
                     // the HTTPS base URL and ticket fragment for relative assets and API calls.
@@ -106,9 +108,8 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                 }
             }
         } catch (e: Exception) {
-            val fallback = cityUrl
             error = e.message ?: "دریافت صفحهٔ شهر ناموفق بود."
-            if (!fallback.isNullOrBlank()) runCatching { openCityInBrowser(fallback) }
+            fallbackUrl?.let { runCatching { openCityInBrowser(it) } }
         } finally {
             loading = false
         }
