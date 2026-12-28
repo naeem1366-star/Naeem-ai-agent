@@ -6,7 +6,7 @@ on:
       - '.github/workflows/studio44-browser-test.yml'
   push:
     branches:
-      - feature/junior-studio44-browser-port
+      - feature/junior-studio44-browser-port-v2
     paths:
       - 'website/city/world/**'
       - '.github/workflows/studio44-browser-test.yml'
