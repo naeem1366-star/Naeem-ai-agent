@@ -40,7 +40,19 @@ jobs:
             const lines = source.split(/\r?\n/);
             const match = String(error.stack || '').match(/city-v51\.js:(\d+)/);
             const badLine = match ? Number(match[1]) : 0;
-            if (badLine) lines[badLine - 1] = lines[badLine - 1].replace(/;/g, ';\n');
+            if (badLine) {
+              const line = lines[badLine - 1];
+              let quote = '', escaped = false, expanded = '';
+              for (const ch of line) {
+                expanded += ch;
+                if (escaped) { escaped = false; continue; }
+                if (quote && ch === '\\') { escaped = true; continue; }
+                if (quote) { if (ch === quote) quote = ''; continue; }
+                if (ch === '"' || ch === "'" || ch === '\`') { quote = ch; continue; }
+                if (ch === ';' || ch === ',') expanded += '\n';
+              }
+              lines[badLine - 1] = expanded;
+            }
             try { new vm.Script(lines.join('\n'), { filename: 'city-v51-expanded.js' }); }
             catch (expandedError) { console.error(expandedError.stack || expandedError); process.exit(1); }
             console.error(error.stack || error);
