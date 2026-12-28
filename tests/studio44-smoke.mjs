@@ -43,10 +43,10 @@ try {
   const overlap = geometry.canvas.left < geometry.editor.right && geometry.canvas.right > geometry.editor.left &&
     geometry.canvas.top < geometry.editor.bottom && geometry.canvas.bottom > geometry.editor.top;
   assert.equal(overlap, false, 'Preview canvas must not cover the editor controls');
-  await page.getByRole('button', { name:'چهره' }).click();
+  await page.locator('.ema44Tabs').getByRole('button', { name:'چهره' }).click();
   let faceControls = await page.locator('.ema44Slider').count();
   for (const zone of ['چشم و ابرو','بینی','لب و گوش']) {
-    await page.getByRole('button', { name:zone }).click();
+    await page.locator('.ema44Subtabs').getByRole('button', { name:zone }).click();
     faceControls += await page.locator('.ema44Slider').count();
   }
   assert.equal(faceControls, 34, 'All 34 face morph controls must render');
