@@ -1,0 +1,48 @@
+name: Build free Studio 4.4 city renderer
+on:
+  push:
+    branches:
+      - feature/junior-studio44-free-catalog
+    paths:
+      - 'website/city/world/studio44/renderer-build.mjs'
+      - '.github/workflows/studio44-renderer-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: studio44-renderer-build
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.1
+      - name: Fetch Studio 4.4 source release
+        run: |
+          curl -fsSL "https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/junior-studio-4.4-character-creator/EMA-Junior-Studio-4.4.zip" -o "$RUNNER_TEMP/studio44.zip"
+          unzip -q "$RUNNER_TEMP/studio44.zip" -d "$RUNNER_TEMP"
+          test -f "$RUNNER_TEMP/EMA-Junior-4.4/src/studio/avatar.js"
+          npm ci --prefix "$RUNNER_TEMP/EMA-Junior-4.4"
+      - name: Build production renderer bundle
+        env:
+          STUDIO44_SOURCE: ${{ runner.temp }}/EMA-Junior-4.4
+        run: node website/city/world/studio44/renderer-build.mjs
+      - name: Smoke-test real Studio 4.4 avatar geometry
+        run: node website/city/world/studio44/renderer-smoke.mjs
+      - name: Commit generated bundle
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add website/city/world/studio44/renderer.js
+          if git diff --cached --quiet; then
+            echo "Renderer bundle is already current."
+          else
+            git commit -m "Build Studio 4.4 city avatar renderer"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

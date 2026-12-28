@@ -1,0 +1,21 @@
+name: Studio 4.4 character editor checks
+on:
+  pull_request:
+    paths:
+      - "website/city/world/studio44/**"
+      - "website/city/world/city-v51.js"
+      - "website/city/world/index.html"
+      - "website/city/world/skin.css"
+  push:
+    branches:
+      - main
+      - feature/junior-studio44-free-catalog
+jobs:
+  studio44:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node website/city/world/studio44/catalog-check.mjs

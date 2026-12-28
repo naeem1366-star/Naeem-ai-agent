@@ -5483,3 +5483,26 @@ THE SOFTWARE.
     font-size: 10px !important;
   }
 }
+
+/* Studio 4.4 free character editor */
+.studio44-editor{width:100%;margin:14px 0 8px;padding:12px;border:1px solid rgba(126,111,255,.32);border-radius:16px;background:rgba(21,24,43,.78);color:inherit}
+.studio44-editor>summary,.studio44-group>summary{cursor:pointer;font-weight:800;list-style-position:inside;padding:8px 2px}
+.studio44-editor .info{line-height:1.8}
+.studio44-group{margin:8px 0;padding:9px;border:1px solid rgba(255,255,255,.1);border-radius:12px;background:rgba(255,255,255,.035)}
+.studio44-editor .field{display:grid;gap:6px;margin:9px 0;font-size:13px}
+.studio44-editor select{width:100%;min-height:40px;padding:7px 10px;border:1px solid rgba(255,255,255,.16);border-radius:10px;background:#20243b;color:inherit;font:inherit}
+.studio44-range{display:grid;gap:5px;margin:9px 0;font-size:12px}
+.studio44-range span{display:flex;justify-content:space-between;gap:12px}
+.studio44-range b{font-variant-numeric:tabular-nums;color:#a99cff}
+.studio44-range input{width:100%;accent-color:#8878ff}
+
+/* Studio 4.4 free character creator */
+.studio44-editor{display:block;margin:14px 0;padding:12px;border:1px solid #33445d;border-radius:16px;background:rgba(12,20,34,.86);color:#eaf2ff}
+.studio44-editor>summary,.studio44-group>summary{cursor:pointer;font-weight:800;padding:8px 4px;color:#dcecff}
+.studio44-editor>.info{color:#aabbd2;line-height:1.8}
+.studio44-group{margin:10px 0;padding:9px;border:1px solid #293a52;border-radius:12px;background:rgba(20,31,49,.78)}
+.studio44-editor select{width:100%;min-height:42px;margin-top:6px;border-radius:10px;border:1px solid #415777;background:#111c2c;color:#f2f6ff;padding:8px;font:inherit}
+.studio44-range{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin:10px 2px;color:#d6e2f5;font-size:13px}
+.studio44-range input{grid-column:1/-1;width:100%;accent-color:#69b9ff}
+.studio44-range b{font-variant-numeric:tabular-nums;color:#8fd1ff}
+@media(max-width:600px){.studio44-editor{padding:9px}.studio44-range{font-size:12px}}
