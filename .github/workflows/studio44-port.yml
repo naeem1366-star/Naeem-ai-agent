@@ -1,0 +1,86 @@
+name: Build EMA Junior Studio 4.4 editor
+on:
+  push:
+    branches:
+      - feature/junior-studio44-free-profile-schema-20261228
+    paths:
+      - 'website/city/world/studio44/entry.js'
+      - 'tests/studio44-smoke.mjs'
+      - '.github/workflows/studio44-port.yml'
+  workflow_dispatch:
+concurrency:
+  group: studio44-port-build
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/junior-studio44-free-profile-schema-20261228
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Recover Studio 4.4 source and runtime assets
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 'https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/junior-studio-4.4-character-creator/EMA-Junior-Studio-4.4.zip' -o /tmp/studio44.zip
+          mkdir -p /tmp/studio44
+          unzip -q /tmp/studio44.zip -d /tmp/studio44
+          SRC=/tmp/studio44/EMA-Junior-4.4
+          DEST=website/city/world/studio44
+          mkdir -p "$DEST/src/studio" "$DEST/shared" "$DEST/assets"
+          cp "$SRC"/src/studio/*.js "$DEST/src/studio/"
+          cp "$SRC"/src/studio/studio.css "$DEST/studio44.css"
+          cp "$SRC"/src/core.js "$DEST/src/core.js"
+          cp "$SRC"/shared/wardrobe.js "$DEST/shared/wardrobe.js"
+          sed -i "s/price: slot === 'hair' || i < 3 ? 0 : 5 \* (1 + Math.floor(i \/ 3) + (slot === 'coat' ? 2 : 0))/price: 0/" "$DEST/shared/wardrobe.js"
+          cp "$SRC"/assets/skin.ktx2 "$DEST/assets/"
+          cp "$SRC"/assets/fabric.ktx2 "$DEST/assets/"
+          cp "$SRC"/assets/face*.meshopt "$DEST/assets/"
+          sed -i "s#'/' + key + '.ktx2'#'/city/world/studio44/assets/' + key + '.ktx2'#" "$DEST/src/studio/surface.js"
+          sed -i 's#`/face${k}.meshopt`#`/city/world/studio44/assets/face${k}.meshopt`#' "$DEST/src/studio/surface.js"
+      - name: Bundle the editor
+        run: |
+          set -euo pipefail
+          npm init -y >/dev/null
+          npm install --no-save three@0.171.0 ktx-parse@1.0.0 meshoptimizer@0.23.0 esbuild@0.25.0
+          npx esbuild website/city/world/studio44/entry.js --bundle --format=iife --global-name=EMA44Studio --platform=browser --target=es2022 --outfile=website/city/world/studio44/studio44.js
+      - name: Add responsive Studio 4.4 styling
+        run: |
+          cat >> website/city/world/studio44/studio44.css <<'CSS'
+          .ema44{direction:rtl;display:grid;gap:12px;color:#edf4ff;font-family:inherit;min-width:0}
+          .ema44Top{display:grid;gap:5px}.ema44Heading{font-size:20px;font-weight:900}.ema44Sub{font-size:12px;color:#9eb2cb}
+          .ema44Name{display:flex;align-items:center;gap:10px;font-size:12px}.ema44Name input{min-width:0;flex:1;background:#111b2c;color:#fff;border:1px solid #354763;border-radius:10px;padding:8px 10px}
+          .ema44Workspace{display:grid;grid-template-columns:minmax(230px,.78fr) minmax(0,1.22fr);gap:12px;min-height:440px}.ema44Preview{position:relative;z-index:0;min-width:0}.ema44Editor{position:relative;z-index:2;min-width:0}
+          .ema44Preview{display:flex;flex-direction:column;gap:8px;min-width:0}.ema44Screen{position:relative;min-height:390px;height:100%;overflow:hidden;border-radius:16px;background:radial-gradient(ellipse at 50% 32%,#405978,#152236 72%);touch-action:pan-y}
+          .ema44Screen .fitCanvas{display:block;width:100%;height:100%;min-height:390px;touch-action:none}
+          .ema44Camera,.ema44Motion{display:flex;flex-wrap:wrap;gap:5px}.ema44Camera button,.ema44Motion button,.ema44Tab,.ema44Subtab{border:1px solid #344763;background:#17263b;color:#dce9fb;border-radius:9px;padding:6px 9px;font-size:11px}
+          .ema44Editor{min-width:0;display:flex;flex-direction:column;gap:9px}.ema44Tabs,.ema44Subtabs{display:flex;flex-wrap:wrap;gap:5px}.ema44Tab.active,.ema44Subtab.active{background:#315c86;border-color:#76a9d8;color:white}
+          .ema44Panel{min-height:0;max-height:430px;overflow:auto;display:grid;align-content:start;gap:9px;padding:2px 3px;scrollbar-width:thin}
+          .ema44Slider{display:grid;grid-template-columns:minmax(90px,1fr) minmax(90px,1.3fr) 32px;align-items:center;gap:8px;font-size:11px;padding:4px 0;border-bottom:1px solid #26364b}
+          .ema44Slider input{width:100%;accent-color:#69b8ff}.ema44Slider b{font-variant-numeric:tabular-nums;text-align:center;color:#a8d7ff}
+          .ema44Palette{display:grid;gap:6px;font-size:12px}.ema44Swatches{display:flex;flex-wrap:wrap;gap:6px}.ema44Swatch{width:25px;height:25px;border:2px solid #71839a;border-radius:50%;background:var(--swatch);padding:0}.ema44Swatch.chosen{outline:2px solid #fff;outline-offset:2px}
+          .ema44Choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.ema44Choice{display:flex;flex-direction:column;align-items:center;gap:4px;white-space:normal;min-height:48px;padding:7px 5px;background:#17263b;border:1px solid #30445e;border-radius:10px;color:#e5efff;font-size:11px}.ema44Choice.chosen{border-color:#76baff;background:#254b71}.ema44Choice small{font-size:9px;color:#87d9b4}
+          .ema44Remove{justify-self:start;padding:6px 10px;border-radius:8px;background:#283b53;color:#fff}
+          .ema44Footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid #2b3c53;padding-top:10px}.ema44Note{font-size:11px;color:#9eb2cb}.ema44Save{padding:10px 20px;border-radius:11px;background:linear-gradient(135deg,#237ab7,#3856a8);color:#fff;font-weight:850}.ema44Save:disabled{opacity:.55}
+          @media(max-width:720px){.ema44Workspace{grid-template-columns:1fr;min-height:0}.ema44Screen{height:310px;min-height:310px}.ema44Screen .fitCanvas{height:310px;min-height:310px}.ema44Panel{max-height:34vh}.ema44Choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+          CSS
+      - name: Browser smoke test for editor, controls and save
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          node tests/studio44-smoke.mjs
+      - name: Commit generated free Studio 4.4 runtime
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add website/city/world/studio44
+          if git diff --cached --quiet; then echo 'No generated changes'; exit 0; fi
+          git commit -m 'Build free Studio 4.4 editor runtime'
+          git fetch origin feature/junior-studio44-free-profile-schema-20261228
+          git rebase origin/feature/junior-studio44-free-profile-schema-20261228
+          git push origin HEAD:feature/junior-studio44-free-profile-schema-20261228
