@@ -33,7 +33,7 @@ jobs:
           STUDIO44_SOURCE="$STUDIO44_SOURCE" node website/city/world/studio44-build.mjs
       - name: Validate browser bundle and city integration
         run: |
-          node --check website/city/world/studio44.js
+          node --check website/city/world/studio44/studio44.js
           node --check website/city/world/city-v51.js
           node website/city/world/studio44-contract-check.mjs
           node website/city/world/city-regression-check.mjs

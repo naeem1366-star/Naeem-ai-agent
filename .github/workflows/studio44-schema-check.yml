@@ -1,0 +1,22 @@
+name: EMA Junior Studio 4.4 schema checks
+on:
+  pull_request:
+    paths:
+      - 'supabase/functions/junior-city-v4-api/**'
+      - 'website/city/world/studio44-profile-check.mjs'
+      - '.github/workflows/studio44-schema-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  schema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check edge function schema modules
+        run: deno check supabase/functions/junior-city-v4-api/server/rules.mjs supabase/functions/junior-city-v4-api/shared/wardrobe.js
+      - name: Check profile integration contract
+        run: node website/city/world/studio44-profile-check.mjs
