@@ -1,4 +1,9 @@
 import { effects } from './fx.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { AfterimagePass } from 'three/examples/jsm/postprocessing/AfterimagePass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { controls, prefs, apply, canvasPoint } from './input.js';
 import { T, Form, group, clear, clamp, PI, bright, vec, put, turn } from './core.js';
 import { skyline } from './skyline.js';
@@ -15,6 +20,20 @@ export function startWorld(link, ui, audio) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(world, cam));
+  const motionBlur = new AfterimagePass();
+  composer.addPass(motionBlur);
+  const grade = new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, saturation: { value: 1.08 }, warmth: { value: 0.018 }, contrast: { value: 1.035 } },
+    vertexShader: 'varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform sampler2D tDiffuse;uniform float saturation,warmth,contrast;varying vec2 vUv;void main(){vec4 src=texture2D(tDiffuse,vUv);vec3 c=(src.rgb-.5)*contrast+.5;float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,saturation);c.r+=warmth;c.b-=warmth*.55;gl_FragColor=vec4(c,src.a);}`,
+  });
+  composer.addPass(grade);
+  composer.addPass(new OutputPass());
   const sky = skyline(world),
     land = terrain(world, () => link.city),
     people = crowd(world, link),
@@ -38,6 +57,7 @@ export function startWorld(link, ui, audio) {
     selected: null,
     draft: null,
     avatar: null,
+    flight: false,
   };
   const fx = effects(S),
     game = play(S, link, ui, audio),
@@ -131,6 +151,7 @@ export function startWorld(link, ui, audio) {
   }
   function visit(id, build = false) {
     S.build = build;
+    S.flight = false;
     audio.rpm(null);
     game.reset();
     input.reset();
@@ -172,6 +193,11 @@ export function startWorld(link, ui, audio) {
         S.rideStart = 0;
         ui.toast('یک دور کامل!');
       }
+    } else if (S.flight && !S.build) {
+      cam.fov = 72;
+      const altitude = 78 + Math.sin(t * 0.34) * 7;
+      cam.position.set(pos.x - Math.sin(a) * 8, altitude, pos.z - Math.cos(a) * 8);
+      cam.lookAt(pos.x + Math.sin(a) * 34, altitude - 12 + Math.sin(S.pitch) * 5, pos.z + Math.cos(a) * 34);
     } else if (S.build) {
       const phone = aspect < 0.89,
         ratio = clamp(0.96 / aspect, 1, 2.55),
@@ -282,6 +308,8 @@ export function startWorld(link, ui, audio) {
     S.h = el.clientHeight;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.65, 1710 / S.w, 1580 / S.h) * quality);
     renderer.setSize(S.w, S.h, false);
+    composer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.65, 1710 / S.w, 1580 / S.h) * quality);
+    composer.setSize(S.w, S.h);
     needsShadow = true;
   }
   function frame(now) {
@@ -304,6 +332,7 @@ export function startWorld(link, ui, audio) {
     ].join('/');
     const active =
       S.rideStart ||
+      S.flight ||
       S.onRoute ||
       input.active() ||
       keys.size ||
@@ -368,7 +397,8 @@ export function startWorld(link, ui, audio) {
     }
     input.diagnostic(now);
     ui.frame(S, game.goal(), t);
-    renderer.render(world, cam);
+    motionBlur.uniforms.damp.value = S.flight ? 0.84 : pos.car && Math.abs(pos.speed) > 2.2 ? 0.79 : 0;
+    composer.render();
   }
   link.onLand = () => sync();
   new ResizeObserver(resize).observe(el);
@@ -382,6 +412,12 @@ export function startWorld(link, ui, audio) {
     sync,
     zoom,
     visit,
+    flight(on) {
+      S.flight = typeof on === 'boolean' ? on : !S.flight;
+      if (S.build) S.flight = false;
+      input.reset();
+      return S.flight;
+    },
     point,
     people,
     night(on) {
