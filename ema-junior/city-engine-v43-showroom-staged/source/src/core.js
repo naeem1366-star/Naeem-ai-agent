@@ -176,7 +176,7 @@ export class Sculpt {
     g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3));
     g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3));
     g.setAttribute('surfaceId', new T.Uint8BufferAttribute(this.tags, 1));
-    g.setAttribute('sway', new T.Float32BufferAttribute(this.tags.map((tag) => (tag === 4 ? 1 : 0)), 1));
+    g.setAttribute('sway', new T.Float32BufferAttribute(this.tags.map((tag, index) => (tag === 4 && this.p[index * 3 + 1] > 1.35 ? 1 : 0)), 1));
     g.computeVertexNormals();
     return g;
   }
