@@ -29,6 +29,7 @@ if (!js.includes('function Ft(s){let e=s<0?(s>=-13?ln[-s-1]:Li(s)):Nn[s]')) {
 }
 const mapperSource = 'function Ft(s){let e=s<0?(s>=-13?ln[-s-1]:Li(s)):Nn[s];return{x:e.x*ut,z:e.z*ut}}';
 if (!js.includes(mapperSource)) throw new Error('City destination mapper must resolve service IDs through Li(s)');
+const mapLandmarks = Array.from({ length: 13 }, (_, i) => ({ x: i, z: i + 1 }));
 const serviceSites = Array.from({ length: 30 }, (_, i) => ({ x: i, z: i }));
 serviceSites[5] = { x: -10, z: -2 }; // school: id -19
 serviceSites[6] = { x: -10, z: -1 }; // library: id -20
