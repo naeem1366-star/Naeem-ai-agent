@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#6348df" />
     <link rel="icon" href="data:," />
     <title>ایما جونیور | شهر زنده</title>
-    <link rel="stylesheet" href="/city/world/skin.css?v=46" />
-    <script defer src="/city/world/city.js?v=46"></script>
-  <style>html,body,main#studio{width:100%;height:100%;min-height:0;overflow:hidden}body,main#studio{height:100dvh}#world{display:block;width:100%;height:100%;touch-action:none}#rotateNotice{display:none;position:fixed;inset:0;z-index:10000;background:#101321;color:#fff;align-items:center;justify-content:center;text-align:center;padding:28px;font:600 18px/1.9 system-ui;direction:rtl}#rotateNotice .inner{max-width:320px}#rotateNotice .symbol{font-size:48px;display:block;margin-bottom:12px}@media(max-width:700px){#stick,.dpad{left:max(12px,env(safe-area-inset-left))!important;right:auto!important;bottom:max(14px,env(safe-area-inset-bottom))!important;z-index:30!important;pointer-events:auto!important;touch-action:none!important}#walkActions{left:auto!important;right:max(12px,env(safe-area-inset-right))!important;bottom:max(14px,env(safe-area-inset-bottom))!important;z-index:29!important;pointer-events:none!important}#walkActions button,.dpad button{pointer-events:auto!important;touch-action:none!important}}@media(max-width:700px) and (orientation:portrait){#rotateNotice{display:flex}}</style></head>
+    <link rel="stylesheet" href="/city/world/skin.css?v=47" />
+    <script defer src="/city/world/city.js?v=47"></script>
+  </head>
   <body data-view="build">
     <main id="studio">
       <canvas tabindex="0" id="world" aria-label="شهر سه‌بعدی ایما جونیور"></canvas>
@@ -66,6 +66,23 @@
   stroke-linejoin="round"
 >
   <path d="m6 9 6 6 6-6" />
+</svg></button
+          ><button data-open="help" class="circle panel" title="راهنمای شهر" aria-label="راهنمای شهر">
+            <svg aria-hidden="true"
+  class="lucide lucide-circle-help"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="12" cy="12" r="10" />
+  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+  <path d="M12 17h.01" />
 </svg></button
           ><button class="circle panel" id="audio" title="پخش صدا" aria-label="پخش صدا">
             <svg aria-hidden="true"
@@ -179,6 +196,7 @@
   <path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z" />
   <path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z" />
 </svg><span>زندگی</span><b id="credits"></b></button>
+      <button hidden id="motorHUD" data-open="motors" aria-label="سرعت و گاراژ"></button>
       <button hidden id="shift"></button>
       <aside class="rail panel" aria-label="ابزار شهر">
         <button id="buildTab" class="railBtn"><svg aria-hidden="true"
@@ -496,7 +514,10 @@
 </svg><span>پیش‌نمایش</span></button>
         </form>
         <div id="suggest">
-<button id="shuffle" title="ایدهٔ تازه" aria-label="ایدهٔ تازه"><svg aria-hidden="true"
+          <button data-idea="اینجا یه کافه صورتی با یک درخت شکوفه بساز"><span>☕</span> کافهٔ صورتی</button
+          ><button data-idea="یه پارک بساز"><span>🌳</span> پارک محلی</button
+          ><button data-idea="یه چالش با ۵ ستاره و ۲ سیبل در ۹۰ ثانیه بساز"><span>⭐</span> چالش ستاره</button
+          ><button id="shuffle" title="ایدهٔ تازه" aria-label="ایدهٔ تازه"><svg aria-hidden="true"
   class="lucide lucide-dices"
   xmlns="http://www.w3.org/2000/svg"
   width="24"
@@ -662,6 +683,20 @@
   <path d="M15.947 12.65a4 4 0 0 0-5.925-4.128" />
   <path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z" />
 </svg><span id="cityTime"></span></button>
+        <button id="fly" class="panel" hidden title="پرواز در میان ابرها" aria-pressed="false"><svg aria-hidden="true"
+  class="lucide lucide-plane"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+</svg><span>پرواز</span></button>
         <div id="routeHud" hidden>
           <button id="stopRoute" title="توقف مسیر" aria-label="توقف مسیر"><svg aria-hidden="true"
   class="lucide lucide-x"
@@ -968,9 +1003,7 @@
       <p id="splashText">در حال آماده کردن شهر…</p>
       <button class="primary" id="retry" hidden>تلاش دوباره</button>
     </div>
-    <script>(()=>{const requestLandscape=()=>{try{const o=screen.orientation;if(o&&typeof o.lock==="function"){const p=o.lock("landscape");if(p&&typeof p.catch==="function")p.catch(()=>{});}}catch(_){}};document.addEventListener("pointerdown",requestLandscape,{once:true,passive:true});})();</script>
-  
-<script>
+  <script>
 window.addEventListener("load",()=>{
   const rail=document.querySelector("#studio .rail");
   const builder=document.getElementById("builder");
@@ -983,5 +1016,8 @@ window.addEventListener("load",()=>{
   if(camera)rail.append(camera);if(history)rail.append(history);
 });
 </script>
+</body>
+</html>
+
 </body>
 </html>
