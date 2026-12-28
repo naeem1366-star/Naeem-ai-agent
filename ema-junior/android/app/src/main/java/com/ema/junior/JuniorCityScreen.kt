@@ -42,14 +42,36 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    fun openCityInBrowser(url: String) {
-        val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-        try {
-            viewIntent.setPackage("com.android.chrome")
-            context.startActivity(viewIntent)
-        } catch (_: Exception) {
-            viewIntent.setPackage(null)
-            context.startActivity(viewIntent)
+    fun openCityInBrowser(url: String): String? {
+        val uri = Uri.parse(url)
+        val chromeIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
+            setPackage("com.android.chrome")
+        }
+        val browserIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            if (chromeIntent.resolveActivity(context.packageManager) != null) {
+                context.startActivity(chromeIntent)
+            } else if (browserIntent.resolveActivity(context.packageManager) != null) {
+                context.startActivity(browserIntent)
+            } else {
+                return "هیچ مرورگری روی گوشی برای بازکردن لینک پیدا نشد."
+            }
+            null
+        } catch (e: Exception) {
+            try {
+                if (browserIntent.resolveActivity(context.packageManager) != null) {
+                    context.startActivity(browserIntent)
+                    null
+                } else {
+                    e.message ?: "مرورگر قابل اجرا نیست."
+                }
+            } catch (fallbackError: Exception) {
+                fallbackError.message ?: e.message ?: "اجرای مرورگر ناموفق بود."
+            }
         }
     }
 
@@ -109,7 +131,10 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
             }
         } catch (e: Exception) {
             error = e.message ?: "دریافت صفحهٔ شهر ناموفق بود."
-            fallbackUrl?.let { runCatching { openCityInBrowser(it) } }
+            fallbackUrl?.let {
+                val browserError = openCityInBrowser(it)
+                if (browserError != null) error = "${error.orEmpty()}\n$browserError"
+            }
         } finally {
             loading = false
         }
@@ -196,7 +221,7 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                                     if (request?.isForMainFrame == true) {
                                         pageLoading = false
                                         error = "سرور شهر پاسخ ${response?.statusCode ?: 0} داد؛ صفحه در مرورگر باز می‌شود."
-                                        runCatching { openCityInBrowser(target) }
+                                        openCityInBrowser(target)?.let { error = "${error.orEmpty()}\n$it" }
                                     }
                                 }
                                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
