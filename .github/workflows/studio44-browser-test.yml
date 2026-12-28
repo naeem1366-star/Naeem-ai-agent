@@ -28,6 +28,8 @@ jobs:
           echo "d9382baf035694fe0b0e9f3aa7b274c6853a5d67149f8287d36f0497ee785408  ${{ runner.temp }}/studio44.zip" | sha256sum -c -
           unzip -q "${{ runner.temp }}/studio44.zip" -d "${{ runner.temp }}"
           npm ci --prefix "$STUDIO44_SOURCE"
+          npm install --prefix "$STUDIO44_SOURCE" --no-save playwright
+          "$STUDIO44_SOURCE/node_modules/.bin/playwright" install chromium --with-deps
           STUDIO44_SOURCE="$STUDIO44_SOURCE" node website/city/world/studio44-build.mjs
       - name: Validate browser bundle and city integration
         run: |
@@ -35,3 +37,4 @@ jobs:
           node --check website/city/world/city-v51.js
           node website/city/world/studio44-contract-check.mjs
           node website/city/world/city-regression-check.mjs
+          STUDIO44_SOURCE="${{ runner.temp }}/EMA-Junior-4.4" node website/city/world/studio44-browser-smoke.mjs
