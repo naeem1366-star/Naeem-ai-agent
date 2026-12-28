@@ -10,6 +10,7 @@ on:
   pull_request:
     paths:
       - 'ema-junior/city-engine/**'
+      - 'ema-junior/city-engine-v43-showroom-staged/source/**'
       - '.github/workflows/ema-junior-city.yml'
 
 permissions:
