@@ -7,6 +7,9 @@ on:
       - 'website/city/world/studio44/entry.js'
       - '.github/workflows/studio44-port.yml'
   workflow_dispatch:
+concurrency:
+  group: studio44-port-build
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
@@ -72,4 +75,6 @@ jobs:
           git add website/city/world/studio44
           if git diff --cached --quiet; then echo 'No generated changes'; exit 0; fi
           git commit -m 'Build free Studio 4.4 editor runtime'
+          git fetch origin feature/junior-studio44-free-profile-schema-20261228
+          git rebase origin/feature/junior-studio44-free-profile-schema-20261228
           git push origin HEAD:feature/junior-studio44-free-profile-schema-20261228
