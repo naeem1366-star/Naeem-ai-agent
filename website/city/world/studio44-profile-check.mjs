@@ -25,3 +25,9 @@ assert.ok(studioCatalog.valid(studioCatalog.blank()), 'Default Studio 4.4 charac
 const cityHtml = fs.readFileSync('website/city/world/index.html', 'utf8');
 assert.match(cityHtml, /studio44\/studio44\.js/);
 assert.match(cityHtml, /studio44\/studio44\.css/);
+
+const cityJs = fs.readFileSync('website/city/world/city-v51.js', 'utf8');
+assert.match(cityJs, /window\.EMA44Studio\.makeAvatar/, 'City renderer must use the Studio 4.4 avatar');
+assert.match(cityJs, /window\.EMA44Studio\.portrait/, 'HUD and friend portraits must use the saved character');
+assert.match(cityJs, /__emaCharacterCreated/, 'First-entry character gate must unlock only after save');
+assert.match(cityJs, /if\(!n\.me\.profile\.character\)J\("avatar"\)/, 'New players must be sent to character creation');
