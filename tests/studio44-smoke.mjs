@@ -32,6 +32,17 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('http://127.0.0.1:4173/city/world/studio44/.smoke.html');
   await page.waitForSelector('.ema44Workspace', { timeout:30000 });
+  const geometry = await page.evaluate(() => {
+    const rect = selector => {
+      const r = document.querySelector(selector).getBoundingClientRect();
+      return { left:r.left, right:r.right, top:r.top, bottom:r.bottom, width:r.width, height:r.height };
+    };
+    return { canvas:rect('.fitCanvas'), editor:rect('.ema44Editor'), tab:rect('.ema44Tab') };
+  });
+  console.log('Studio 4.4 layout geometry:', JSON.stringify(geometry));
+  const overlap = geometry.canvas.left < geometry.editor.right && geometry.canvas.right > geometry.editor.left &&
+    geometry.canvas.top < geometry.editor.bottom && geometry.canvas.bottom > geometry.editor.top;
+  assert.equal(overlap, false, 'Preview canvas must not cover the editor controls');
   await page.getByRole('button', { name:'اندام' }).click();
   assert.equal(await page.locator('.ema44Slider').count(), 8, 'All 8 body controls must render');
   await page.getByRole('button', { name:'مو' }).click();
