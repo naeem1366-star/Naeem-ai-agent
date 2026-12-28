@@ -27,6 +27,9 @@ if (!js.includes('cameraFollow:"follow"') ||
 if (js.includes('i("journey")}function V(Z)')) {
   throw new Error('Generic interaction still opens the journey panel');
 }
+if (js.includes('se.reward||i("journey")')) {
+  throw new Error('Already-collected travel badges must not hijack building interaction');
+}
 
 import assert from 'node:assert/strict';
 
