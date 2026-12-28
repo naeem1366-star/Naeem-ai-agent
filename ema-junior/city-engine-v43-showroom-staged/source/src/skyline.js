@@ -10,7 +10,7 @@ export function skyline(scene) {
   scene.add(lights, sun, sun.target, edge);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 0.2, far: 170 });
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(1536, 1536);
   sun.shadow.bias = -0.00036;
   sun.shadow.normalBias = 0.027;
   sun.shadow.radius = 2;
