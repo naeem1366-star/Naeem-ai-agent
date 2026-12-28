@@ -156,6 +156,7 @@ export const specs = {
   toy: Object.keys(toys),
   car: Object.keys(cars),
   paint: Object.keys(colors),
+  character: [],
 };
 export function profile(n) {
   const i = (n - 1) % 4;
@@ -172,6 +173,7 @@ export function profile(n) {
     car: 'sport',
     paint: 'blue',
     toy: 'bubble',
+    character: null,
   };
 }
 export function name(p) {
