@@ -1,5 +1,9 @@
 import { studio } from './_studio44/src/studio/panel.js';
 import { catalog } from './_studio44/shared/wardrobe.js';
+import { T } from './_studio44/src/core.js';
+import { portrait } from './_studio44/src/studio/portrait.js';
+
+let portraitRenderer;
 
 const allItems = catalog.map((item) => item.id);
 
@@ -39,4 +43,14 @@ export function mount(host, profile, saveProfile, close, toast) {
     close,
     toast,
   });
+}
+
+export function renderPortrait(img, character) {
+  if (!character) return false;
+  if (!portraitRenderer) {
+    portraitRenderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
+    portraitRenderer.setSize(128, 128, false);
+  }
+  portrait(img, character, portraitRenderer);
+  return true;
 }
