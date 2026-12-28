@@ -24,6 +24,7 @@ jobs:
           node --check app/src/main/assets/ema-particle-orb.js
       - name: Validate EMA Junior city interaction and toolbar
         run: |
+          node --check website/city/world/city-v51.js
           node website/city/world/city-regression-check.mjs
       - name: Validate orb placement and direct authentication
         run: |
