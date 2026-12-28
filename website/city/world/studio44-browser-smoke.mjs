@@ -68,6 +68,9 @@ try {
     if(slot==='coat') await page.locator('[data-wear="coat14"]').click();
   }
 
+  await page.locator('[data-slot="tee"]').click();
+  await page.locator('[data-wear="tee19"]').click();
+
   await page.locator('[data-mode="kit"]').click();
   for(const [slot,count,id] of [['hat',15,'hat14'],['lens',20,'lens19'],['extra',20,'extra19']]){
     await page.locator(`[data-slot="${slot}"]`).click();
@@ -81,7 +84,7 @@ try {
   assert.equal(wearableCount,145,'all 145 wearables should be available without payment');
 
   await page.locator('#saveLook').click();
-  await page.waitForFunction(()=>window.savedProfile?.character?.face?.length===34,{timeout:30000});
+  await page.waitForFunction(()=>window.savedProfile?.character?.face?.length===34,null,{timeout:30000});
   const saved=await page.evaluate(()=>window.savedProfile.character);
   assert.equal(saved.body.length,8);
   assert.equal(saved.hair,'hair19');
