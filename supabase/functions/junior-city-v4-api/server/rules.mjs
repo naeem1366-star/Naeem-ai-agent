@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { valid as validCharacter } from '../shared/wardrobe.js';
 import { EDGE, LIMIT, catalog, colors, size, make, challenges, fa, specs } from '../shared/city.js';
 export class Problem extends Error {
   constructor(message, status = 400) {
@@ -21,34 +22,15 @@ export function number(v, a, b) {
   check(Number.isFinite(v) && v >= a && v <= b && Number.isInteger(v), 'عدد خارج از محدوده است.');
   return v;
 }
-// Studio 4.4 appearance is a profile extension, never a wallet item.
-const studioSlots = { hair: 20, tee: 20, sweat: 15, coat: 15, leg: 20, feet: 20, hat: 15, lens: 20, extra: 20 };
-function studioItem(value, slot) {
-  if (value === null) return ['hat','lens','extra'].includes(slot);
-  if (typeof value !== 'string' || !value.startsWith(slot)) return false;
-  const i = Number(value.slice(slot.length));
-  return Number.isInteger(i) && i >= 0 && i < studioSlots[slot];
-}
-export function validStudioCharacter(a) {
-  if (!a || typeof a !== 'object' || Array.isArray(a)) return false;
-  const keys = ['v','face','body','skin','pigment','iris','freckles','top','leg','feet','hat','lens','extra','hair','dye'];
-  if (Object.keys(a).length !== keys.length || keys.some(k => !Object.hasOwn(a,k)) || a.v !== 1) return false;
-  const vector = (v,n,min=-100,max=100) => Array.isArray(v) && v.length===n && v.every(x=>Number.isInteger(x)&&x>=min&&x<=max);
-  return vector(a.face,34) && vector(a.body,8) && vector(a.dye,6,0,11) &&
-    Number.isInteger(a.skin)&&a.skin>=0&&a.skin<=6 && Number.isInteger(a.pigment)&&a.pigment>=0&&a.pigment<=7 &&
-    Number.isInteger(a.iris)&&a.iris>=0&&a.iris<=4 && Number.isInteger(a.freckles)&&a.freckles>=0&&a.freckles<=2 &&
-    (['tee','sweat','coat'].some(k=>studioItem(a.top,k))) && studioItem(a.leg,'leg') && studioItem(a.feet,'feet') &&
-    studioItem(a.hat,'hat') && studioItem(a.lens,'lens') && studioItem(a.extra,'extra') && studioItem(a.hair,'hair');
-}
 export function looks(current, update) {
-  shape(update, Object.keys(specs));
+  shape(update, [...Object.keys(specs), 'character']);
   for (const k of Object.keys(update)) {
-    if (k === 'alias') {
+    if (k === 'character') {
+      check(update[k] === null || validCharacter(update[k]), 'ظاهر شخصیت معتبر نیست.', 400);
+    } else if (k === 'alias') {
       const value = String(update[k] ?? '').normalize('NFC').trim();
       check([...value].length >= 2 && [...value].length <= 18 && /^[\p{L}\p{M}][\p{L}\p{M}\s‌-]*$/u.test(value), 'نام شخصیت باید ۲ تا ۱۸ حرف باشد.', 400);
       update[k] = value;
-    } else if (k === 'character') {
-      check(update[k] === null || validStudioCharacter(update[k]), 'تنظیمات شخصیت معتبر نیست.', 400);
     } else check(specs[k].includes(update[k]));
   }
   return { ...current, ...update };
