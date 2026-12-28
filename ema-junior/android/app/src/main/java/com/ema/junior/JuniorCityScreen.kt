@@ -24,11 +24,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import com.ema.junior.data.JuniorApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 
 @Composable
 fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
     var cityUrl by remember { mutableStateOf<String?>(null) }
+    var cityHtml by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var pageLoading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -43,17 +48,54 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
     LaunchedEffect(Unit) {
         loading = true
         error = null
-        val result = api.cityLaunch()
-        loading = false
-        if (result.data != null) {
-            val parsed = runCatching { Uri.parse(result.data) }.getOrNull()
-            if (parsed?.scheme == "https" && !parsed.host.isNullOrBlank() && parsed.userInfo == null) {
-                cityUrl = result.data
+        try {
+            val result = api.cityLaunch()
+            val target = result.data
+            if (target.isNullOrBlank()) {
+                error = result.error ?: "ورود به شهر فعلاً ممکن نیست."
             } else {
-                error = "نشانی امن شهر از سرور دریافت نشد."
+                val parsed = Uri.parse(target)
+                if (parsed.scheme != "https" || parsed.host.isNullOrBlank() || parsed.userInfo != null) {
+                    error = "نشانی امن شهر از سرور دریافت نشد."
+                } else {
+                    // Supabase's edge response is being labeled text/plain on Android WebView.
+                    // Fetch the document natively, then load it as text/html while preserving
+                    // the HTTPS base URL and ticket fragment for relative assets and API calls.
+                    val html = withContext(Dispatchers.IO) {
+                        val documentUrl = target.substringBefore("#")
+                        val connection = (URL(documentUrl).openConnection() as HttpURLConnection).apply {
+                            requestMethod = "GET"
+                            connectTimeout = 20000
+                            readTimeout = 30000
+                            instanceFollowRedirects = true
+                            setRequestProperty("Accept", "text/html,application/xhtml+xml")
+                            setRequestProperty("Accept-Encoding", "identity")
+                            setRequestProperty("Cache-Control", "no-cache")
+                        }
+                        try {
+                            val status = connection.responseCode
+                            val finalUri = Uri.parse(connection.url.toString())
+                            require(status in 200..299) { "دریافت صفحهٔ شهر ناموفق بود (HTTP $status)." }
+                            require(finalUri.scheme == "https" && finalUri.host == parsed.host) {
+                                "مسیر امن دریافت صفحهٔ شهر تغییر کرد."
+                            }
+                            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                            require(body.contains("<html", ignoreCase = true) || body.contains("<!doctype html", ignoreCase = true)) {
+                                "سرور به‌جای صفحهٔ HTML، محتوای قابل‌نمایش شهر را نفرستاد."
+                            }
+                            body
+                        } finally {
+                            connection.disconnect()
+                        }
+                    }
+                    cityUrl = target
+                    cityHtml = html
+                }
             }
-        } else {
-            error = result.error ?: "ورود به شهر فعلاً ممکن نیست."
+        } catch (e: Exception) {
+            error = e.message ?: "دریافت صفحهٔ شهر ناموفق بود."
+        } finally {
+            loading = false
         }
     }
 
@@ -73,7 +115,8 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color(0xFF090D13))) {
         Box(Modifier.fillMaxSize()) {
             val target = cityUrl
-            if (target != null && error.isNullOrBlank()) {
+            val document = cityHtml
+            if (target != null && document != null && error.isNullOrBlank()) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
