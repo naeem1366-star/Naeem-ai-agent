@@ -1,0 +1,39 @@
+name: Inspect EMA Junior Studio 4.4 Assets
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/inspect-studio-44-assets.yml
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download release packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p studio44/main studio44/recovery
+          curl -fL --retry 3 'https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/junior-studio-4.4-character-creator/EMA-Junior-Studio-4.4.zip' -o studio44-main.zip
+          curl -fL --retry 3 'https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/junior-studio-4.4-character-creator/EMA-Junior-Studio-Recovery-4.4.zip' -o studio44-recovery.zip
+          echo 'd9382baf035694fe0b0e9f3aa7b274c6853a5d67149f8287d36f0497ee785408  studio44-main.zip' | sha256sum -c -
+          echo '0a4903be42c834b78d5ca3375230cddcdddb96c0e6aa917db7736ef67a38bcd9  studio44-recovery.zip' | sha256sum -c -
+          unzip -q studio44-main.zip -d studio44/main
+          unzip -q studio44-recovery.zip -d studio44/recovery
+          find studio44 -type f | sort > studio44-manifest.txt
+          echo '--- MANIFEST ---'
+          cat studio44-manifest.txt
+          echo '--- SIZES ---'
+          du -sh studio44/*
+      - name: Upload extracted packages for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: EMA-Junior-Studio-4.4-EXTRACTED
+          path: |
+            studio44/
+            studio44-manifest.txt
+          if-no-files-found: error
+          retention-days: 7
