@@ -26,6 +26,7 @@ test('Studio 4.4 character shape is accepted as an appearance profile', () => {
   assert.equal(validStudioCharacter(character), true);
   const saved = looks(profile(1), { character });
   assert.deepEqual(saved.character, character);
+  assert.equal(looks(profile(1), { alias: 'آراد' }).alias, 'آراد');
 });
 
 test('all catalog indices remain selectable without price or ownership fields', () => {
