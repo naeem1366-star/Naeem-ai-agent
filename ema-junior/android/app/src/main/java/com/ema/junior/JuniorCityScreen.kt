@@ -116,42 +116,10 @@ fun JuniorCityScreen(api: JuniorApi, onBack: () -> Unit) {
                                 false
                             }
                             webViewClient = object : WebViewClient() {
-                                override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
-                                    val uri = request?.url ?: return null
-                                    val base = Uri.parse(target)
-                                    val isCityDocument = request.isForMainFrame &&
-                                        uri.scheme == "https" &&
-                                        uri.host == base.host &&
-                                        (uri.path == base.path || uri.path == base.path.orEmpty().trimEnd('/') + "/index.html")
-                                    if (!isCityDocument) return null
-                                    return try {
-                                        val connection = java.net.URL(uri.toString()).openConnection() as java.net.HttpURLConnection
-                                        connection.connectTimeout = 20000
-                                        connection.readTimeout = 30000
-                                        connection.instanceFollowRedirects = false
-                                        connection.setRequestProperty("Accept", "text/html,application/xhtml+xml")
-                                        connection.setRequestProperty("Cache-Control", "no-cache")
-                                        val code = connection.responseCode
-                                        val stream = if (code in 200..299) connection.inputStream else (connection.errorStream ?: connection.inputStream)
-                                        WebResourceResponse(
-                                            "text/html",
-                                            "UTF-8",
-                                            code,
-                                            if (code in 200..299) "OK" else "City page unavailable",
-                                            mapOf("Cache-Control" to "no-store"),
-                                            stream
-                                        )
-                                    } catch (_: Exception) {
-                                        WebResourceResponse(
-                                            "text/plain",
-                                            "UTF-8",
-                                            502,
-                                            "City page fetch failed",
-                                            mapOf("Cache-Control" to "no-store"),
-                                            "بارگذاری شهر انجام نشد.".byteInputStream(Charsets.UTF_8)
-                                        )
-                                    }
-                                }
+                                // Let WebView perform the main-document request itself. A custom
+                                // HttpURLConnection interceptor can swallow redirects and omit
+                                // response headers (especially Location), leaving the city splash
+                                // screen stuck even though the launch ticket was issued correctly.
                                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                                     pageLoading = true
                                 }
