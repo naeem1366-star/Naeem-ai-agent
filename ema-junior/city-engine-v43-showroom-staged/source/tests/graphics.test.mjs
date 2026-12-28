@@ -27,7 +27,7 @@ test('adaptive resolution recovers gently when frame time is healthy', () => {
 test('foliage geometry receives a lightweight per-vertex wind weight', () => {
   const form = new Form();
   form.surface = 4;
-  form.box(0, 0, 0, 1, 1, 1, 0x52a83b);
+  form.box(0, 2, 0, 1, 2, 1, 0x52a83b);
   const geometry = form.geometry();
   const sway = geometry.getAttribute('sway');
   assert.ok(sway);
