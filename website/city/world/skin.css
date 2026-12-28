@@ -4396,3 +4396,37 @@ THE SOFTWARE.
   #bottomDock .camera button, #bottomDock .history button { height: 31px !important; min-height: 31px; }
   #studio #stick, #studio .dpad, #studio #walkActions { bottom: 82px !important; }
 }
+
+
+/* Compact and lift the right-side city toolbar; keep clear of the Junior header. */
+@media (min-width: 691px) {
+  #studio .rail {
+    top: 36% !important;
+    right: max(12px, env(safe-area-inset-right)) !important;
+    padding: 5px !important;
+    gap: 2px !important;
+    border-radius: 17px !important;
+  }
+  #studio .railBtn {
+    width: 56px !important;
+    height: 51px !important;
+    border-radius: 12px !important;
+    gap: 1px !important;
+    font-size: 10.5px !important;
+  }
+  #studio .railBtn svg {
+    width: 20px !important;
+    height: 20px !important;
+  }
+  #studio .rail i {
+    margin: 1px 5px !important;
+  }
+  header .brand {
+    transform: translateX(-12px);
+  }
+}
+@media (max-width: 690px) {
+  header .brand {
+    transform: translateX(-8px);
+  }
+}
