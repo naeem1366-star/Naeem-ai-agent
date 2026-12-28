@@ -24,7 +24,14 @@ jobs:
         run: |
           node --check website/city/world/city-v51.js
           node --check website/city/world/studio44/renderer.js
+          node --check website/city/world/studio44/renderer-browser-smoke.mjs
       - name: Validate Studio 4.4 catalogue, save path, and onboarding gate
         run: node website/city/world/studio44/catalog-check.mjs
       - name: Run existing city regression checks
         run: node website/city/world/city-regression-check.mjs
+      - name: Install Chromium browser test
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Render Studio 4.4 character in Chromium WebGL
+        run: node website/city/world/studio44/renderer-browser-smoke.mjs
