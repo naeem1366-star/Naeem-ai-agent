@@ -1,0 +1,37 @@
+name: Junior Studio 4.4 Browser Integration
+on:
+  pull_request:
+    paths:
+      - 'website/city/world/**'
+      - '.github/workflows/studio44-browser-test.yml'
+  push:
+    branches:
+      - feature/junior-studio44-browser-port
+    paths:
+      - 'website/city/world/**'
+      - '.github/workflows/studio44-browser-test.yml'
+permissions:
+  contents: read
+jobs:
+  build-and-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.1
+      - name: Download and verify the archived 4.4 source
+        env:
+          STUDIO44_SOURCE: ${{ runner.temp }}/EMA-Junior-4.4
+        run: |
+          curl -fsSL "https://github.com/naeem1366-star/Naeem-ai-agent/releases/download/junior-studio-4.4-character-creator/EMA-Junior-Studio-4.4.zip" -o "${{ runner.temp }}/studio44.zip"
+          echo "d9382baf035694fe0b0e9f3aa7b274c6853a5d67149f8287d36f0497ee785408  ${{ runner.temp }}/studio44.zip" | sha256sum -c -
+          unzip -q "${{ runner.temp }}/studio44.zip" -d "${{ runner.temp }}"
+          npm ci --prefix "$STUDIO44_SOURCE"
+          STUDIO44_SOURCE="$STUDIO44_SOURCE" node website/city/world/studio44-build.mjs
+      - name: Validate browser bundle and city integration
+        run: |
+          node --check website/city/world/studio44.js
+          node --check website/city/world/city-v51.js
+          node website/city/world/studio44-contract-check.mjs
+          node website/city/world/city-regression-check.mjs
