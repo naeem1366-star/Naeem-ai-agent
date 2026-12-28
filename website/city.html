@@ -23,6 +23,8 @@ footer{text-align:center;padding:24px;color:#7f8ea8;border-top:1px solid #ffffff
 #verificationActions{display:none;gap:9px;margin-top:12px}
 #verificationActions.show{display:grid}
 #verificationActions button{width:100%}
+#continueAfterVerify{display:none;width:100%;margin-top:12px;min-height:54px}
+#continueAfterVerify.show{display:block}
 #passwordField[hidden]{display:none}
 #cityForm .actions{grid-template-columns:1fr}
 #signupBtn{min-height:48px}
@@ -93,7 +95,7 @@ footer{text-align:center;padding:24px;color:#7f8ea8;border-top:1px solid #ffffff
 <div id="verificationActions">
 <button class="primary" id="resendVerificationBtn" type="button">ارسال دوباره ایمیل تأیید</button>
 <button class="secondary" id="backToLoginBtn" type="button">بازگشت به ورود</button>
-</div><p class="status" id="status" role="status" aria-live="polite"></p><a class="back" href="index.html">بازگشت</a></div></section>
+</div><button class="primary" id="continueAfterVerify" type="button">ادامه و ورود به شهر</button><p class="status" id="status" role="status" aria-live="polite"></p><a class="back" href="index.html">بازگشت</a></div></section>
 <script>
 const CITY_SUPABASE_URL="https://slfvjrekgomgilbbiyed.supabase.co";
 const CITY_SUPABASE_KEY="sb_publishable_iIcseg4lJ876pwpixiRVsQ_RazqY8Cp";
@@ -102,7 +104,10 @@ function say(message,error=false){$("status").textContent=message;$("status").st
 if(!window.supabase?.createClient){say("سامانهٔ ورود بارگذاری نشد. اینترنت را بررسی و صفحه را دوباره باز کن.",true);throw new Error("Supabase client library unavailable")}
 const sb=window.supabase.createClient(CITY_SUPABASE_URL,CITY_SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const REDIRECT_URL=location.origin+location.pathname;
-let authMode="login",pendingEmail="",busy=false;
+const initialCallbackParams=new URLSearchParams((location.hash||"").replace(/^#/,""));
+const initialQueryParams=new URLSearchParams(location.search||"");
+const isEmailCallback=initialCallbackParams.get("type")==="signup"||initialCallbackParams.has("access_token")||initialQueryParams.get("type")==="signup"||initialQueryParams.has("code");
+let authMode="login",pendingEmail="",busy=false,verifiedSession=null;
 function setBusy(value){busy=value;for(const id of ["loginBtn","signupBtn","resendVerificationBtn"])$(id).disabled=value}
 function setMode(mode){
  authMode=mode;
@@ -115,13 +120,22 @@ function setMode(mode){
  $("authModeNote").textContent=mode==="signup"?"برای ساخت حساب، فقط ایمیل و رمز عبور لازم است.":mode==="verify"?"لینک تأیید به ایمیلت ارسال می‌شود؛ صندوق ورودی و هرزنامه را بررسی کن.":"برای ورود، ایمیل و رمز عبور را وارد کن.";
  $("password").autocomplete=mode==="signup"?"new-password":"current-password";
 }
+function showVerifiedEmail(session){
+ verifiedSession=session;
+ setMode("login");
+ $("loginBtn").style.display="none";
+ $("signupBtn").style.display="none";
+ $("continueAfterVerify").classList.add("show");
+ say("ایمیل شما با موفقیت تأیید شد. حالا روی «ادامه و ورود به شهر» بزنید.");
+}
 function friendlyAuthError(error){
  const m=String(error?.message||"");
  if(/email not confirmed|email_not_confirmed/i.test(m))return "ایمیل این حساب هنوز تأیید نشده؛ ایمیل تأیید را دوباره ارسال کن.";
+ if(/already confirmed|email_already_confirmed/i.test(m))return "ایمیل این حساب قبلاً تأیید شده است؛ از گزینهٔ ورود استفاده کن.";
  if(/already registered|user already registered/i.test(m))return "این ایمیل قبلاً حساب دارد. وارد شو یا ایمیل تأیید را دوباره بفرست.";
  if(/password.*(weak|short)|should be at least/i.test(m))return "رمز عبور باید حداقل ۸ کاراکتر باشد.";
  if(/invalid login credentials/i.test(m))return "ایمیل یا رمز عبور درست نیست.";
- if(/rate limit|too many requests/i.test(m))return "درخواست‌ها زیاد شده؛ کمی صبر کن و دوباره تلاش کن.";
+ if(/rate limit|too many requests|over_email_send_rate_limit/i.test(m))return "ارسال ایمیل موقتاً محدود شده؛ حداقل یک دقیقه صبر کن و فقط یک بار دیگر درخواست بده.";
  if(/redirect.*not allowed|not whitelisted/i.test(m))return "نشانی بازگشت تأیید ایمیل در تنظیمات ورود مجاز نیست.";
  return m||"درخواست انجام نشد؛ دوباره تلاش کن.";
 }
@@ -147,7 +161,7 @@ async function createAccount(){
   pendingEmail=email;
   if(data.session&&data.user?.email_confirmed_at){await enterCity(data.session);return}
   setMode("verify");setBusy(false);
-  say("درخواست ساخت حساب ثبت شد. ایمیل تأیید را باز کن و روی لینک آن بزن؛ بعد از تأیید به همین صفحه برمی‌گردی.");
+  say("درخواست بررسی شد. اگر این ایمیل قبلاً حساب فعال داشته باشد، ایمیل تازه‌ای ارسال نمی‌شود و باید وارد شوی؛ اگر حساب جدید است، صندوق ورودی و هرزنامه را بررسی کن.");
  }catch(e){say(friendlyAuthError(e),true);setBusy(false)}
 }
 async function resendVerification(){
@@ -184,15 +198,21 @@ $("signupBtn").addEventListener("click",()=>{
 });
 $("resendVerificationBtn").addEventListener("click",resendVerification);
 $("backToLoginBtn").addEventListener("click",()=>{setMode("login");say("برای ورود، ایمیل و رمز عبور را وارد کن.")});
+$("continueAfterVerify").addEventListener("click",()=>{if(verifiedSession)enterCity(verifiedSession);else{setMode("login");say("ایمیل تأیید شد؛ حالا با رمز عبورت وارد شو.")}});
 (async()=>{
  try{
   const {data:{session}}=await sb.auth.getSession();
   if(session?.user?.email){
    $("email").value=session.user.email;
-   if(session.user.email_confirmed_at){say("ایمیل حساب تأیید شده است؛ در حال ورود به شهر…");await enterCity(session);return}
+   if(session.user.email_confirmed_at){
+    if(isEmailCallback){showVerifiedEmail(session);return}
+    say("ایمیل حساب تأیید شده است؛ در حال ورود به شهر…");await enterCity(session);return
+   }
    pendingEmail=session.user.email;setMode("verify");say("ایمیل حسابت هنوز تأیید نشده؛ لینک تأیید را دوباره دریافت کن.");
   }else say("برای ورود یا ساخت حساب، ایمیل و رمز عبور را وارد کن.");
  }catch(e){say("اتصال ورود برقرار نشد. صفحه را دوباره بارگذاری کن.",true)}
+ const callbackError=initialCallbackParams.get("error_description")||initialQueryParams.get("error_description")||initialCallbackParams.get("error")||initialQueryParams.get("error");
+ if(callbackError){say("لینک تأیید قابل استفاده نیست یا منقضی شده است. اگر ایمیل تأیید شده، با رمز عبورت وارد شو؛ در غیر این صورت درخواست ارسال لینک تازه بده.",true)}
 })();
 </script>
 
