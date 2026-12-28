@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import http from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const root = path.resolve('website');
+const smoke = path.join(root, 'city/world/studio44/.smoke.html');
+fs.writeFileSync(smoke, `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><link rel="stylesheet" href="/city/world/studio44/studio44.css"></head><body style="background:#101827"><div id="host"></div><script src="/city/world/studio44/studio44.js"></script><script>
+window.savedProfile = null;
+window.cleanupStudio = EMA44Studio.mount(document.getElementById('host'), {profile:{alias:'آزمایشی'}}, async profile => { window.savedProfile = profile; });
+</script></body></html>`);
+
+const types = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.ktx2':'application/octet-stream', '.meshopt':'application/octet-stream' };
+const server = http.createServer((req, res) => {
+  const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+  const target = path.resolve(root, '.' + pathname);
+  if (!target.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
+  fs.readFile(target, (error, data) => {
+    if (error) { res.writeHead(404).end(); return; }
+    res.writeHead(200, { 'content-type': types[path.extname(target)] || 'application/octet-stream', 'access-control-allow-origin':'*' });
+    res.end(data);
+  });
+});
+await new Promise(resolve => server.listen(4173, '127.0.0.1', resolve));
+let browser;
+try {
+  browser = await chromium.launch({ headless:true, args:['--use-gl=angle','--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist'] });
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('http://127.0.0.1:4173/city/world/studio44/.smoke.html');
+  await page.waitForSelector('.ema44Workspace', { timeout:30000 });
+  await page.getByRole('button', { name:'اندام' }).click();
+  assert.equal(await page.locator('.ema44Slider').count(), 8, 'All 8 body controls must render');
+  await page.getByRole('button', { name:'مو' }).click();
+  assert.equal(await page.locator('.ema44Choice').count(), 20, 'All 20 hairstyles must render');
+  await page.locator('.ema44Choice').first().click();
+  await page.getByRole('button', { name:'ذخیرهٔ شخصیت' }).click();
+  await page.waitForFunction(() => window.savedProfile?.character?.face?.length === 34);
+  const saved = await page.evaluate(() => window.savedProfile);
+  assert.equal(saved.character.body.length, 8);
+  assert.equal(saved.character.hair, 'hair0');
+  assert.equal(saved.alias, 'آزمایشی');
+  assert.deepEqual(errors, [], 'Studio 4.4 editor must not throw browser errors');
+  console.log('Studio 4.4 browser smoke test passed: preview mounted, body controls and 20 hairstyles rendered, character saved.');
+} finally {
+  await browser?.close();
+  await new Promise(resolve => server.close(resolve));
+  fs.rmSync(smoke, { force:true });
+}
