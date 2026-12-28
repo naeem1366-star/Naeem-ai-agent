@@ -31,6 +31,8 @@ jobs:
           node --check website/ema-particle-welcome.js
           node --check website/ema-particle-orb.js
           node --check website/ema-entry-flow.js
+          node --check website/city/world/city-v51.js
+          node website/city/world/city-regression-check.mjs
           node --check app/src/main/assets/ema-particle-orb.js
           node <<'NODE'
           const fs = require('node:fs');
