@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - ema-junior-development
+      - inspect/academy42-school-20261228
     paths:
       - .github/workflows/inspect-academy-42.yml
 permissions:
