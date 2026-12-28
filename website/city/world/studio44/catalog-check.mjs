@@ -37,12 +37,16 @@ for (const marker of [
 ]) {
   assert.ok(city.includes(marker), 'avatar modal integration missing: ' + marker);
 }
-assert.ok(city.includes('n.change("profile",{profile:q})'),
-  'Studio appearance must use the existing profile save API');
+assert.ok(city.includes('delete save.onboardingRequired;await n.change("profile",{profile:save})'),
+  'Studio appearance must use the existing profile save API without sending server-only onboarding metadata');
 assert.ok(city.includes('EMAJuniorStudio44Renderer.create(i.character)'), 'city preview must render the Studio 4.4 model');
 assert.ok(city.includes('portrait(H.profile.character)'), 'HUD portrait must use the saved Studio appearance');
 assert.ok(city.includes('portrait(u.profile.character)'), 'social player portraits must use the saved Studio appearance');
-assert.ok(city.includes('window.__emaJuniorCharacterReady=!!g()?.profile?.character'), 'first-entry gate must derive from the server profile');
+assert.ok(city.includes('let playerProfile=g()?.profile;window.__emaJuniorCharacterReady=!!playerProfile&&(!!playerProfile.character||playerProfile.onboardingRequired!==true)'), 'existing profiles without the new-player marker must bypass first-entry onboarding, while a missing profile stays gated');
+const shared = fs.readFileSync('supabase/functions/junior-city-v4-api/shared/city.js', 'utf8');
+assert.ok(shared.includes('onboardingRequired: true'), 'only newly created residents must receive the first-entry marker');
+const api = fs.readFileSync('supabase/functions/junior-city-v4-api/index.ts', 'utf8');
+assert.ok(api.includes('if (p.character) delete p.onboardingRequired;'), 'successful character save must permanently clear the new-player marker');
 assert.ok(city.includes('if(!window.__emaJuniorCharacterReady&&H!=="avatar")H="avatar"'), 'navigation must stay gated until character save');
 assert.ok(city.includes('if(!window.__emaJuniorCharacterReady){pn('), 'the avatar dialog cannot be dismissed before save');
 assert.ok(city.includes('!window.__emaJuniorCharacterReady?J("avatar")'), 'new players must be sent to character creation on first entry');
