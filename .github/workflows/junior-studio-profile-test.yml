@@ -1,0 +1,27 @@
+name: Junior Studio Profile Tests
+on:
+  pull_request:
+    paths:
+      - 'supabase/functions/junior-city-v4-api/shared/city.js'
+      - 'supabase/functions/junior-city-v4-api/server/rules.mjs'
+      - 'tests/studio-profile.test.mjs'
+      - '.github/workflows/junior-studio-profile-test.yml'
+  push:
+    branches:
+      - feature/junior-studio44-free-profile-foundation
+    paths:
+      - 'supabase/functions/junior-city-v4-api/shared/city.js'
+      - 'supabase/functions/junior-city-v4-api/server/rules.mjs'
+      - 'tests/studio-profile.test.mjs'
+      - '.github/workflows/junior-studio-profile-test.yml'
+permissions:
+  contents: read
+jobs:
+  profile-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/studio-profile.test.mjs
