@@ -44,6 +44,7 @@ export function palm(b, x, z, h, v = 0) {
           [t[0] + dz * w1, t[1] - 0.15, t[2] - dx * w1],
         );
       }
+    b.bar(pt[0], pt[4], 0.018, tint(tone, 1.28), 5, 0.011);
   }
   b.at();
   b.surface = previous;
