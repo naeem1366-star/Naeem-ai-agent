@@ -48,4 +48,10 @@ assert.ok(city.includes('if(!window.__emaJuniorCharacterReady){pn('), 'the avata
 assert.ok(city.includes('!window.__emaJuniorCharacterReady?J("avatar")'), 'new players must be sent to character creation on first entry');
 const page = fs.readFileSync('website/city/world/index.html', 'utf8');
 assert.ok(page.includes('studio44/renderer.js?v=1'), 'Studio 4.4 renderer bundle must load before the city runtime');
+const rendererPath = 'website/city/world/studio44/renderer.js';
+const renderer = fs.readFileSync(rendererPath, 'utf8');
+assert.ok(renderer.includes('EMAJuniorStudio44Renderer'), 'compiled Studio 4.4 renderer bundle must exist');
+assert.ok(renderer.includes('WebGLRenderer'), 'compiled Studio 4.4 bundle must include WebGL renderer');
+assert.ok(html.indexOf('studio44/renderer.js') < html.indexOf('city-v51.js'),
+  'renderer must load before the city runtime');
 console.log('Studio 4.4 avatar modal integration markers: PASS');
