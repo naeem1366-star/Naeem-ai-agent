@@ -19,21 +19,36 @@ vec3 reflectWorld(vec3 rd,vec3 p){
  return upper+vec3(1.,.82,.56)*pow(light,80.)*1.55*uDay;
 }`;
 // Existing vertex colours encode window glass, lamps, and road strips. Keep one draw per prop.
+// One shared physically-based material drives merged buildings, streets, props and foliage.
 export function enrich(){
  material.onBeforeCompile=s=>{
   Object.assign(s.uniforms,climate);
-  s.vertexShader=`attribute float sway;uniform float uTime,uGust; varying vec3 vStreet; varying float vFinish;\n`+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  s.vertexShader=`attribute float sway;attribute float surfaceId;uniform float uTime,uGust; varying vec3 vStreet; varying float vFinish; varying float vSurface;\n`+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    vec3 q=(modelMatrix*vec4(position,1.)).xyz;
    float canopy=step(1.6,position.y)*sway;
    float blade=step(.05,position.y)*step(position.y,.42)*sway;
    transformed.x+=(canopy*min(.14,position.y*.019)+blade*.064)*uGust*(sin(uTime*1.8+q.x*.45+q.z*.6)+.37*sin(uTime*3.6+q.z*.62));
    vStreet=q;
+   vSurface=surfaceId;
    vFinish=0.;
    if(distance(color,vec3(.02122,.09084,.18782))<.002||distance(color,vec3(.03955,.25818,.45641))<.002)vFinish=1.;
    if(distance(color,vec3(.0185,.03434,.0648))<.002)vFinish=2.;
    if(distance(color,vec3(1.,.571,.10224))<.003)vFinish=3.;
    if(distance(color,vec3(.14126,.16827,.2462))<.002&&q.y<-.17)vFinish=4.;`);
-  s.fragmentShader=env+`varying vec3 vStreet; varying float vFinish;\n`+s.fragmentShader.replace('#include <opaque_fragment>',`
+  s.fragmentShader=env+`varying vec3 vStreet; varying float vFinish; varying float vSurface;\n`+s.fragmentShader
+   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+   float micro = fract(sin(dot(floor(vStreet.xz*3.7),vec2(127.1,311.7)))*43758.5453);
+   if(vSurface>3.5&&vSurface<4.5) roughnessFactor=clamp(roughnessFactor+.12+micro*.12,.72,1.);
+   else if(vSurface>4.5) roughnessFactor=clamp(roughnessFactor-.48,.16,.42);
+   else if(vSurface>2.5&&vSurface<3.5) roughnessFactor=clamp(roughnessFactor-.22,.2,.52);
+   else if(vFinish>0.5&&vFinish<2.5) roughnessFactor=clamp(roughnessFactor-.24,.16,.4);
+   else roughnessFactor=clamp(roughnessFactor+(micro-.5)*.09,.22,.96);`)
+   .replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
+   if(vSurface>4.5) metalnessFactor=max(metalnessFactor,.62);
+   else if(vSurface>2.5&&vSurface<3.5) metalnessFactor=max(metalnessFactor,.18);
+   else if(vFinish>0.5&&vFinish<1.5) metalnessFactor=max(metalnessFactor,.12);
+   else metalnessFactor=min(metalnessFactor,.16);`)
+   .replace('#include <opaque_fragment>',`
    if(vFinish>.5){
     vec3 N=inverseTransformDirection(normal,viewMatrix);
     vec3 V=normalize(cameraPosition-vStreet);
