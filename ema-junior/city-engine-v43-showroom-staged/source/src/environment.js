@@ -27,7 +27,7 @@ function relief(x, z) {
   const erosion = Math.pow(1 - Math.abs(fbm(px * 3.8, pz * 3.8) * 2 - 1), 5);
   return clamp(9 + broad * 25 + ridge * 48 - erosion * 8 + fbm(px * 5.2, pz * 5.2) * 3, 5, 92);
 }
-function rockTexture() {
+function rockTexture(srgb = true) {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 256;
   const ctx = canvas.getContext('2d'), img = ctx.createImageData(256, 256), rnd = random(71291);
   for (let i = 0; i < img.data.length; i += 4) {
@@ -42,7 +42,7 @@ function rockTexture() {
     ctx.lineTo(x + rnd() * 38 - 19, y + rnd() * 38 - 19); ctx.stroke();
   }
   const tex = new T.CanvasTexture(canvas); tex.wrapS = tex.wrapT = T.RepeatWrapping;
-  tex.repeat.set(10, 4); tex.colorSpace = T.SRGBColorSpace; return tex;
+  tex.repeat.set(10, 4); tex.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; return tex;
 }
 function mountainRing(parent) {
   const segments = 192, rings = 42, positions = [], colors = [], uvs = [], indices = [];
@@ -67,7 +67,7 @@ function mountainRing(parent) {
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   geo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2)); geo.setIndex(indices); geo.computeVertexNormals();
-  const material = new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: rockTexture(), roughness: 0.94, metalness: 0.035, bumpMap: rockTexture(), bumpScale: 0.12, flatShading: true });
+  const material = new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: rockTexture(), roughness: 0.94, metalness: 0.035, bumpMap: rockTexture(false), bumpScale: 0.12, flatShading: true });
   const mesh = new T.Mesh(geo, material); mesh.receiveShadow = true; mesh.frustumCulled = false; parent.add(mesh);
   const metal = new T.MeshStandardMaterial({ color: 0x858d91, metalness: 0.78, roughness: 0.58 });
   const rnd = random(4421);
