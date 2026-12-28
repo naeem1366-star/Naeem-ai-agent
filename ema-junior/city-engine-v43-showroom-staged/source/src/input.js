@@ -78,7 +78,7 @@ export function prefs() {
     // One-time safety migration: 4.6 previously persisted its automatic default as high.
     if (localStorage.getItem('ima.graphics.safe-default.46') !== '1') {
       if (a?.render === 'high') a.render = 'auto';
-      localStorage.setItem('ima.graphics.safe-default.46', '1');
+      localStorage.setItem?.('ima.graphics.safe-default.46', '1');
     }
     for (let k in p)
       if (
