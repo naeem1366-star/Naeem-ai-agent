@@ -5448,3 +5448,38 @@ THE SOFTWARE.
 
 /* Richer city palette and subtle architectural contrast. */
 #studio { --city-accent: #d7b875; }
+
+
+/* Final desktop HUD anchor: keep the city toolbar at the top, never mid-scene. */
+@media (min-width: 691px) and (min-height: 701px) {
+  #studio > .rail {
+    position: absolute !important;
+    top: 86px !important;
+    bottom: auto !important;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: max-content !important;
+    max-width: calc(100vw - 32px) !important;
+    max-height: 62px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    padding: 5px 8px !important;
+    gap: 4px !important;
+    z-index: 8 !important;
+    scrollbar-width: none !important;
+  }
+  #studio > .rail::-webkit-scrollbar { display: none !important; }
+  #studio > .rail .railBtn {
+    flex: 0 0 58px !important;
+    width: 58px !important;
+    min-width: 58px !important;
+    height: 50px !important;
+    min-height: 50px !important;
+    font-size: 10px !important;
+  }
+}
