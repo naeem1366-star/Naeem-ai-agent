@@ -9,6 +9,9 @@ if (!html.includes('id="characterTab"') || !html.includes('data-open="avatar"'))
 if (!html.includes('data-open="friends"') || !html.includes('data-open="talk"')) {
   throw new Error('Existing citizen/chat shortcuts must be preserved');
 }
+if (!html.includes('id="academyTab"') || !html.includes('id="classroomTab"')) {
+  throw new Error('Existing research/school shortcuts must be preserved');
+}
 if (html.includes('data-open="map" class="railBtn"')) {
   throw new Error('Redundant map rail shortcut remains');
 }
