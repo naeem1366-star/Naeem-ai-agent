@@ -37,13 +37,16 @@ jobs:
           const source = fs.readFileSync('website/city/world/city-v51.js', 'utf8');
           try { new vm.Script(source, { filename: 'city-v51.js' }); }
           catch (error) {
-            const match = String(error.stack || error).match(/city-v51\.js:(\d+):(\d+)/);
-            if (match) {
-              const line = Number(match[1]), column = Number(match[2]);
-              const excerpt = source.split(/\r?\n/)[line - 1] || '';
-              console.error(error.name + ': ' + error.message + ' at line ' + line + ', column ' + column);
-              console.error(excerpt.slice(Math.max(0, column - 180), column + 180));
-            } else console.error(error.stack || error);
+            const stack = String(error.stack || error);
+            const match = stack.match(/city-v51\\.js:(\\d+)(?::(\\d+))?/);
+            const stackLines = stack.split('\\n');
+            const caretLine = stackLines.find((line, index) => index > 0 && /^\\s*\\^/.test(line));
+            const line = match ? Number(match[1]) : 0;
+            const column = match && match[2] ? Number(match[2]) : caretLine ? caretLine.indexOf('^') : 0;
+            const excerpt = line ? (source.split(/\\r?\\n/)[line - 1] || '') : '';
+            console.error(error.name + ': ' + error.message + (line ? ' at line ' + line + ', column ' + column : ''));
+            if (excerpt) console.error(excerpt.slice(Math.max(0, column - 180), column + 180));
+            else console.error(stack.split('\\n').slice(0, 2).join('\\n').slice(0, 1000));
             process.exit(1);
           }
           NODE
