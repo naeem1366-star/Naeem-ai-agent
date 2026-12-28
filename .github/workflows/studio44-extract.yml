@@ -1,3 +1,4 @@
+# Temporary one-shot extraction helper for the Studio 4.4 integration.
 name: Extract Studio 4.4 package
 on:
   push:
