@@ -70,7 +70,7 @@ export class Sculpt {
   }
   box(x, y, z, w, h, d, color, ...r) {
     return this.part(
-      get('box', () => new T.BoxGeometry()),
+      get('box', () => new RoundedBoxGeometry(1, 1, 1, 1, 0.028)),
       x,
       y,
       z,
