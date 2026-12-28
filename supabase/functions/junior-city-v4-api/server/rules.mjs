@@ -45,7 +45,7 @@ export function looks(current, update) {
   for (const k of Object.keys(update)) {
     if (k === 'alias') {
       const value = String(update[k] ?? '').normalize('NFC').trim();
-      check([...value].length >= 2 && [...value].length <= 18 && /^[\\p{L}\\p{M}][\\p{L}\\p{M}\\s‌-]*$/u.test(value), 'نام شخصیت باید ۲ تا ۱۸ حرف باشد.', 400);
+      check([...value].length >= 2 && [...value].length <= 18 && /^[\p{L}\p{M}][\p{L}\p{M}\s‌-]*$/u.test(value), 'نام شخصیت باید ۲ تا ۱۸ حرف باشد.', 400);
       update[k] = value;
     } else if (k === 'character') {
       check(update[k] === null || validStudioCharacter(update[k]), 'تنظیمات شخصیت معتبر نیست.', 400);
