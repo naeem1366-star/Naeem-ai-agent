@@ -49,7 +49,7 @@ if (!js.includes('..._h.map(b=>[b.x+":"+b.z,b.id])') ||
 
 // Read the actual service catalog embedded in the production city bundle.
 // This deliberately avoids fabricated fixture coordinates.
-const match = js.match(/var Ii=(\\[\\[.*?\\]\\])\\.map\\(\\(\\[s,e,t,n,i,r,o,a,l,c,h\\],u\\)=>/s);
+const match = js.match(/var Ii=(\[\[.*?\]\])\.map\(\(\[s,e,t,n,i,r,o,a,l,c,h\],u\)=>/s);
 if (!match) throw new Error('Could not read the real city service catalog');
 const rawServices = vm.runInNewContext(match[1]);
 const services = rawServices.map(([key, label], index) => ({
