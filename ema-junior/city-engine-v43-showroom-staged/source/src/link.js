@@ -1,4 +1,5 @@
 // No session data is written into a URL, page markup or the public city state.
+const CITY_API = 'https://slfvjrekgomgilbbiyed.supabase.co/functions/v1/junior-city-v4-api/v1/';
 export async function connect() {
   const fragment = new URLSearchParams(location.hash.slice(1)),
     ticket = fragment.get('ticket');
@@ -14,7 +15,7 @@ export async function connect() {
     return c.signal;
   };
   async function call(path, body = {}, signal) {
-    const res = await fetch('/v1/' + path, {
+    const res = await fetch(CITY_API + path, {
       method: 'POST',
       cache: 'no-store',
       redirect: 'error',
