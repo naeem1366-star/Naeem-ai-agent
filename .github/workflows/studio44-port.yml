@@ -48,6 +48,11 @@ jobs:
           npm init -y >/dev/null
           npm install --no-save three@0.171.0 ktx-parse@1.0.0 meshoptimizer@0.23.0 esbuild@0.25.0
           npx esbuild website/city/world/studio44/entry.js --bundle --format=iife --global-name=EMA44Studio --platform=browser --target=es2022 --outfile=website/city/world/studio44/studio44.js
+      - name: Browser smoke test for editor, controls and save
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          node tests/studio44-smoke.mjs
       - name: Add responsive Studio 4.4 styling
         run: |
           cat >> website/city/world/studio44/studio44.css <<'CSS'
