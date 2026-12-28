@@ -29,7 +29,7 @@ export function skyline(scene) {
       },
       vertexShader:
         'varying vec3 v; void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-      fragmentShader: `uniform vec3 zen, line,sunDir;varying vec3 v;void main(){vec3 rd=normalize(v);float y=rd.y;float horizon=exp(-abs(y)*8.5);float mie=pow(max(0.,dot(rd,normalize(sunDir))),7.);float rayleigh=.55+.45*pow(max(0.,1.-abs(y)),2.);vec3 c=mix(line,zen,smoothstep(-.17,.49,y));vec3 scatter=mix(vec3(.20,.42,.78),vec3(1.,.47,.24),clamp(1.-sunDir.y,0.,1.)*.82);c=mix(c,scatter,horizon*.48);c+=scatter*(mie*.72+horizon*.14)*rayleigh;float disc=pow(max(0.,dot(rd,normalize(sunDir))),420.);c+=vec3(1.,.78,.52)*disc*1.8;gl_FragColor=vec4(c,1.);
+      fragmentShader: `uniform vec3 zen, line,sunDir;varying vec3 v;void main(){vec3 rd=normalize(v);float y=rd.y;float horizon=exp(-abs(y)*8.5);float mie=pow(max(0.,dot(rd,normalize(sunDir))),7.);float shafts=pow(max(0.,dot(rd,normalize(sunDir))),28.)*smoothstep(-.04,.34,y);float rayleigh=.55+.45*pow(max(0.,1.-abs(y)),2.);vec3 c=mix(line,zen,smoothstep(-.17,.49,y));vec3 scatter=mix(vec3(.20,.42,.78),vec3(1.,.47,.24),clamp(1.-sunDir.y,0.,1.)*.82);c=mix(c,scatter,horizon*.48);c+=scatter*(mie*.72+horizon*.14)*rayleigh;c+=scatter*shafts*.075;float disc=pow(max(0.,dot(rd,normalize(sunDir))),420.);c+=vec3(1.,.78,.52)*disc*1.8;gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  }`,
     }),
