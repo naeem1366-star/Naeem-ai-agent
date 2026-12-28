@@ -95,9 +95,7 @@ export function enrich() {
         )
         .replace(
           '#include <opaque_fragment>',
-          `float puddleNoise=imaNoise(vStreet.xz*.34)*.68+imaNoise(vStreet.xz*1.17)*.32;
-           float puddle=uWet*smoothstep(.57,.82,puddleNoise)*step(3.5,vFinish);
-           if(vFinish>.5){
+          `if(vFinish>.5){
              vec3 N=inverseTransformDirection(normal,viewMatrix);
              vec3 V=normalize(cameraPosition-vStreet);
              vec3 reflected=reflect(-V,N);
@@ -110,7 +108,9 @@ export function enrich() {
              }else if(vFinish<3.5){outgoingLight+=vec3(1.,.7,.28)*(1.-uDay)*1.6;}
              else {
                float wet=uWet*(.16+.2*imaNoise(vStreet.xz*.7));
-               vec3 reflection=reflectWorld(reflected,vStreet);
+               float ripple=sin(length(vStreet.xz-uFoot.xz)*15.-uTime*5.8)*exp(-length(vStreet.xz-uFoot.xz)*.34)*uWet;
+               vec3 rippleN=normalize(N+vec3(ripple*.028,0.,ripple*.021));
+               vec3 reflection=reflectWorld(reflect(-V,rippleN),vStreet);
                outgoingLight=mix(outgoingLight,reflection,puddle*(.18+.68*f)+wet*(.06+.22*f));
                float grit=imaNoise(vStreet.xz*12.);
                outgoingLight*=.97+grit*.035;
