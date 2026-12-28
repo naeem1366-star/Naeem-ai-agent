@@ -18,7 +18,8 @@ if (html.includes('data-open="map" class="railBtn"')) {
 if (!js.includes('برای تعامل، به یک ساختمان یا وسیله نزدیک‌تر شو.')) {
   throw new Error('Safe interaction fallback is missing');
 }
-if (!js.includes('cameraFollow:{free:"چرخش آزاد",follow:"چرخش همراه جوی‌استیک"}') ||
+if (!js.includes('cameraFollow:"follow"') ||
+    !js.includes('cameraFollow:{free:"چرخش آزاد",follow:"چرخش همراه جوی‌استیک"}') ||
     !js.includes('o("layout","چیدمان"),o("cameraFollow","چرخش دوربین")') ||
     !js.includes('s.prefs.cameraFollow==="follow"&&!o.car')) {
   throw new Error('Independent joystick camera-follow setting is missing');
