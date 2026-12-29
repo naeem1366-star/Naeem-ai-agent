@@ -24,7 +24,7 @@ assert.ok(html.indexOf('studio44/catalog.js') < html.indexOf('city-v51.js'),
 console.log('Studio 4.4 catalogue: 165/165 free items, 34 face morphs, 8 body measurements. PASS');
 
 const city = fs.readFileSync('website/city/world/city-v51.js', 'utf8');
-assert.ok(city.includes('studioRenderer=window.EMAJuniorStudio44Renderer;if(!studio||studio.items?.length!==165||!studioRenderer?.create)'), 'missing Studio 4.4 fail-closed guard; legacy editor must never be shown as fallback');
+assert.ok(city.includes('studioReady=window.EMAJuniorStudio44,studioRenderer=window.EMAJuniorStudio44Renderer;if(!studioReady||studioReady.items?.length!==165||!studioRenderer?.create)'), 'missing Studio 4.4 fail-closed guard; legacy editor must never be shown as fallback');
 assert.ok(city.includes('return m(),()=>{Zt(f),Aa.renderLists.dispose()}'), 'the duplicate legacy sticky save action must be removed; only the final wizard step may save');
 for (const marker of [
   'studio44-editor',
