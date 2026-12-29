@@ -52,7 +52,7 @@ assert.ok(city.includes('if(!window.__emaJuniorCharacterReady&&!["avatar","name"
 assert.ok(city.includes('if(!window.__emaJuniorCharacterReady){pn('), 'the avatar dialog cannot be dismissed before save');
 assert.ok(city.includes('(!n.identity?.firstName||!n.identity?.lastName)?(window.__imaNamePrompt=true,J("name")):!window.__emaJuniorCharacterReady?J("avatar")'), 'new players must enter name first, then character creation');
 assert.ok(city.includes('stageOne.append(aliasLabel)')&&city.includes('stepOneNext'), 'character creator must begin with a name-only step and a working next button');
-assert.ok(city.includes('studio44-page-nav')&&city.includes('ذخیره و پایان ✓'), 'character creator must provide previous, next and save navigation');
+assert.ok(city.includes('studio44-page-nav')&&city.includes('ذخیره و ورود به شهر ✓'), 'character creator must provide previous, next and save navigation');
 assert.ok(city.includes('رد کردن آموزش')&&city.includes('دیگر این آموزش را نمایش نده')&&city.includes('J("tutorial")')&&city.includes('ema.junior.city.tutorial.v1'), 'new-player city tour must be optional, skippable, and dismissible permanently');
 const page = fs.readFileSync('website/city/world/index.html', 'utf8');
 assert.ok(page.includes('studio44/renderer.js?v=1'), 'Studio 4.4 renderer bundle must load before the city runtime');
@@ -62,6 +62,6 @@ assert.ok(renderer.includes('EMAJuniorStudio44Renderer'), 'compiled Studio 4.4 r
 assert.ok(renderer.includes('WebGLRenderer'), 'compiled Studio 4.4 bundle must include WebGL renderer');
 assert.ok(html.indexOf('studio44/renderer.js') < html.indexOf('city-v51.js'),
   'renderer must load before the city runtime');
-assert.ok(city.includes('distance=focus==="face"?1.95:focus==="feet"?2.05:(w>z?3.55:3.85)'), 'preview camera must compute dimensions before zoom and frame the full character');
+assert.ok(city.includes('distance=focus==="face"?1.82:focus==="feet"?1.92:(w>z?3.18:3.55)'), 'preview camera must compute dimensions before zoom and frame the full character');
 for (const label of ['تغییر چهره','تغییر مو','تغییر لباس','تغییر کفش','تغییر اکسسوری','تغییر اندام','تغییر رنگ']) assert.ok(city.includes(label), 'missing visual category label: '+label);
 console.log('Studio 4.4 avatar modal integration markers: PASS');
