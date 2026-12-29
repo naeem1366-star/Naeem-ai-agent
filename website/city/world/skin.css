@@ -5661,3 +5661,67 @@ dialog[data-id='avatar'] #saveAvatar {
     width: 30px;
   }
 }
+
+
+/* EMA Junior avatar studio: true full-screen responsive workspace */
+dialog[data-id='avatar']{
+  position:fixed!important;inset:0!important;
+  width:100vw!important;height:100dvh!important;max-width:none!important;max-height:100dvh!important;
+  margin:0!important;padding:54px 12px 12px!important;border:0!important;border-radius:0!important;
+  overflow:hidden!important;box-sizing:border-box!important;background:linear-gradient(145deg,#101a2b 0%,#172842 55%,#111b30 100%)!important;
+}
+dialog[data-id='avatar']::backdrop{background:rgba(3,8,18,.94)}
+dialog[data-id='avatar'] #content{height:100%;max-height:100%;min-height:0;overflow:hidden}
+dialog[data-id='avatar'] .avatarBox{
+  direction:rtl;display:grid!important;grid-template-columns:minmax(0,1.08fr) minmax(300px,.92fr)!important;
+  gap:14px!important;height:100%;min-height:0;align-items:stretch!important;
+}
+dialog[data-id='avatar'] .previewBox{
+  position:relative!important;top:auto!important;min-height:0;height:100%;
+  display:flex;flex-direction:column;align-items:stretch;justify-content:center;
+  border:1px solid rgba(135,184,255,.25);border-radius:22px;
+  background:radial-gradient(ellipse at 50% 34%,rgba(81,132,194,.24),rgba(8,16,30,.96) 74%);
+  overflow:hidden;
+}
+dialog[data-id='avatar'] .previewBox canvas{
+  display:block!important;width:100%!important;height:calc(100% - 58px)!important;
+  max-width:none!important;object-fit:contain;touch-action:pan-y;
+}
+dialog[data-id='avatar'] .previewBox small{padding:9px;text-align:center;color:#b9d5f7}
+dialog[data-id='avatar'] .avatarBox>div:nth-child(2){
+  min-width:0;max-height:none!important;height:100%;overflow-y:auto!important;
+  overscroll-behavior:contain;padding:4px 5px 16px;scrollbar-width:thin;
+}
+dialog[data-id='avatar'] .studio44-editor{margin:0;padding:12px;border-radius:18px;background:rgba(13,25,43,.9)}
+dialog[data-id='avatar'] .studio44-editor>summary,
+dialog[data-id='avatar'] .studio44-group>summary{
+  padding:12px 13px;border-radius:12px;background:rgba(72,113,166,.18);
+  color:#e7f2ff;font-size:14px;font-weight:800;
+}
+dialog[data-id='avatar'] .studio44-group{margin:8px 0;padding:10px;border:1px solid rgba(125,170,220,.2);border-radius:14px}
+dialog[data-id='avatar'] .studio44-editor select{
+  min-height:44px;border-radius:12px;border:1px solid #456486;background:#14253a;color:#f4f8ff;font-size:14px;
+}
+dialog[data-id='avatar'] .studio44-range{margin:10px 2px;font-size:13px}
+dialog[data-id='avatar'] .studio44-range input{min-height:25px;accent-color:#69bdff}
+dialog[data-id='avatar'] .charFoot{position:absolute;right:12px;bottom:54px;display:flex;gap:10px;z-index:3}
+dialog[data-id='avatar'] .charFoot button{
+  width:46px;min-height:44px;border-radius:15px;border:1px solid rgba(150,205,255,.45);
+  background:linear-gradient(145deg,#294b70,#172d49);color:#fff;font-size:22px;
+  box-shadow:0 6px 18px rgba(0,0,0,.32)
+}
+dialog[data-id='avatar'] .sticky{position:sticky;bottom:0;padding:10px 0 max(12px,env(safe-area-inset-bottom));background:linear-gradient(0deg,#101d30 82%,transparent)}
+dialog[data-id='avatar'] #saveAvatar{min-height:48px;border-radius:14px;font-size:15px;font-weight:800}
+@media (orientation:portrait){
+ dialog[data-id='avatar']{padding:48px 9px 9px!important}
+ dialog[data-id='avatar'] .avatarBox{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,54dvh) minmax(0,1fr)!important;gap:8px!important}
+ dialog[data-id='avatar'] .previewBox canvas{height:calc(100% - 42px)!important}
+ dialog[data-id='avatar'] .avatarBox>div:nth-child(2){height:100%;max-height:none!important}
+ dialog[data-id='avatar'] .charFoot{bottom:42px}
+}
+@media (orientation:landscape) and (max-height:650px){
+ dialog[data-id='avatar']{padding:42px 10px 8px!important}
+ dialog[data-id='avatar'] .avatarBox{grid-template-columns:minmax(0,1.12fr) minmax(270px,.88fr)!important;gap:10px!important}
+ dialog[data-id='avatar'] .studio44-group{padding:8px;margin:6px 0}
+ dialog[data-id='avatar'] .studio44-editor select{min-height:38px}
+}
