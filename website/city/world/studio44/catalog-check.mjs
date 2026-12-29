@@ -47,9 +47,12 @@ const shared = fs.readFileSync('supabase/functions/junior-city-v4-api/shared/cit
 assert.ok(shared.includes('onboardingRequired: true'), 'only newly created residents must receive the first-entry marker');
 const api = fs.readFileSync('supabase/functions/junior-city-v4-api/index.ts', 'utf8');
 assert.ok(api.includes('if (p.character) delete p.onboardingRequired;'), 'successful character save must permanently clear the new-player marker');
-assert.ok(city.includes('if(!window.__emaJuniorCharacterReady&&H!=="avatar")H="avatar"'), 'navigation must stay gated until character save');
+assert.ok(city.includes('if(!window.__emaJuniorCharacterReady&&!["avatar","name"].includes(H))H=n.identity?.firstName&&n.identity?.lastName?"avatar":"name"'), 'new players may enter name and avatar setup only until character save');
 assert.ok(city.includes('if(!window.__emaJuniorCharacterReady){pn('), 'the avatar dialog cannot be dismissed before save');
-assert.ok(city.includes('!window.__emaJuniorCharacterReady?J("avatar")'), 'new players must be sent to character creation on first entry');
+assert.ok(city.includes('(!n.identity?.firstName||!n.identity?.lastName)?(window.__imaNamePrompt=true,J("name")):!window.__emaJuniorCharacterReady?J("avatar")'), 'new players must enter name first, then character creation');
+assert.ok(city.includes('stageOne.append(aliasLabel)')&&city.includes('stepOneNext'), 'character creator must begin with a name-only step and a working next button');
+assert.ok(city.includes('studio44-page-nav')&&city.includes('ذخیره و پایان ✓'), 'character creator must provide previous, next and save navigation');
+assert.ok(city.includes('رد کردن آموزش و ورود به شهر')&&city.includes('J("life","guide")'), 'new-player tutorial must be optional and skippable');
 const page = fs.readFileSync('website/city/world/index.html', 'utf8');
 assert.ok(page.includes('studio44/renderer.js?v=1'), 'Studio 4.4 renderer bundle must load before the city runtime');
 const rendererPath = 'website/city/world/studio44/renderer.js';
