@@ -63,6 +63,6 @@ assert.ok(renderer.includes('EMAJuniorStudio44Renderer'), 'compiled Studio 4.4 r
 assert.ok(renderer.includes('WebGLRenderer'), 'compiled Studio 4.4 bundle must include WebGL renderer');
 assert.ok(html.indexOf('studio44/renderer.js') < html.indexOf('city-v51.js'),
   'renderer must load before the city runtime');
-assert.ok(city.includes('distance=focus==="face"?1.82:focus==="feet"?1.92:(w>z?3.18:3.55)'), 'preview camera must compute dimensions before zoom and frame the full character');
+assert.ok(city.includes('distance=focus==="face"?1.65:focus==="feet"?1.78:(w>z?2.85:3.15)'), 'preview camera must compute dimensions before zoom and frame the full character');
 for (const label of ['تغییر چهره','تغییر مو','تغییر لباس','تغییر کفش','تغییر اکسسوری','تغییر اندام','تغییر رنگ']) assert.ok(city.includes(label), 'missing visual category label: '+label);
 console.log('Studio 4.4 avatar modal integration markers: PASS');
