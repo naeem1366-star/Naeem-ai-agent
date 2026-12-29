@@ -5756,3 +5756,60 @@ dialog[data-id='avatar'] .charFoot{bottom:48px;left:12px;right:auto}
  dialog[data-id='avatar'] .studio44-tab span{font-size:18px}
  dialog[data-id='avatar'] .studio44-page{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Compact two-stage character creator */
+dialog[data-id='avatar']{max-width:min(98vw,1040px)!important;max-height:100dvh!important;padding:0 10px 8px!important;overflow:hidden}
+dialog[data-id='avatar'] .popTop{height:42px;min-height:42px;padding:3px 4px;margin:0 0 6px;align-items:center}
+dialog[data-id='avatar'] .popTop h1,dialog[data-id='avatar'] .popTop h2,dialog[data-id='avatar'] .popTop h3,dialog[data-id='avatar'] .popTop strong{font-size:15px!important;line-height:1.2;margin:0}
+dialog[data-id='avatar'] .popTop button{width:32px;height:32px;min-height:32px}
+dialog[data-id='avatar'] .avatarBox{height:calc(100dvh - 60px);min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)!important;gap:8px!important;align-items:stretch}
+dialog[data-id='avatar'] .previewBox{position:relative;top:auto;height:100%;min-height:0;max-height:100%;border-radius:15px}
+dialog[data-id='avatar'] .previewBox canvas{height:calc(100% - 34px)!important;max-height:100%;width:100%;object-fit:contain}
+dialog[data-id='avatar'] .previewBox small{font-size:10px;margin:3px 0}
+dialog[data-id='avatar'] .charFoot{bottom:38px;left:8px;right:auto;margin:0}
+dialog[data-id='avatar'] .charFoot button{width:32px;height:32px;font-size:17px}
+dialog[data-id='avatar'] .avatarBox>div:nth-child(2){height:100%;min-height:0;overflow:hidden}
+dialog[data-id='avatar'] .studio44-wizard{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;gap:6px}
+dialog[data-id='avatar'] .studio44-stage{display:flex;flex-direction:column;min-height:0;height:100%;overflow:hidden;gap:7px}
+dialog[data-id='avatar'] .studio44-stage[hidden]{display:none!important}
+dialog[data-id='avatar'] .studio44-stage-label{font-size:12px;font-weight:800;padding:6px 9px;border-radius:9px;background:#1c3551;color:#dcecff;flex:none}
+dialog[data-id='avatar'] .studio44-stage-one>.tiles{overflow-y:auto;min-height:0;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0}
+dialog[data-id='avatar'] .studio44-stage-one>.tiles button img{height:48px;object-fit:contain}
+dialog[data-id='avatar'] .studio44-stage-one>.fields{overflow-y:auto;min-height:0;margin:0;gap:6px;padding:2px}
+dialog[data-id='avatar'] .studio44-stage-one .field{font-size:11px}
+dialog[data-id='avatar'] .studio44-stage-one select,dialog[data-id='avatar'] .studio44-stage-one input{font-size:12px;padding:6px;min-height:34px}
+dialog[data-id='avatar'] .studio44-next,dialog[data-id='avatar'] .studio44-prev{min-height:38px;padding:7px 12px;border-radius:11px;font-size:12px;font-weight:800;margin:0;flex:none}
+dialog[data-id='avatar'] .studio44-editor{display:flex;flex-direction:column;min-height:0;height:100%;gap:6px;overflow:hidden}
+dialog[data-id='avatar'] .studio44-editor>.info{display:none}
+dialog[data-id='avatar'] .studio44-tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;flex:none}
+dialog[data-id='avatar'] .studio44-tab{min-width:0;min-height:40px;padding:3px 1px;display:flex;flex-direction:column;gap:1px;justify-content:center;border:1px solid rgba(135,184,255,.2);border-radius:9px;background:#1a2c43;color:#c8d9ef}
+dialog[data-id='avatar'] .studio44-tab span{font-size:16px;line-height:1.05}
+dialog[data-id='avatar'] .studio44-tab small{font-size:8px;line-height:1.1;color:inherit}
+dialog[data-id='avatar'] .studio44-tab.active{background:linear-gradient(145deg,#6545e3,#4779dc);border-color:#a9c7ff;color:#fff}
+dialog[data-id='avatar'] .studio44-pages{min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;padding:1px 2px 4px;scrollbar-width:thin}
+dialog[data-id='avatar'] .studio44-page{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:3px 1px}
+dialog[data-id='avatar'] .studio44-page[hidden]{display:none!important}
+dialog[data-id='avatar'] .studio44-page .field,dialog[data-id='avatar'] .studio44-page .studio44-range{min-width:0;padding:6px;border:1px solid rgba(125,170,220,.2);border-radius:9px;background:#172b42;color:#e8f2ff;font-size:11px}
+dialog[data-id='avatar'] .studio44-page .studio44-range input{width:100%;height:26px;accent-color:#79c5ff}
+dialog[data-id='avatar'] .studio44-page select{width:100%;max-width:100%;min-width:0;min-height:34px;font-size:12px;padding:5px}
+dialog[data-id='avatar'] .studio44-page-nav{display:grid;grid-template-columns:1fr 1fr;gap:7px;flex:none;padding-bottom:max(2px,env(safe-area-inset-bottom))}
+dialog[data-id='avatar'] .studio44-page-nav button:disabled{opacity:.35}
+dialog[data-id='avatar'] .sticky{padding:3px 0 4px;background:#101d30}
+dialog[data-id='avatar'] #saveAvatar{min-height:36px;font-size:12px;margin:0}
+@media (orientation:portrait){
+ dialog[data-id='avatar'] .avatarBox{height:calc(100dvh - 58px);grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,31dvh) minmax(0,1fr)!important;gap:6px!important}
+ dialog[data-id='avatar'] .previewBox{height:31dvh;max-height:31dvh}
+ dialog[data-id='avatar'] .previewBox canvas{height:calc(31dvh - 30px)!important}
+ dialog[data-id='avatar'] .avatarBox>div:nth-child(2){height:100%;min-height:0}
+ dialog[data-id='avatar'] .studio44-stage-one>.tiles{grid-template-columns:repeat(5,minmax(0,1fr))}
+ dialog[data-id='avatar'] .studio44-stage-one>.tiles button img{height:38px}
+ dialog[data-id='avatar'] .studio44-page{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:420px){
+ dialog[data-id='avatar']{padding:0 7px 6px!important}
+ dialog[data-id='avatar'] .studio44-tabs{gap:2px}
+ dialog[data-id='avatar'] .studio44-tab{min-height:36px}
+ dialog[data-id='avatar'] .studio44-tab small{font-size:7px}
+ dialog[data-id='avatar'] .studio44-tab span{font-size:14px}
+ dialog[data-id='avatar'] .studio44-page{grid-template-columns:minmax(0,1fr)}
+}
