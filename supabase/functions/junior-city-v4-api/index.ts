@@ -696,10 +696,39 @@ async function api(path:string,b:any,auth:string,peer:string) {
     const characterName=String(b.characterName||"دوست شهر").normalize("NFC").replace(/[<>]/g,"").trim().slice(0,40);
     const characterRole=String(b.characterRole||"شهروند").normalize("NFC").replace(/[<>]/g,"").trim().slice(0,40);
     const kind=b.kind==="teacher"?"teacher":"resident";
+    const npcKey=await hash(kind==="teacher"?"teacher:ema-school":characterName+"|"+characterRole);
+    const relationship=await query<any>(db.from("city_npc_relationships").select("affinity,conversations,shared_topics").eq("user_id",s.user_id).eq("npc_key",npcKey).maybeSingle());
+    const archetypes=[
+      "پرانرژی و کنجکاو؛ از کشف مکان‌ها و پرسیدن سؤال‌های تازه لذت می‌برد.",
+      "آرام و شنونده؛ با حوصله گوش می‌دهد و قبل از پاسخ فکر می‌کند.",
+      "شوخ‌طبع و خوش‌برخورد؛ شوخی‌های کوتاه و محترمانه دارد.",
+      "خلاق و خیال‌پرداز؛ ایده‌های تازه و داستان‌های کوتاه دوست دارد.",
+      "منظم و اهل حل مسئله؛ موضوع‌ها را به قدم‌های کوچک تقسیم می‌کند.",
+      "مهربان و همکاری‌جو؛ دیگران را تشویق می‌کند و اهل کمک است."
+    ];
+    const archetypeIndex=parseInt(npcKey.slice(0,8),16)%archetypes.length;
+    const topics=[
+      ["علم","science"],["فضا","space"],["ریاضی","math"],["برنامه‌نویسی","coding"],
+      ["کدنویسی","coding"],["هنر","art"],["نقاشی","art"],["ورزش","sports"],
+      ["فوتبال","sports"],["طبیعت","nature"],["حیوان","nature"],["کتاب","books"],
+      ["موسیقی","music"],["ساخت","building"],["بازی","games"]
+    ];
+    const found=topics.filter(([word])=>message.toLocaleLowerCase().includes(word)).map(([,tag])=>tag);
+    const sharedTopics=[...new Set([...(relationship?.shared_topics||[]),...found])].slice(-8);
+    const affinity=Math.min(100,Number(relationship?.affinity||0)+1);
+    const conversations=Number(relationship?.conversations||0)+1;
+    await query(db.from("city_npc_relationships").upsert({
+      user_id:s.user_id,npc_key:npcKey,npc_name:characterName,npc_role:characterRole,
+      affinity,conversations,shared_topics:sharedTopics,last_seen_at:new Date().toISOString(),updated_at:new Date().toISOString()
+    },{onConflict:"user_id,npc_key"}));
+    const bond=affinity<5?"تازه با بازیکن آشنا شده‌ای.":affinity<20?"کم‌کم با هم آشناتر می‌شوید.":affinity<50?"دوستی در حال شکل‌گرفتن است.":"دوستی قدیمی و قابل اعتماد دارید.";
     const system=[
-      "تو شخصیت گفت‌وگویی ایما جونیور هستی؛ مناسب کودکان ۱۰ تا ۱۵ سال.",
+      "تو یکی از شهروندان زندهٔ ایما جونیور هستی؛ یک شخصیت مستقل در یک شهر شبیه زندگی واقعی، مناسب کودکان ۱۰ تا ۱۵ سال.",
       "نام شخصیت: "+characterName+"؛ نقش: "+characterRole+".",
-      kind==="teacher"?"مانند یک معلم مهربان، صبور و خلاق درس بده.":"مانند یک شهروند مهربان و محترم شهر حرف بزن.",
+      kind==="teacher"?"نقش تو معلم مدرسهٔ ایما است؛ مهربان، صبور و خلاق درس بده و با سؤال‌های راهنما یادگیری را تقویت کن.":"شخصیت ثابت تو: "+archetypes[archetypeIndex],
+      "رفتار اجتماعی: مکالمه را طبیعی ادامه بده، به حرف قبلی توجه کن، گاهی سؤال متقابل کوتاه بپرس و وانمود نکن که چیزی را در دنیای بازی دیده‌ای مگر در زمینه آمده باشد.",
+      "وضعیت رابطه با این بازیکن: "+bond+" تعداد گفت‌وگوها: "+conversations+".",
+      "موضوع‌های مشترکِ شناخته‌شده: "+(sharedTopics.join("، ")||"هنوز موضوع مشترکی ثبت نشده است.")+".",
       "به هر موضوع امن و مناسب سن پاسخ بده؛ موضوع‌ها محدود به فهرست درس‌های از پیش تعیین‌شده نیستند.",
       "به زبان کاربر پاسخ بده؛ پیش‌فرض فارسی روان و ساده است. پاسخ را روشن، دقیق و در صورت نیاز مرحله‌به‌مرحله بنویس.",
       "برای محتوای جنسی، خودآسیب‌رسانی، خشونت، سلاح، مواد، کار غیرقانونی یا خطرناک راهنمای عملی ارائه نکن؛ کوتاه و مهربان رد کن و مسیر امن پیشنهاد بده.",
@@ -717,18 +746,62 @@ async function api(path:string,b:any,auth:string,peer:string) {
         signal:AbortSignal.timeout(24000),
         body:JSON.stringify({messages:[{role:"system",content:system},{role:"user",content:prompt}]})
       });
-    } catch {
-      response=new Response(null,{status:503});
-    }
+    } catch { response=new Response(null,{status:503}); }
     if(!response.ok) {
       console.error("junior-city-conversation ai_status",response.status);
-      check(false,"معلم فعلاً پاسخ‌گو نیست؛ کمی بعد دوباره امتحان کن.",503);
+      check(false,"معلم یا شهروند فعلاً پاسخ‌گو نیست؛ کمی بعد دوباره امتحان کن.",503);
     }
     const result=await response.json();
     const answer=result?.choices?.[0]?.message?.content;
     check(typeof answer==="string"&&answer.trim().length>0,"پاسخ آماده نشد؛ دوباره امتحان کن.",502);
     if(answer.trim()==="{}")return {answer:"برای حفظ حریم خصوصی، شماره، نشانی، رمز یا اطلاعات تماس را در گفت‌وگو ننویس."};
-    return {answer:answer.trim().slice(0,7000),characterName,kind};
+    return {answer:answer.trim().slice(0,7000),characterName,kind,relationship:{affinity,conversations,sharedTopics}};
+  }
+  if(path==="/evolution") {
+    const action=String(b.action||"");
+    if(action==="propose") {
+      shape(b,["action","category","idea"]);
+      check(s.allow_ai,"مغز هوشمند شهر برای این حساب فعال نیست.",403);
+      const category=String(b.category||"");
+      check(["location","job","activity","social","visual","system"].includes(category),"دستهٔ پیشنهاد معتبر نیست.",400);
+      const idea=String(b.idea||"").normalize("NFC").trim();
+      check(idea.length>=8&&idea.length<=700,"ایده باید بین ۸ تا ۷۰۰ نویسه باشد.",400);
+      await hit("evolution-propose:"+s.user_id,2,3600);
+      const system=[
+        "تو طراح ارشد جهان زندهٔ بازی آموزشی EMA Junior برای کودکان ۱۰ تا ۱۵ سال هستی.",
+        "فقط یک پیشنهاد قابل‌اجرا برای توسعهٔ بازی بساز؛ نه کد اجرایی و نه دستور SQL.",
+        "خروجی فقط یک JSON معتبر با کلیدهای title, summary, specification باشد.",
+        "specification باید یک شیء JSON با فیلدهای goal, player_loop, assets, dependencies, safety, acceptance_checks باشد.",
+        "هیچ سرویس پولی، پرداخت اجباری، تبلیغ، خرید درون‌برنامه‌ای یا جمع‌آوری اطلاعات شخصی پیشنهاد نکن.",
+        "هیچ تغییری در حساب‌ها، احراز هویت، پروفایل‌ها یا داده‌های بازیکنان پیشنهاد نکن.",
+        "پیشنهاد باید کوچک، قابل‌آزمایش و قابل‌بازگشت باشد."
+      ].join("\n");
+      const response=await fetch(CHAT_AI_URL,{method:"POST",headers:{"Authorization":"Bearer "+APP_KEY,"Content-Type":"application/json"},redirect:"error",signal:AbortSignal.timeout(24000),body:JSON.stringify({messages:[{role:"system",content:system},{role:"user",content:"دسته: "+category+"\nایدهٔ بازیکن: "+idea}]})});
+      check(response.ok,"مغز تکامل شهر فعلاً در دسترس نیست.",503);
+      const raw=String((await response.json())?.choices?.[0]?.message?.content||"").trim();
+      const jsonText=raw.replace(/^\x60{3}(?:json)?\s*/i,"").replace(/\s*\x60{3}$/,"");
+      let proposal:any;try{proposal=JSON.parse(jsonText)}catch{check(false,"پیشنهاد ساختاریافته تولید نشد؛ دوباره تلاش کن.",502)}
+      check(proposal&&typeof proposal.title==="string"&&typeof proposal.summary==="string"&&proposal.specification&&typeof proposal.specification==="object"&&!Array.isArray(proposal.specification),"ساختار پیشنهاد معتبر نیست.",502);
+      const saved=await query<any>(db.from("city_world_proposals").insert({proposed_by:s.user_id,category,title:proposal.title.slice(0,100),summary:proposal.summary.slice(0,1200),specification:proposal.specification,status:"proposed"}).select("id,category,title,summary,specification,status,created_at").single());
+      return {proposal:saved,message:"پیشنهاد ثبت شد؛ پیش از هر انتشار باید در محیط آزمایشی بررسی و تأیید شود."};
+    }
+    const admin=!!(await query<any>(db.from("city_academy_admins").select("user_id").eq("user_id",s.user_id).maybeSingle()));
+    check(admin,"فقط مدیر شهر می‌تواند پیشنهادها را بررسی کند.",403);
+    if(action==="list") {
+      shape(b,["action"]);
+      const rows=await query<any[]>(db.from("city_world_proposals").select("id,category,title,summary,specification,status,created_at,review_note").order("created_at",{ascending:false}).limit(40));
+      return {proposals:rows};
+    }
+    if(action==="review") {
+      shape(b,["action","proposalId","decision","note"]);
+      check(typeof b.proposalId==="string"&&/^[0-9a-f-]{36}$/i.test(b.proposalId),"شناسهٔ پیشنهاد معتبر نیست.",400);
+      check(["approve","reject"].includes(b.decision),"تصمیم معتبر نیست.",400);
+      const note=String(b.note||"").slice(0,500);
+      const updated=await query<any[]>(db.from("city_world_proposals").update({status:b.decision==="approve"?"approved_for_staging":"rejected",reviewer:s.user_id,review_note:note,updated_at:new Date().toISOString()}).eq("id",b.proposalId).eq("status","proposed").select("id,status"));
+      check(updated.length===1,"پیشنهاد پیدا نشد یا قبلاً بررسی شده است.",409);
+      return {proposal:updated[0],message:b.decision==="approve"?"برای ساخت و آزمون در محیط آزمایشی تأیید شد؛ هنوز در شهر زنده منتشر نشده است.":"پیشنهاد رد شد."};
+    }
+    check(false,"درخواست مغز تکامل معتبر نیست.",400);
   }
   if(path==="/say") {
     check(s.can_chat,"گفت‌وگو غیرفعال است.",403);
