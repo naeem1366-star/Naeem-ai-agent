@@ -37,6 +37,12 @@ if (js.includes('se.reward||i("journey")')) {
   throw new Error('Already-collected travel badges must not hijack building interaction');
 }
 
+if (!js.includes('localStorage.getItem("ima.session")') ||
+    !js.includes('localStorage.setItem("ima.session",t)') ||
+    !js.includes('localStorage.removeItem("ima.session")')) {
+  throw new Error('City login session must survive orientation-driven WebView recreation and clear on logout');
+}
+
 const mapperSource = 'function Ft(s){let e=s<0?(s>=-13?ln[-s-1]:Li(s)):Nn[s];return{x:e.x*ut,z:e.z*ut}}';
 if (!js.includes(mapperSource)) throw new Error('City destination mapper is missing');
 if (!js.includes('siteIndexById=new Map(_h.map(e=>[e.id,e])),Li=s=>siteIndexById.get(s)')) {
@@ -73,7 +79,7 @@ assert.equal(rawServices.findIndex(([key]) => key === 'school'), 5);
 
 console.log('EMA Junior city toolbar and real service destination checks passed.');
 
-if (!html.includes('./skin.css?v=56') || !html.includes('./city-v51.js?v=57') ||
+if (!html.includes('./skin.css?v=56') || !html.includes('./city-v51.js?v=58') ||
     !html.includes('./studio44/catalog.js?v=1') || !html.includes('./studio44/renderer.js?v=1') ||
     css.includes('/city/world/font.woff2') || css.includes('/city/world/motors.webp')) {
   throw new Error('City web assets must use project-relative paths and fresh cache-busted versions');
