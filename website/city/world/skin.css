@@ -5506,3 +5506,158 @@ THE SOFTWARE.
 .studio44-range input{grid-column:1/-1;width:100%;accent-color:#69b9ff}
 .studio44-range b{font-variant-numeric:tabular-nums;color:#8fd1ff}
 @media(max-width:600px){.studio44-editor{padding:9px}.studio44-range{font-size:12px}}
+
+
+/* EMA Junior: compact, responsive Studio 4.4 character editor */
+dialog[data-id='avatar'] {
+  width: min(96vw, 920px);
+  max-width: 920px;
+  max-height: 94dvh;
+  padding: 0 14px 12px;
+}
+dialog[data-id='avatar'] #content {
+  min-width: 0;
+}
+dialog[data-id='avatar'] .avatarBox {
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr);
+  align-items: start;
+  gap: 12px;
+}
+dialog[data-id='avatar'] .previewBox {
+  top: 58px;
+  min-width: 0;
+}
+dialog[data-id='avatar'] .previewBox canvas {
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+dialog[data-id='avatar'] .avatarBox > div:nth-child(2) {
+  min-width: 0;
+  max-height: 76dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+dialog[data-id='avatar'] .studio44-editor {
+  margin: 0 0 8px;
+  padding: 8px;
+}
+dialog[data-id='avatar'] .studio44-editor > summary,
+dialog[data-id='avatar'] .studio44-group > summary {
+  padding: 6px 3px;
+  font-size: 13px;
+}
+dialog[data-id='avatar'] .studio44-editor > .info {
+  margin: 4px 0 7px;
+  padding: 7px 9px;
+  font-size: 11px;
+  line-height: 1.55;
+}
+dialog[data-id='avatar'] .studio44-group {
+  margin: 5px 0;
+  padding: 6px 8px;
+}
+dialog[data-id='avatar'] .studio44-editor .field {
+  gap: 4px;
+  margin: 6px 0;
+  font-size: 12px;
+}
+dialog[data-id='avatar'] .studio44-editor select {
+  min-height: 34px;
+  margin-top: 3px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+dialog[data-id='avatar'] .studio44-range {
+  gap: 4px;
+  margin: 6px 1px;
+  font-size: 11px;
+}
+dialog[data-id='avatar'] .studio44-range input {
+  min-height: 18px;
+}
+dialog[data-id='avatar'] .charFoot {
+  margin: 5px 0;
+  gap: 5px;
+}
+dialog[data-id='avatar'] .charFoot button {
+  width: 34px;
+  min-height: 32px;
+  font-size: 17px;
+}
+dialog[data-id='avatar'] .sticky {
+  bottom: -12px;
+  padding: 6px 0 10px;
+}
+dialog[data-id='avatar'] #saveAvatar {
+  min-height: 42px;
+  margin-top: 4px;
+  font-size: 13px;
+}
+@media (max-width: 690px) {
+  dialog[data-id='avatar'] {
+    width: 97vw;
+    max-width: 97vw;
+    max-height: 95dvh;
+    padding: 0 9px 9px;
+    border-radius: 17px;
+  }
+  dialog[data-id='avatar'] .avatarBox {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr);
+    gap: 7px;
+  }
+  dialog[data-id='avatar'] .previewBox {
+    top: 48px;
+    border-radius: 13px;
+  }
+  dialog[data-id='avatar'] .avatarBox > div:nth-child(2) {
+    max-height: 78dvh;
+  }
+  dialog[data-id='avatar'] .studio44-editor {
+    padding: 6px;
+  }
+  dialog[data-id='avatar'] .studio44-editor > summary {
+    font-size: 12px;
+  }
+  dialog[data-id='avatar'] .studio44-group > summary {
+    font-size: 11px;
+  }
+}
+@media (max-height: 620px) and (orientation: landscape) {
+  dialog[data-id='avatar'] {
+    width: 98vw;
+    max-width: 1100px;
+    max-height: 96dvh;
+    padding: 0 10px 7px;
+  }
+  dialog[data-id='avatar'] .avatarBox {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+    gap: 9px;
+  }
+  dialog[data-id='avatar'] .previewBox {
+    top: 44px;
+  }
+  dialog[data-id='avatar'] .avatarBox > div:nth-child(2) {
+    max-height: 78dvh;
+  }
+  dialog[data-id='avatar'] .studio44-editor {
+    padding: 6px;
+  }
+  dialog[data-id='avatar'] .studio44-group {
+    margin: 4px 0;
+    padding: 5px 7px;
+  }
+  dialog[data-id='avatar'] .studio44-editor select {
+    min-height: 30px;
+    padding: 4px 7px;
+  }
+  dialog[data-id='avatar'] .studio44-range {
+    margin: 4px 0;
+  }
+  dialog[data-id='avatar'] .charFoot button {
+    min-height: 28px;
+    width: 30px;
+  }
+}
