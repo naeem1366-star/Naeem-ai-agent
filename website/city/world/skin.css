@@ -5911,3 +5911,8 @@ dialog[data-id='avatar'] .sticky #saveAvatar{display:block!important;visibility:
 .emaSchoolProgress{display:block;text-align:left}
 .emaSchoolLoading{color:#b8d5ea}
 @media(max-width:600px){.emaSchoolLearning{padding:11px;max-height:52vh}.emaSchoolTracks button,.emaSchoolLessonList button{padding:8px 10px}.emaSchoolLessonCard{padding:10px}}
+
+
+/* Fail closed: never show the legacy avatar editor if Studio 4.4 assets fail to load. */
+dialog[data-id="avatar"] .studio44-load-error{margin:16px 0;padding:18px;border:1px solid #d59a45;border-radius:14px;background:#302719;color:#ffe4ad;line-height:1.9;text-align:center}
+dialog[data-id="avatar"] .studio44-load-error+button{width:100%;min-height:46px;margin-top:10px}
