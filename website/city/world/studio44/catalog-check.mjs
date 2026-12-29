@@ -58,7 +58,7 @@ assert.ok(city.includes('if(delta>0&&idx===pageOrder.length-1){t(i);return}'), '
 assert.ok(city.includes('We(wrap,"رد کردن آموزش",()=>finish(),"soft")'), 'tutorial skip button must close the tutorial');
 assert.ok(city.includes('رد کردن آموزش')&&city.includes('دیگر این آموزش را نمایش نده')&&city.includes('J("tutorial")')&&city.includes('ema.junior.city.tutorial.v2'), 'new-player city tour must be optional, skippable, and dismissible permanently');
 const page = fs.readFileSync('website/city/world/index.html', 'utf8');
-assert.ok(page.includes('studio44/renderer.js?v=1'), 'Studio 4.4 renderer bundle must load before the city runtime');
+assert.ok(/studio44\/renderer\.js\?v=\d+/.test(page), 'Studio 4.4 renderer bundle must load before the city runtime with a cache-busted version');
 const rendererPath = 'website/city/world/studio44/renderer.js';
 const renderer = fs.readFileSync(rendererPath, 'utf8');
 assert.ok(renderer.includes('EMAJuniorStudio44Renderer'), 'compiled Studio 4.4 renderer bundle must exist');
