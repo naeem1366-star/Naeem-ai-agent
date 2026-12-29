@@ -39,6 +39,7 @@ for (const marker of [
 }
 assert.ok(city.includes('delete save.onboardingRequired;await n.change("name",{name:String(save.alias||"").trim()});await n.change("profile",{profile:save})'),
   'Studio appearance must use the existing profile save API without sending server-only onboarding metadata');
+assert.ok(city.includes('aliasInput.disabled=!!i.character;'), 'registered character name must be read-only after first save');
 assert.ok(city.includes('EMAJuniorStudio44Renderer.create(i.character)'), 'city preview must render the Studio 4.4 model');
 assert.ok(city.includes('portrait(H.profile.character)'), 'HUD portrait must use the saved Studio appearance');
 assert.ok(city.includes('portrait(u.profile.character)'), 'social player portraits must use the saved Studio appearance');
