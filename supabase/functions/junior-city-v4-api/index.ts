@@ -587,12 +587,14 @@ async function api(path:string,b:any,auth:string,peer:string) {
   }
   if(path==="/reset") {
     await hit("reset:"+s.user_id,2,60);
-    const look=profile(s.id), design=starter(s.id), c=center(s.id);
+    const look={...profile(s.id),alias:"",onboardingRequired:true};
+    const design=starter(s.id), c=center(s.id);
     const position={x:c.x+0.5,z:c.z+6,y:0,a:0,car:false,speed:0};
     await query(db.rpc("city_player_reset",{
       p_room:ROOM,p_user:s.user_id,p_look:look,p_design:design,
       p_journey:blankLog(),p_life_state:{...LIFE_DEFAULT,trade:true},p_position:position
     }));
+    await query(db.from("profiles").update({first_name:null,last_name:null,updated_at:new Date().toISOString()}).eq("id",s.user_id));
     await bump();
     return await snapshot({...s,pos:position},-1);
   }
