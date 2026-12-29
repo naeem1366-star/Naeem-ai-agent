@@ -5877,3 +5877,12 @@ dialog[data-id='avatar'] #saveAvatar{display:none!important}
 dialog[data-id='avatar'] .studio44-stage-one{gap:12px}
 dialog[data-id='avatar'] .studio44-stage-one>.field{flex:none}
 dialog[data-id='avatar'] .studio44-stage-one>.studio44-next{margin-top:8px;min-height:48px}
+
+/* Studio 4.4 wizard navigation visibility and sizing fix */
+dialog[data-id='avatar'] .studio44-stage-one{flex:1;min-height:0;height:100%;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden}
+dialog[data-id='avatar'] .studio44-stage-one>.studio44-next{display:block!important;visibility:visible!important;position:relative;z-index:5;width:100%;min-height:44px;margin-top:auto!important;flex:none}
+dialog[data-id='avatar'] .studio44-stage-two{flex:1;min-height:0;height:100%;display:flex;flex-direction:column;overflow:hidden}
+dialog[data-id='avatar'] .studio44-stage-two>.studio44-editor{flex:1 1 0;height:auto;min-height:0;width:100%}
+dialog[data-id='avatar'] .studio44-stage-two>.studio44-page-nav{display:grid!important;visibility:visible!important;position:relative;z-index:6;grid-template-columns:1fr 1fr;min-height:44px;flex:none;width:100%;padding:4px 0 max(4px,env(safe-area-inset-bottom))}
+dialog[data-id='avatar'] .studio44-stage-two>.studio44-page-nav button{min-height:42px}
+dialog[data-id='avatar'] .sticky #saveAvatar{display:block!important;visibility:visible!important;position:relative;z-index:7;width:100%;min-height:42px}
