@@ -53,6 +53,7 @@ assert.ok(city.includes('if(!window.__emaJuniorCharacterReady){pn('), 'the avata
 assert.ok(city.includes('(!n.identity?.firstName||!n.identity?.lastName)?(window.__imaNamePrompt=true,J("name")):!window.__emaJuniorCharacterReady?J("avatar")'), 'new players must enter name first, then character creation');
 assert.ok(city.includes('stageOne.append(aliasLabel)')&&city.includes('stepOneNext'), 'character creator must begin with a name-only step and a working next button');
 assert.ok(city.includes('studio44-page-nav')&&city.includes('ذخیره و ورود به شهر ✓'), 'character creator must provide previous, next and save navigation');
+assert.ok(city.includes('We(wrap,"رد کردن آموزش",()=>finish(),"soft")'), 'tutorial skip button must close the tutorial');
 assert.ok(city.includes('رد کردن آموزش')&&city.includes('دیگر این آموزش را نمایش نده')&&city.includes('J("tutorial")')&&city.includes('ema.junior.city.tutorial.v1'), 'new-player city tour must be optional, skippable, and dismissible permanently');
 const page = fs.readFileSync('website/city/world/index.html', 'utf8');
 assert.ok(page.includes('studio44/renderer.js?v=1'), 'Studio 4.4 renderer bundle must load before the city runtime');
