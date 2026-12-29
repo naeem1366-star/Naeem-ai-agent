@@ -1,6 +1,6 @@
 @font-face {
   font-family: Vazirmatn;
-  src: url(/city/world/font.woff2) format('woff2');
+  src: url(./font.woff2) format('woff2');
   font-weight: 100 900;
   font-display: swap;
 }
@@ -4218,7 +4218,7 @@ body.officePage {
 .motorPic {
   width: 119px;
   aspect-ratio: 2;
-  background: url(/city/world/motors.webp) center top/100% auto no-repeat;
+  background: url(./motors.webp) center top/100% auto no-repeat;
   display: block;
   flex: none;
   filter: drop-shadow(0 4px 4px #0005);
@@ -5335,7 +5335,7 @@ THE SOFTWARE.
 .emaClassroomFallbackDesk{position:absolute;z-index:3;left:34%;right:34%;top:64%;height:18%;border-radius:8px 8px 3px 3px;background:linear-gradient(#c9955d,#815b3e);box-shadow:0 13px 15px #1c2d4055;transform:rotateX(-8deg)}
 .emaClassroomFallbackFloor{position:absolute;left:-10%;right:-10%;bottom:-17%;height:45%;background:repeating-linear-gradient(90deg,#7d95aa 0 18%,#8ca5b9 18% 19%);transform:rotateX(58deg);transform-origin:top}
 .motorFallback{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:18px;background:radial-gradient(ellipse at 50% 70%,#fff 0%,#dcebf6 56%,#bfd9ea 100%);color:#36516e;text-align:center}
-.motorFallbackCar{width:min(88%,650px);height:72%;background:url(/city/world/motors.webp) center top/100% auto no-repeat;filter:drop-shadow(0 15px 12px #243a5a55);transition:filter .2s}
+.motorFallbackCar{width:min(88%,650px);height:72%;background:url(./motors.webp) center top/100% auto no-repeat;filter:drop-shadow(0 15px 12px #243a5a55);transition:filter .2s}
 .motorFallback small{padding:5px 9px;border-radius:9px;background:#ffffffc9;font-size:11px;font-weight:750}
 .schoolEmoji{font-size:23px;line-height:1}
 @media (orientation:landscape) and (max-height:520px){
