@@ -5886,3 +5886,28 @@ dialog[data-id='avatar'] .studio44-stage-two>.studio44-editor{flex:1 1 0;height:
 dialog[data-id='avatar'] .studio44-stage-two>.studio44-page-nav{display:grid!important;visibility:visible!important;position:relative;z-index:6;grid-template-columns:1fr 1fr;min-height:44px;flex:none;width:100%;padding:4px 0 max(4px,env(safe-area-inset-bottom))}
 dialog[data-id='avatar'] .studio44-stage-two>.studio44-page-nav button{min-height:42px}
 dialog[data-id='avatar'] .sticky #saveAvatar{display:block!important;visibility:visible!important;position:relative;z-index:7;width:100%;min-height:42px}
+
+
+/* EMA Junior Academy: connected, responsive lesson area inside the school */
+.emaSchoolLearning{position:relative;display:flex;flex-direction:column;gap:10px;margin:10px 0 14px;padding:14px;border:1px solid rgba(89,157,205,.28);border-radius:18px;background:linear-gradient(145deg,rgba(17,38,67,.96),rgba(22,56,83,.94));color:#edf7ff;max-height:min(56vh,560px);overflow:auto;overscroll-behavior:contain}
+.emaSchoolLearningHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.emaSchoolLearningHead b{font-size:1.04rem;color:#fff}.emaSchoolLearningHead span,.emaSchoolProgress{font-size:.78rem;color:#9fc6e5}
+.emaSchoolTracks{display:flex;gap:7px;overflow-x:auto;padding:2px 0 7px;scrollbar-width:thin}
+.emaSchoolTracks button,.emaSchoolLessonList button,.emaSchoolChoices button{flex:0 0 auto;border:1px solid rgba(140,190,224,.28);border-radius:12px;padding:9px 12px;background:rgba(255,255,255,.07);color:#eaf5ff;font:inherit;cursor:pointer}
+.emaSchoolTracks button.active,.emaSchoolLessonList button.active{background:#176a91;border-color:#65c7ec;color:#fff}
+.emaSchoolCourseDesc,.emaSchoolExplain,.emaSchoolPractice{margin:0;color:#d4e6f4;line-height:1.8;font-size:.9rem}
+.emaSchoolLessonList{display:flex;gap:7px;overflow-x:auto;padding:2px 0 7px}
+.emaSchoolLessonList button{font-size:.82rem}
+.emaSchoolLessonCard{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:rgba(5,18,35,.44);border:1px solid rgba(144,191,221,.18)}
+.emaSchoolLessonCard h4{margin:0;color:#fff;font-size:1rem}
+.emaSchoolLabel{color:#8ed8ee;font-size:.82rem}
+.emaSchoolQuestion{margin:0;color:#fff;font-weight:700;line-height:1.8}
+.emaSchoolChoices{display:flex;flex-wrap:wrap;gap:7px}
+.emaSchoolChoices button{white-space:normal;text-align:right;font-size:.84rem}
+.emaSchoolChoices button:disabled{opacity:.55;cursor:default}
+.emaSchoolCorrect,.emaSchoolRetry{margin:0;padding:9px 11px;border-radius:10px;line-height:1.7;font-size:.86rem}
+.emaSchoolCorrect{background:rgba(35,145,104,.2);color:#a7f2ce}
+.emaSchoolRetry{background:rgba(201,137,46,.18);color:#ffe0a2}
+.emaSchoolProgress{display:block;text-align:left}
+.emaSchoolLoading{color:#b8d5ea}
+@media(max-width:600px){.emaSchoolLearning{padding:11px;max-height:52vh}.emaSchoolTracks button,.emaSchoolLessonList button{padding:8px 10px}.emaSchoolLessonCard{padding:10px}}
