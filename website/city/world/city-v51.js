@@ -3858,7 +3858,7 @@ if(studio){
     ch={v:1,face:Array(34).fill(0),body:Array(8).fill(0),skin:2,pigment:2,iris:0,freckles:0,top:"tee0",leg:"leg0",feet:"feet0",hat:null,lens:null,extra:null,hair:"hair0",dye:Array(6).fill(0)};
   }else ch={...ch,face:ch.face.slice(),body:ch.body.slice(),dye:Array.isArray(ch.dye)?ch.dye.slice():Array(6).fill(0)};
   i.character=ch;
-  let editor=X(a,"details","studio44-editor"),summary=X(editor,"summary","","شخصیت‌ساز کامل Studio 4.4 · همه گزینه‌ها رایگان");
+  let editor=X(a,"details","studio44-editor"),summary=X(editor,"summary","","شخصیت‌ساز");
   let intro=X(editor,"p","info","۳۴ حالت چهره، ۸ اندازهٔ بدن و تمام ۱۶۵ پوشیدنی؛ انتخاب‌ها همراه پروفایلت ذخیره می‌شوند.");
   let makeSelect=(parent,label,values,current,change)=>{
     let wrap=X(parent,"label","field",label),sel=document.createElement("select");
@@ -3879,7 +3879,7 @@ if(studio){
     ["hair","مدل مو"],["top","لباس بالاتنه"],["leg","شلوار و دامن"],["feet","کفش"],["hat","کلاه"],["lens","عینک"],["extra","اکسسوری"]
   ];
   for(let [slot,label] of slotSpecs){
-    let options=studio.items.filter(item=>slot==="top"?["tee","sweat","coat"].includes(item.slot):item.slot===slot).map(item=>({value:item.id,label:item.name+" · رایگان"}));
+    let options=studio.items.filter(item=>slot==="top"?["tee","sweat","coat"].includes(item.slot):item.slot===slot).map(item=>({value:item.id,label:item.name}));
     if(["hat","lens","extra"].includes(slot))options.unshift({value:"",label:"بدون انتخاب"});
     makeSelect(wardrobe,label,options,ch[slot]??"",value=>{ch[slot]=value;m()});
   }
