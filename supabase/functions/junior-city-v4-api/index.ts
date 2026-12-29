@@ -579,6 +579,9 @@ async function api(path:string,b:any,auth:string,peer:string) {
   if(path==="/name") {
     const name=String(b.name||"").normalize("NFC").trim();
     check([...name].length>=2 && [...name].length<=24 && /^[\p{L}\p{M}][\p{L}\p{M}\s‌-]*$/u.test(name),"نام باید ۲ تا ۲۴ حرف باشد و فقط از حروف تشکیل شود.",400);
+    const current=await resident(s.user_id);
+    const lockedName=String(current?.display_name||"").normalize("NFC").trim();
+    check(!lockedName||lockedName.toLocaleLowerCase()===name.toLocaleLowerCase(),"نام شخصیت پس از ثبت قابل تغییر نیست.",403);
     const duplicate=await query<any>(db.from("city_residents").select("user_id").eq("room_key",ROOM).ilike("display_name",name).neq("user_id",s.user_id).maybeSingle());
     check(!duplicate,"این نام قبلاً در شهر انتخاب شده است.",409);
     await query(db.from("city_residents").update({display_name:name,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",s.user_id));
