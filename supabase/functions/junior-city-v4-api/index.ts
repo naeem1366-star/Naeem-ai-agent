@@ -573,7 +573,7 @@ async function api(path:string,b:any,auth:string,peer:string) {
     const lastName=String(b.lastName||"").normalize("NFC").trim();
     const valid=(v:string)=>[...v].length>=1&&[...v].length<=30&&/^[\p{L}\p{M}][\p{L}\p{M}\s‌-]*$/u.test(v);
     check(valid(firstName)&&valid(lastName),"نام و نام خانوادگی را با حروف وارد کن.",400);
-    await query(db.from("profiles").update({first_name:firstName,last_name:lastName,updated_at:new Date().toISOString()}).eq("id",s.user_id).select("id").single());
+    await query(db.from("profiles").upsert({id:s.user_id,first_name:firstName,last_name:lastName,updated_at:new Date().toISOString()},{onConflict:"id"}).select("id").single());
     return {identity:{firstName,lastName}};
   }
   if(path==="/name") {
