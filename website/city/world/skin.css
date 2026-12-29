@@ -5859,3 +5859,10 @@ dialog[data-id='avatar'] .previewBox canvas{display:block;width:100%!important;m
 .emaCityTutorialRemember{display:flex;align-items:center;gap:9px;font-size:13px;color:#c5d6ec;padding:7px 2px}
 .emaCityTutorialRemember input{width:18px;height:18px;accent-color:#6faeff}
 .emaCityTutorial>button{min-height:38px;border:1px solid rgba(150,190,230,.25);border-radius:10px;background:transparent;color:#bfd0e6}
+
+/* Studio 4.4: keep category labels readable and controls easy to tap */
+dialog[data-id='avatar'] .studio44-tab{min-height:46px}
+dialog[data-id='avatar'] .studio44-tab span{font-size:18px;line-height:1.05}
+dialog[data-id='avatar'] .studio44-tab small{font-size:9.5px;line-height:1.2;font-weight:800}
+dialog[data-id='avatar'] .studio44-page-nav button{min-height:48px;font-size:13px;font-weight:900}
+dialog[data-id='avatar'] .studio44-stage-one .studio44-next{min-height:46px}
