@@ -53,8 +53,10 @@ assert.ok(city.includes('if(!window.__emaJuniorCharacterReady){pn('), 'the avata
 assert.ok(city.includes('(!n.identity?.firstName||!n.identity?.lastName)?(window.__imaNamePrompt=true,J("name")):!window.__emaJuniorCharacterReady?J("avatar")'), 'new players must enter name first, then character creation');
 assert.ok(city.includes('stageOne.append(aliasLabel)')&&city.includes('stepOneNext'), 'character creator must begin with a name-only step and a working next button');
 assert.ok(city.includes('studio44-page-nav')&&city.includes('ذخیره و ورود به شهر ✓'), 'character creator must provide previous, next and save navigation');
+assert.ok(city.includes('let pageNav=X(stageTwo,"div","studio44-page-nav")')&&city.includes('stageTwo.append(pageNav)'), 'wizard navigation must be a visible footer in the appearance stage');
+assert.ok(city.includes('if(delta>0&&idx===pageOrder.length-1){t(i);return}'), 'final next action must save the configured character directly');
 assert.ok(city.includes('We(wrap,"رد کردن آموزش",()=>finish(),"soft")'), 'tutorial skip button must close the tutorial');
-assert.ok(city.includes('رد کردن آموزش')&&city.includes('دیگر این آموزش را نمایش نده')&&city.includes('J("tutorial")')&&city.includes('ema.junior.city.tutorial.v1'), 'new-player city tour must be optional, skippable, and dismissible permanently');
+assert.ok(city.includes('رد کردن آموزش')&&city.includes('دیگر این آموزش را نمایش نده')&&city.includes('J("tutorial")')&&city.includes('ema.junior.city.tutorial.v2'), 'new-player city tour must be optional, skippable, and dismissible permanently');
 const page = fs.readFileSync('website/city/world/index.html', 'utf8');
 assert.ok(page.includes('studio44/renderer.js?v=1'), 'Studio 4.4 renderer bundle must load before the city runtime');
 const rendererPath = 'website/city/world/studio44/renderer.js';
@@ -63,6 +65,6 @@ assert.ok(renderer.includes('EMAJuniorStudio44Renderer'), 'compiled Studio 4.4 r
 assert.ok(renderer.includes('WebGLRenderer'), 'compiled Studio 4.4 bundle must include WebGL renderer');
 assert.ok(html.indexOf('studio44/renderer.js') < html.indexOf('city-v51.js'),
   'renderer must load before the city runtime');
-assert.ok(city.includes('distance=focus==="face"?1.65:focus==="feet"?1.78:(w>z?2.85:3.15)'), 'preview camera must compute dimensions before zoom and frame the full character');
+assert.ok(city.includes('distance=focus==="face"?1.65:focus==="feet"?1.78:(w>z?2.55:2.8)'), 'preview camera must compute dimensions before zoom and frame the full character');
 for (const label of ['تغییر چهره','تغییر مو','تغییر لباس','تغییر کفش','تغییر اکسسوری','تغییر اندام','تغییر رنگ']) assert.ok(city.includes(label), 'missing visual category label: '+label);
 console.log('Studio 4.4 avatar modal integration markers: PASS');
