@@ -5866,3 +5866,14 @@ dialog[data-id='avatar'] .studio44-tab span{font-size:18px;line-height:1.05}
 dialog[data-id='avatar'] .studio44-tab small{font-size:9.5px;line-height:1.2;font-weight:800}
 dialog[data-id='avatar'] .studio44-page-nav button{min-height:48px;font-size:13px;font-weight:900}
 dialog[data-id='avatar'] .studio44-stage-one .studio44-next{min-height:46px}
+
+/* Studio 4.4: keep the wizard navigation visible as a dedicated footer. */
+dialog[data-id='avatar'] .studio44-stage-two{display:flex;flex-direction:column;min-height:0;gap:6px}
+dialog[data-id='avatar'] .studio44-stage-two>.studio44-editor{flex:1 1 auto;height:auto;min-height:0}
+dialog[data-id='avatar'] .studio44-stage-two>.studio44-page-nav{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;flex:none;visibility:visible;opacity:1;padding:7px 2px max(7px,env(safe-area-inset-bottom));background:#101d30;position:relative;z-index:10}
+dialog[data-id='avatar'] .studio44-stage-two>.studio44-page-nav button{min-height:46px;display:flex;align-items:center;justify-content:center;visibility:visible;font-size:13px;font-weight:900}
+dialog[data-id='avatar'] .studio44-stage-two>.studio44-page-nav .primary{margin:0}
+dialog[data-id='avatar'] #saveAvatar{display:none!important}
+dialog[data-id='avatar'] .studio44-stage-one{gap:12px}
+dialog[data-id='avatar'] .studio44-stage-one>.field{flex:none}
+dialog[data-id='avatar'] .studio44-stage-one>.studio44-next{margin-top:8px;min-height:48px}
