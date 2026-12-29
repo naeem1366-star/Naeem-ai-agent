@@ -73,6 +73,8 @@ assert.equal(rawServices.findIndex(([key]) => key === 'school'), 5);
 
 console.log('EMA Junior city toolbar and real service destination checks passed.');
 
-if (!html.includes('/city/world/skin.css?v=54') || !html.includes('/city/world/city-v51.js?v=54')) {
-  throw new Error('City web assets must use fresh cache-busted versions');
+if (!html.includes('./skin.css?v=55') || !html.includes('./city-v51.js?v=55') ||
+    !html.includes('./studio44/catalog.js?v=1') || !html.includes('./studio44/renderer.js?v=1') ||
+    css.includes('/city/world/font.woff2') || css.includes('/city/world/motors.webp')) {
+  throw new Error('City web assets must use project-relative paths and fresh cache-busted versions');
 }
