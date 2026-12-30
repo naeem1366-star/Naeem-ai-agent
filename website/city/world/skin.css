@@ -6607,3 +6607,27 @@ dialog[data-id='avatar'] .studio44-redesign-editor select{
     grid-column:2!important;grid-row:2!important;
   }
 }
+
+
+/* EMA Junior avatar dialog: reclaim vertical space on phone and landscape. */
+dialog[data-id='avatar'] {
+  max-height: 97dvh !important;
+  padding: 2px 10px 8px !important;
+}
+dialog[data-id='avatar'] > .popTop {
+  position: relative !important;
+  top: auto !important;
+  min-height: 34px !important;
+  padding: 2px 0 !important;
+  margin: 0 0 5px !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+dialog[data-id='avatar'] > .popTop #topic {
+  font-size: 15px !important;
+  line-height: 1.2 !important;
+}
+dialog[data-id='avatar'] > .popTop button {
+  width: 30px !important;
+  height: 30px !important;
+}
