@@ -6348,3 +6348,82 @@ dialog[data-id='avatar'] .studio44-page .studio44-choice-grid {
   gap:7px!important;
 }
 dialog[data-id='avatar'] .studio44-stage-two>.studio44-page-nav {display:none!important}
+
+
+/* Final Studio 4.4 layout: scroll the controls column, keep Save at its top. */
+dialog[data-id='avatar'] .avatarBox {
+  height:100%!important;
+  min-height:0!important;
+  overflow:hidden!important;
+}
+dialog[data-id='avatar'] .avatarBox>div:nth-child(2) {
+  height:100%!important;
+  min-height:0!important;
+  max-height:100%!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior-y:contain!important;
+  -webkit-overflow-scrolling:touch!important;
+  touch-action:pan-y!important;
+  scrollbar-width:thin!important;
+  padding-bottom:24px!important;
+}
+dialog[data-id='avatar'] .studio44-wizard {
+  height:auto!important;
+  min-height:100%!important;
+  overflow:visible!important;
+}
+dialog[data-id='avatar'] .studio44-stage-two {
+  display:block!important;
+  height:auto!important;
+  min-height:0!important;
+  overflow:visible!important;
+}
+dialog[data-id='avatar'] .studio44-stage-two>.studio44-editor {
+  display:block!important;
+  height:auto!important;
+  min-height:0!important;
+  overflow:visible!important;
+  margin:0!important;
+  padding:10px!important;
+}
+dialog[data-id='avatar'] .studio44-editor>.studio44-save {
+  display:flex!important;
+  position:sticky!important;
+  top:0!important;
+  z-index:100!important;
+  width:100%!important;
+  min-height:50px!important;
+  margin:0 0 12px!important;
+  align-items:center!important;
+  justify-content:center!important;
+  background:#176fc5!important;
+  color:#fff!important;
+  border:1px solid rgba(255,255,255,.25)!important;
+  border-radius:12px!important;
+  font-size:15px!important;
+  font-weight:900!important;
+}
+dialog[data-id='avatar'] .studio44-editor>.studio44-stage-label {
+  display:block!important;
+  position:relative!important;
+  order:initial!important;
+}
+dialog[data-id='avatar'] .studio44-pages {
+  display:flex!important;
+  flex-direction:column!important;
+  height:auto!important;
+  min-height:0!important;
+  overflow:visible!important;
+}
+dialog[data-id='avatar'] .studio44-page,
+dialog[data-id='avatar'] .studio44-page[hidden] {
+  display:block!important;
+  height:auto!important;
+  min-height:0!important;
+  overflow:visible!important;
+}
+dialog[data-id='avatar'] .studio44-tabs,
+dialog[data-id='avatar'] .studio44-page-nav {
+  display:none!important;
+}
