@@ -5916,3 +5916,27 @@ dialog[data-id='avatar'] .sticky #saveAvatar{display:block!important;visibility:
 /* Fail closed: never show the legacy avatar editor if Studio 4.4 assets fail to load. */
 dialog[data-id="avatar"] .studio44-load-error{margin:16px 0;padding:18px;border:1px solid #d59a45;border-radius:14px;background:#302719;color:#ffe4ad;line-height:1.9;text-align:center}
 dialog[data-id="avatar"] .studio44-load-error+button{width:100%;min-height:46px;margin-top:10px}
+
+
+/* EMA Junior creator: make the wizard navigation visible and remove inner scrolling */
+dialog[data-id='avatar'] .studio44-stage-two{min-height:0!important;overflow:hidden!important}
+dialog[data-id='avatar'] .studio44-stage-two>.studio44-editor{height:auto!important;flex:1 1 auto!important;min-height:0!important}
+dialog[data-id='avatar'] .studio44-tabs{display:none!important}
+dialog[data-id='avatar'] .studio44-pages{overflow:hidden!important;min-height:0!important;flex:1 1 auto!important;padding:0!important}
+dialog[data-id='avatar'] .studio44-page{height:100%;min-height:0;overflow:hidden!important;align-content:stretch;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-rows:minmax(0,1fr);gap:5px!important;padding:2px!important}
+dialog[data-id='avatar'] .studio44-page .field,
+dialog[data-id='avatar'] .studio44-page .studio44-range{min-height:0!important;margin:0!important;padding:5px!important;display:flex;flex-direction:column;justify-content:center;gap:2px!important;font-size:clamp(9px,1.25vw,12px)!important;line-height:1.25}
+dialog[data-id='avatar'] .studio44-page .studio44-range span{font-size:inherit;line-height:1.2}
+dialog[data-id='avatar'] .studio44-page .studio44-range input{height:20px!important;min-height:18px!important;margin:0!important}
+dialog[data-id='avatar'] .studio44-page select{min-height:30px!important;height:32px!important;margin-top:2px!important;padding:3px 5px!important;font-size:clamp(10px,1.3vw,12px)!important}
+dialog[data-id='avatar'] .studio44-page-nav{display:grid!important;grid-template-columns:1fr 1.4fr!important;gap:9px!important;flex:none!important;padding:5px 0 max(5px,env(safe-area-inset-bottom))!important}
+dialog[data-id='avatar'] .studio44-page-nav button{min-height:46px!important;font-size:15px!important;font-weight:900!important;border-radius:13px!important}
+dialog[data-id='avatar'] .studio44-page-nav .studio44-next{background:linear-gradient(135deg,#287edc,#6545e3)!important;color:#fff!important;border:1px solid #9acaff!important;box-shadow:0 4px 14px #0005!important}
+dialog[data-id='avatar'] .studio44-page-nav .studio44-prev{background:#263b55!important;color:#eaf4ff!important;border:1px solid #6686aa!important}
+dialog[data-id='avatar'] .studio44-stage-label{font-size:13px!important;padding:7px 10px!important}
+@media(max-width:520px){
+ dialog[data-id='avatar'] .studio44-page{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:minmax(0,1fr)}
+ dialog[data-id='avatar'] .studio44-page .field,
+ dialog[data-id='avatar'] .studio44-page .studio44-range{font-size:10px!important}
+ dialog[data-id='avatar'] .studio44-page-nav button{min-height:44px!important;font-size:14px!important}
+}
