@@ -365,7 +365,7 @@ class MainActivity : FragmentActivity() {
 
     private fun handleGoogleOAuthCallback(intent: Intent?) {
         val callback = intent?.data ?: return
-        if (callback.scheme != "com.naeem.ai" || callback.host != "login-callback") return
+        if (callback.scheme != BuildConfig.APPLICATION_ID || callback.host != "login-callback") return
         setIntent(Intent(intent).apply { data = null })
         val client = googleAuthClient ?: return
         lifecycleScope.launch {
@@ -379,7 +379,7 @@ class MainActivity : FragmentActivity() {
 
     private fun handlePluginOAuthCallback(intent: Intent?) {
         val callback = intent?.data ?: return
-        if (callback.scheme != "com.naeem.ai" || callback.host != "plugin-callback") return
+        if (callback.scheme != BuildConfig.APPLICATION_ID || callback.host != "plugin-callback") return
         setIntent(Intent(intent).apply { data = null })
         lifecycleScope.launch {
             runCatching {
