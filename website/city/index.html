@@ -126,15 +126,51 @@ function friendlyAuthError(error){
  return m||"درخواست انجام نشد؛ دوباره تلاش کن.";
 }
 async function enterCity(session){
- if(!session?.access_token){say("نشست ورود پیدا نشد؛ دوباره وارد شو.",true);return}
- setBusy(true);say("ورود تأیید شد؛ در حال آماده‌سازی شهر…");
+ const email=session?.user?.email||$("email").value.trim();
+ setBusy(true);say("در حال بررسی اعتبار ورود…");
  try{
-  const response=await fetch(CITY_SUPABASE_URL+"/functions/v1/junior-city-launch",{method:"POST",headers:{apikey:CITY_SUPABASE_KEY,Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:"{}"});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(data.error==="verified_email_required"?"ابتدا ایمیل حساب را تأیید کن.":data.error==="city_unavailable"?"سرور شهر فعلاً پاسخ نمی‌دهد؛ کمی بعد دوباره تلاش کن.":data.error||"ورود به شهر ناموفق بود.");
+  // Refresh first so an expired access token is not mistaken for an unverified account.
+  let activeSession=session;
+  const refreshed=await sb.auth.refreshSession();
+  if(!refreshed.error&&refreshed.data?.session)activeSession=refreshed.data.session;
+  if(!activeSession?.access_token)throw new Error("session_expired");
+  say("ورود تأیید شد؛ در حال آماده‌سازی شهر…");
+  let response=await fetch(CITY_SUPABASE_URL+"/functions/v1/junior-city-launch",{method:"POST",headers:{apikey:CITY_SUPABASE_KEY,Authorization:"Bearer "+activeSession.access_token,"Content-Type":"application/json"},body:"{}"});
+  let data=await response.json().catch(()=>({}));
+  // A refresh can race with token expiry; retry once using the newest session.
+  if(response.status===401){
+   const retry=await sb.auth.refreshSession();
+   if(!retry.error&&retry.data?.session){
+    activeSession=retry.data.session;
+    response=await fetch(CITY_SUPABASE_URL+"/functions/v1/junior-city-launch",{method:"POST",headers:{apikey:CITY_SUPABASE_KEY,Authorization:"Bearer "+activeSession.access_token,"Content-Type":"application/json"},body:"{}"});
+    data=await response.json().catch(()=>({}));
+   }
+  }
+  if(!response.ok){
+   if(response.status===401&&data.error==="verified_email_required"){
+    await sb.auth.signOut({scope:"local"});
+    $("email").value=email;
+    $("password").value="";
+    setMode("login");
+    setBusy(false);
+    say("اعتبار ورود قبلی تمام شده است. دوباره با ایمیل و رمز عبورت وارد شو.",true);
+    $("password").focus();
+    return;
+   }
+   throw new Error(data.error==="city_unavailable"?"سرور شهر فعلاً پاسخ نمی‌دهد؛ کمی بعد دوباره تلاش کن.":data.error||"ورود به شهر ناموفق بود.");
+  }
   if(!data.url)throw new Error("نشانی ورود شهر دریافت نشد.");
   say("شهر آماده است؛ در حال انتقال…");location.replace(data.url);
- }catch(e){say(friendlyAuthError(e),true);setBusy(false)}
+ }catch(e){
+  if(e?.message==="session_expired"){
+   await sb.auth.signOut({scope:"local"});
+   $("email").value=email;
+   $("password").value="";
+   setMode("login");
+   say("اعتبار ورود قبلی تمام شده است. دوباره با ایمیل و رمز عبورت وارد شو.",true);
+  }else say(friendlyAuthError(e),true);
+  setBusy(false);
+ }
 }
 async function createAccount(){
  const email=$("email").value.trim(),password=$("password").value;
