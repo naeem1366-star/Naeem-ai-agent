@@ -9,9 +9,16 @@
     <link rel="stylesheet" href="./skin.css?v=78" />
     <script defer src="./studio44/catalog.js?v=7"></script>
   <script defer src="./studio44/renderer.js?v=7"></script>
-    <script defer src="./city-v51.js?v=86"></script>
+    <script defer src="./city-v51.js?v=87"></script>
   </head>
   <body data-view="build">
+    <div id="portraitPrompt" role="status" aria-live="polite">
+      <div class="portraitPromptCard">
+        <div class="portraitPhone" aria-hidden="true"><span></span><i></i></div>
+        <strong>برای ورود به شهر، گوشی را افقی کن</strong>
+        <p>ایما جونیور در حالت افقی بهتر و بدون تداخل دکمه‌ها اجرا می‌شود.</p>
+      </div>
+    </div>
     <main id="studio">
       <canvas tabindex="0" id="world" aria-label="شهر سه‌بعدی ایما جونیور"></canvas>
       <div id="labels"></div>
