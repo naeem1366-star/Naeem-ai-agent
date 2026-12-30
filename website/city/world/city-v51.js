@@ -3948,7 +3948,7 @@ if(studio){
   stageTwo.append(pageNav);
   let saveCharacter=We(stageTwo,"✓ تکمیل ساخت و ورود به شهر",()=>t(i),"primary studio44-save");
   saveCharacter.type="button";
-  editor.insertBefore(saveCharacter,stageTwoHead);
+  editor.prepend(saveCharacter);
   saveCharacter.setAttribute("aria-label","تکمیل ساخت شخصیت، ذخیره و ورود به شهر");
   function showPage(key){
     activePage=key;
