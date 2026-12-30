@@ -111,7 +111,7 @@ object EmaRemoteMcpConnector {
                 throw IllegalStateException("سرور ${provider.title} ثبت خودکار OAuth را اعلام نکرده است؛ برای اتصال، تنظیم یک‌باره OAuth App لازم است.")
             }
 
-            val redirect = "com.naeem.ai://plugin-callback/${provider.id}"
+            val redirect = BuildConfig.APPLICATION_ID + "://plugin-callback/${provider.id}"
             val registration = JSONObject()
                 .put("client_name", "EMA Android")
                 .put("redirect_uris", JSONArray().put(redirect))
@@ -163,7 +163,7 @@ object EmaRemoteMcpConnector {
     }
 
     suspend fun handleOAuthCallback(context: Context, callback: Uri) = withContext(Dispatchers.IO) {
-        if (callback.scheme != "com.naeem.ai" || callback.host != "plugin-callback") return@withContext
+        if (callback.scheme != BuildConfig.APPLICATION_ID || callback.host != "plugin-callback") return@withContext
         val provider = EmaRemoteMcpProvider.fromId(callback.pathSegments.firstOrNull().orEmpty()) ?: return@withContext
         val store = prefs(context)
         val stateValue = store.getString(key(provider, "state"), null)
@@ -199,7 +199,7 @@ object EmaRemoteMcpConnector {
             .add("grant_type", "authorization_code")
             .add("client_id", clientId)
             .add("code", code)
-            .add("redirect_uri", "com.naeem.ai://plugin-callback/${provider.id}")
+            .add("redirect_uri", BuildConfig.APPLICATION_ID + "://plugin-callback/${provider.id}")
             .add("code_verifier", verifier)
             .apply { if (!resource.isNullOrBlank()) add("resource", resource) }
             .build()
