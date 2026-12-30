@@ -5951,3 +5951,15 @@ dialog[data-id='avatar'] .studio44-stage-one>.studio44-next{width:100%!important
 dialog[data-id='avatar'] .studio44-stage-two{display:flex!important;flex-direction:column;min-height:0;height:100%;overflow:hidden}
 dialog[data-id='avatar'] .studio44-stage-two>.studio44-editor{display:flex;flex:1 1 0;height:auto;min-height:0;overflow:hidden;margin:0}
 dialog[data-id='avatar'] .studio44-stage-two>.studio44-page-nav{display:grid;grid-template-columns:1fr 1fr;gap:7px;flex:0 0 auto;position:relative;z-index:2;padding:6px 0 max(4px,env(safe-area-inset-bottom));background:#101d30}
+
+
+/* Studio 4.4: keep category and step navigation visible in compact WebViews. */
+dialog[data-id='avatar'] .studio44-tabs{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;visibility:visible!important;opacity:1!important;flex:none!important}
+dialog[data-id='avatar'] .studio44-stage[hidden],
+dialog[data-id='avatar'] .studio44-page[hidden]{display:none!important}
+dialog[data-id='avatar'] .studio44-stage-one:not([hidden]),
+dialog[data-id='avatar'] .studio44-stage-two:not([hidden]){display:flex!important;flex-direction:column;min-height:0}
+dialog[data-id='avatar'] .studio44-stage-two>.studio44-page-nav{display:grid!important;grid-template-columns:1fr 1.4fr!important;gap:8px!important;flex:0 0 auto!important;visibility:visible!important;opacity:1!important;position:relative!important;z-index:20!important;width:100%!important;padding:6px 0 max(6px,env(safe-area-inset-bottom))!important}
+dialog[data-id='avatar'] .studio44-stage-two>.studio44-page-nav button{display:flex!important;visibility:visible!important;opacity:1!important;min-height:46px!important;align-items:center!important;justify-content:center!important;position:relative!important;z-index:21!important}
+dialog[data-id='avatar'] .studio44-stage-one>.studio44-next{display:flex!important;visibility:visible!important;opacity:1!important;min-height:46px!important;align-items:center!important;justify-content:center!important}
+dialog[data-id='avatar'] .studio44-pages{display:block!important;min-height:0!important;flex:1 1 auto!important;overflow-y:auto!important}
