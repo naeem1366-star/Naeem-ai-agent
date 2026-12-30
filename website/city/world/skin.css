@@ -6275,3 +6275,76 @@ dialog[data-id='avatar'] .studio44-page-nav .studio44-save{
   dialog[data-id='avatar'] .studio44-page,
   dialog[data-id='avatar'] .studio44-page[hidden]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
+
+
+/* Studio 4.4: one continuous scrollable editor with save pinned at the top. */
+dialog[data-id='avatar'] .studio44-wizard,
+dialog[data-id='avatar'] .studio44-stage-two {
+  min-height:0!important;
+  height:100%!important;
+  overflow:hidden!important;
+}
+dialog[data-id='avatar'] .studio44-stage-two {
+  display:flex!important;
+  flex-direction:column!important;
+}
+dialog[data-id='avatar'] .studio44-stage-two>.studio44-editor {
+  display:flex!important;
+  flex:1 1 auto!important;
+  min-height:0!important;
+  height:100%!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  gap:8px!important;
+}
+dialog[data-id='avatar'] .studio44-editor>.studio44-save {
+  order:-2!important;
+  position:sticky!important;
+  top:0!important;
+  z-index:30!important;
+  width:100%!important;
+  min-height:48px!important;
+  flex:none!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  margin:0 0 6px!important;
+  border-radius:12px!important;
+  background:linear-gradient(110deg,#1769b7,#287fda)!important;
+  color:#fff!important;
+  font-weight:900!important;
+}
+dialog[data-id='avatar'] .studio44-editor>.studio44-stage-label {
+  order:-1!important;
+  flex:none!important;
+}
+dialog[data-id='avatar'] .studio44-tabs,
+dialog[data-id='avatar'] .studio44-page-nav {
+  display:none!important;
+}
+dialog[data-id='avatar'] .studio44-pages {
+  display:flex!important;
+  flex-direction:column!important;
+  flex:0 0 auto!important;
+  min-height:0!important;
+  height:auto!important;
+  overflow:visible!important;
+  gap:12px!important;
+}
+dialog[data-id='avatar'] .studio44-page,
+dialog[data-id='avatar'] .studio44-page[hidden] {
+  display:block!important;
+  visibility:visible!important;
+  height:auto!important;
+  min-height:0!important;
+  overflow:visible!important;
+  flex:none!important;
+}
+dialog[data-id='avatar'] .studio44-page .studio44-choice-grid {
+  display:grid!important;
+  grid-template-columns:repeat(auto-fit,minmax(82px,1fr))!important;
+  gap:7px!important;
+}
+dialog[data-id='avatar'] .studio44-stage-two>.studio44-page-nav {display:none!important}
