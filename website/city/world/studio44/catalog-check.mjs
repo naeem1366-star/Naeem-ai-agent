@@ -34,7 +34,8 @@ for (const marker of [
   'مو، لباس و اکسسوری · ۱۶۵ انتخاب',
   'i.character=ch',
   'ch={v:1,face:Array(34).fill(0),body:Array(8).fill(0)',
-  'ch[slot]??""',
+  'studio44-choice-grid',
+  'button.classList.toggle("selected",ch[slot]===item.id)',
   'makeRange(faceBox',
   'makeRange(bodyBox'
 ]) {
