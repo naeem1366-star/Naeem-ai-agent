@@ -6677,3 +6677,48 @@ dialog[data-id='avatar'] > .popTop button {
   max-height:calc(96dvh - 42px)!important;
   min-height:0!important;
 }
+
+
+/* Studio 4.4 hotfix: the editor is nested in the controls wrapper (not a direct avatarBox child). */
+#popup[data-id="avatar"] .avatarBox.studio44-redesign{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+  grid-template-rows:auto minmax(0,1fr)!important;
+  height:calc(96dvh - 52px)!important;
+  max-height:calc(96dvh - 52px)!important;
+  min-height:0!important;
+  overflow:hidden!important;
+}
+#popup[data-id="avatar"] .avatarBox.studio44-redesign>.studio44-redesign-save{
+  grid-column:1/-1!important;grid-row:1!important;
+}
+#popup[data-id="avatar"] .avatarBox.studio44-redesign>.previewBox{
+  grid-column:1!important;grid-row:2!important;min-height:0!important;height:100%!important;
+}
+#popup[data-id="avatar"] .avatarBox.studio44-redesign>.previewBox+div{
+  grid-column:2!important;grid-row:2!important;
+  display:block!important;width:100%!important;height:100%!important;
+  min-height:0!important;max-height:100%!important;
+  overflow-x:hidden!important;overflow-y:auto!important;
+  overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important;
+  touch-action:pan-y!important;scrollbar-width:thin!important;
+  padding:0 4px 24px 0!important;
+}
+#popup[data-id="avatar"] .avatarBox.studio44-redesign>.previewBox+div>.studio44-redesign-editor{
+  display:block!important;width:100%!important;height:auto!important;
+  min-height:0!important;max-height:none!important;overflow:visible!important;
+  margin:0!important;
+}
+@media(max-width:760px){
+  #popup[data-id="avatar"] .avatarBox.studio44-redesign{
+    grid-template-columns:minmax(0,1fr)!important;
+    grid-template-rows:auto minmax(120px,24dvh) minmax(0,1fr)!important;
+    gap:7px!important;
+  }
+  #popup[data-id="avatar"] .avatarBox.studio44-redesign>.previewBox{
+    grid-column:1!important;grid-row:2!important;height:24dvh!important;max-height:190px!important;
+  }
+  #popup[data-id="avatar"] .avatarBox.studio44-redesign>.previewBox+div{
+    grid-column:1!important;grid-row:3!important;
+  }
+}
