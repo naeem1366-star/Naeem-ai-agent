@@ -47,7 +47,7 @@ object EmaMcpConnector {
     private const val HIGGSFIELD_SERVER = "https://mcp.higgsfield.ai/mcp"
     private const val PROTECTED_RESOURCE_METADATA =
         "https://mcp.higgsfield.ai/.well-known/oauth-protected-resource/mcp"
-    private const val REDIRECT_URI = "com.naeem.ai://plugin-callback/higgsfield"
+    private val REDIRECT_URI: String get() = BuildConfig.APPLICATION_ID + "://plugin-callback/higgsfield"
     private const val PREFS_NAME = "ema_mcp_secure_v1"
     private const val KEY_STATE = "higgsfield_state"
     private const val KEY_VERIFIER = "higgsfield_verifier"
@@ -199,7 +199,7 @@ object EmaMcpConnector {
     }
 
     suspend fun handleOAuthCallback(context: Context, callback: Uri) = withContext(Dispatchers.IO) {
-        if (callback.scheme != "com.naeem.ai" || callback.host != "plugin-callback" ||
+        if (callback.scheme != BuildConfig.APPLICATION_ID || callback.host != "plugin-callback" ||
             callback.pathSegments.firstOrNull() != "higgsfield") return@withContext
         val prefs = securePrefs(context)
         val error = callback.getQueryParameter("error")
