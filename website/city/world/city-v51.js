@@ -3944,6 +3944,9 @@ if(studio){
   let pageNav=X(stageTwo,"div","studio44-page-nav");
   let previous=We(pageNav,"→ قبلی",()=>movePage(-1),"studio44-prev");
   let next=We(pageNav,"بعدی ←",()=>movePage(1),"primary studio44-next");
+  let saveCharacter=We(pageNav,"✓ ذخیرهٔ شخصیت و ورود به شهر",()=>t(i),"primary studio44-save");
+  saveCharacter.type="button";
+  saveCharacter.setAttribute("aria-label","ذخیرهٔ شخصیت و ورود به شهر");
   stageTwo.append(pageNav);
   function showPage(key){
     activePage=key;
@@ -3956,14 +3959,15 @@ if(studio){
       item.page.hidden=name!==key;
     }
     previous.disabled=idx===0;
-    next.textContent=idx===pageOrder.length-1?"ذخیره و ورود به شهر ✓":"بعدی ←";
+    next.textContent=idx===pageOrder.length-1?"همهٔ بخش‌ها تکمیل شد":"بعدی ←";
+    next.disabled=idx===pageOrder.length-1;
     stageTwoHead.textContent="مرحلهٔ ۲ از ۲ · "+pageMap[key].tab.textContent.trim()+" ("+(idx+1)+" از "+pageOrder.length+")";
     previous.textContent=idx===0?"بازگشت به نام":"← قبلی";
   }
   function movePage(delta){
     let idx=pageOrder.indexOf(activePage);
     if(delta<0&&idx===0){stageTwo.hidden=true;stageOne.hidden=false;return}
-    if(delta>0&&idx===pageOrder.length-1){t(i);return}
+    if(delta>0&&idx===pageOrder.length-1)return;
     showPage(pageOrder[Math.max(0,Math.min(pageOrder.length-1,idx+delta))]);
   }
   stageTwo.hidden=true;
