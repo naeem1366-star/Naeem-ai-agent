@@ -55,11 +55,11 @@ assert.ok(api.includes('if (p.character) delete p.onboardingRequired;'), 'succes
 assert.ok(city.includes('if(!window.__emaJuniorCharacterReady&&!["avatar","name"].includes(H))H=n.identity?.firstName&&n.identity?.lastName?"avatar":"name"'), 'new players may enter name and avatar setup only until character save');
 assert.ok(city.includes('if(!window.__emaJuniorCharacterReady){pn('), 'the avatar dialog cannot be dismissed before save');
 assert.ok(city.includes('(!n.identity?.firstName||!n.identity?.lastName)?(window.__imaNamePrompt=true,J("name")):!window.__emaJuniorCharacterReady?J("avatar")'), 'new players must enter name first, then character creation');
-assert.ok(city.includes('مرحلهٔ ۱ از ۲ · آماده‌سازی شخصیت')&&city.includes('نام و نام خانوادگی حساب ثابت است')&&city.includes('stepOneNext'), 'character creator must preserve the registered name and provide a working first-stage next button');
-assert.ok(city.includes('a.replaceChildren(wizard)'), 'legacy avatar controls must be removed so only the Studio 4.4 wizard remains');
-assert.ok(city.includes('studio44-page-nav')&&city.includes('studio44-save')&&city.includes('✓ تکمیل ساخت و ورود به شهر'), 'character creator must provide previous, next and an always-visible finish action');
-assert.ok(city.includes('let pageNav=X(stageTwo,"div","studio44-page-nav")')&&city.includes('stageTwo.append(pageNav)'), 'wizard navigation must be a visible footer in the appearance stage');
-assert.ok(city.includes('()=>t(i)')&&city.includes('next.disabled=idx===pageOrder.length-1'), 'finish action must save the configured character directly and disable next on the last page');
+assert.ok(city.includes('i.alias=i.alias||[e.identity?.firstName,e.identity?.lastName].filter(Boolean).join(" ")||"شهروند"'), 'creator must preserve the registered name as the avatar alias');
+assert.ok(city.includes('Fresh responsive Studio 4.4 layout: one continuous editor, no legacy wizard or page tabs'), 'the old two-stage wizard and category tabs must be removed');
+assert.ok(city.includes('group.open=true')&&city.includes('group.classList.add("studio44-redesign-group")'), 'all creator sections must be expanded in one continuous page');
+assert.ok(city.includes('studio44-redesign-save')&&city.includes('✓ ذخیرهٔ شخصیت و ورود به شهر')&&city.includes('r.insertBefore(saveCharacter,o)'), 'save action must appear before the 3D preview');
+assert.ok(city.includes('()=>t(i)'), 'save action must persist the configured character directly');
 assert.ok(city.includes('We(wrap,"رد کردن آموزش",()=>finish(),"soft")'), 'tutorial skip button must close the tutorial');
 assert.ok(city.includes('رد کردن آموزش')&&city.includes('دیگر این آموزش را نمایش نده')&&city.includes('J("tutorial")')&&city.includes('ema.junior.city.tutorial.v2'), 'new-player city tour must be optional, skippable, and dismissible permanently');
 const page = fs.readFileSync('website/city/world/index.html', 'utf8');
@@ -71,5 +71,8 @@ assert.ok(renderer.includes('WebGLRenderer'), 'compiled Studio 4.4 bundle must i
 assert.ok(html.indexOf('studio44/renderer.js') < html.indexOf('city-v51.js'),
   'renderer must load before the city runtime');
 assert.ok(city.includes('distance=focus==="face"?1.65:focus==="feet"?1.78:(w>z?2.55:2.8)'), 'preview camera must compute dimensions before zoom and frame the full character');
-for (const label of ['تغییر چهره','تغییر مو','تغییر لباس','تغییر کفش','تغییر اکسسوری','تغییر اندام','تغییر رنگ']) assert.ok(city.includes(label), 'missing visual category label: '+label);
+const style = fs.readFileSync('website/city/world/skin.css', 'utf8');
+assert.ok(style.includes('.avatarBox.studio44-redesign') && style.includes('overflow-y:auto!important'), 'redesigned editor must provide a dedicated scrollable responsive layout');
+assert.ok(style.includes('@media(max-width:760px)') && style.includes('grid-template-rows:auto minmax(190px,30dvh) minmax(0,1fr)'), 'mobile layout must stack save, preview and scrollable controls');
+for (const label of ['فرم چهره · ۳۴ تنظیم دقیق','مو، لباس و اکسسوری · ۱۶۵ انتخاب','اندازه‌های بدن · ۸ تنظیم','رنگ پوست، چشم و جزئیات']) assert.ok(city.includes(label), 'missing redesigned creator section: '+label);
 console.log('Studio 4.4 avatar modal integration markers: PASS');
