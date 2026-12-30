@@ -3882,9 +3882,20 @@ if(studio){
     ["hair","مدل مو"],["top","لباس بالاتنه"],["leg","شلوار و دامن"],["feet","کفش"],["hat","کلاه"],["lens","عینک"],["extra","اکسسوری"]
   ];
   for(let [slot,label] of slotSpecs){
-    let options=studio.items.filter(item=>slot==="top"?["tee","sweat","coat"].includes(item.slot):item.slot===slot).map(item=>({value:item.id,label:item.name}));
-    if(["hat","lens","extra"].includes(slot))options.unshift({value:"",label:"بدون انتخاب"});
-    makeSelect(wardrobe,label,options,ch[slot]??"",value=>{ch[slot]=value;focus=slot==="feet"?"feet":["hair","hat","lens","extra"].includes(slot)?"face":"full";m()});
+    let field=X(wardrobe,"section","field studio44-choice-section",label);
+    field.dataset.slot=slot;
+    let grid=X(field,"div","studio44-choice-grid");
+    let options=studio.items.filter(item=>slot==="top"?["tee","sweat","coat"].includes(item.slot):item.slot===slot);
+    if(["hat","lens","extra"].includes(slot)){
+      let clear=We(grid,"بدون انتخاب",()=>{ch[slot]=null;focus=slot==="feet"?"feet":"face";m();grid.querySelectorAll("button").forEach(b=>b.classList.toggle("selected",b.dataset.value===""))},"studio44-choice");
+      clear.dataset.value="";clear.classList.toggle("selected",!ch[slot]);
+    }
+    for(let item of options){
+      let button=We(grid,item.name,()=>{ch[slot]=item.id;focus=slot==="feet"?"feet":["hair","hat","lens","extra"].includes(slot)?"face":"full";m();grid.querySelectorAll("button").forEach(b=>b.classList.toggle("selected",b.dataset.value===item.id))},"studio44-choice");
+      button.dataset.value=item.id;
+      button.setAttribute("aria-pressed",String(ch[slot]===item.id));
+      button.classList.toggle("selected",ch[slot]===item.id);
+    }
   }
   let faceBox=X(editor,"details","studio44-group"),faceTitle=X(faceBox,"summary","","فرم چهره · ۳۴ تنظیم دقیق");
   let morphLabels=["پهنای صورت","ارتفاع صورت","پهنای فک","زاویهٔ فک","پهنای چانه","طول چانه","عمق چانه","پهنای گونه","برجستگی گونه","شقیقه","پیشانی","پهنای چشم","فاصلهٔ چشم‌ها","فرم پلک","زاویهٔ چشم","عمق ابرو","ارتفاع ابرو","قوس ابرو","پهنای ابرو","پهنای بینی","طول بینی","عمق نوک بینی","پهنای پل بینی","عمق پل بینی","زاویهٔ نوک بینی","پهنای دهان","لب بالایی","لب پایینی","لبخند","ارتفاع دهان","اندازهٔ گوش","برجستگی گوش","ارتفاع گوش"];for(let index=0;index<studio.morphs.length;index++)makeRange(faceBox,morphLabels[index]||studio.morphs[index],ch.face[index],value=>{focus="face";ch.face[index]=value;m()});
