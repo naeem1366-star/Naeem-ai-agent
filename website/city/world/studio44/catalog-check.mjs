@@ -74,5 +74,5 @@ assert.ok(city.includes('distance=focus==="face"?1.65:focus==="feet"?1.78:(w>z?2
 const style = fs.readFileSync('website/city/world/skin.css', 'utf8');
 assert.ok(style.includes('.avatarBox.studio44-redesign') && style.includes('overflow-y:auto!important'), 'redesigned editor must provide a dedicated scrollable responsive layout');
 assert.ok(style.includes('@media(max-width:760px)') && style.includes('grid-template-rows:auto minmax(190px,30dvh) minmax(0,1fr)'), 'mobile layout must stack save, preview and scrollable controls');
-for (const label of ['تغییر چهره','تغییر مو','تغییر لباس','تغییر کفش','تغییر اکسسوری','تغییر اندام','تغییر رنگ']) assert.ok(city.includes(label), 'missing visual category label: '+label);
+for (const label of ['فرم چهره · ۳۴ تنظیم دقیق','مو، لباس و اکسسوری · ۱۶۵ انتخاب','اندازه‌های بدن · ۸ تنظیم','رنگ پوست، چشم و جزئیات']) assert.ok(city.includes(label), 'missing redesigned creator section: '+label);
 console.log('Studio 4.4 avatar modal integration markers: PASS');
