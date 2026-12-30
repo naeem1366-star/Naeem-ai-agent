@@ -68,6 +68,27 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/bazaar-badging.txt
           grep -q "package: name='com.naeem.ai.bazaar' versionCode='169' versionName='Finishing 1-Bazaar'" /tmp/bazaar-badging.txt
+          # Fail closed if any required packaged media is missing. This caught the previous
+          # ~19 MB regression where the intro MP4 never made it into the APK.
+          python3 - <<'PY'
+          import os, zipfile
+          apk = "app/build/outputs/apk/bazaar/app-bazaar.apk"
+          size = os.path.getsize(apk)
+          with zipfile.ZipFile(apk) as z:
+              names = set(z.namelist())
+              video = "assets/preview60fps.mp4"
+              if video not in names:
+                  raise SystemExit("ERROR: assets/preview60fps.mp4 is missing from Bazaar APK")
+              video_size = z.getinfo(video).file_size
+              dex = [n for n in names if n.startswith("classes") and n.endswith(".dex")]
+              if video_size < 1_000_000:
+                  raise SystemExit(f"ERROR: intro video is incomplete ({video_size} bytes)")
+              if len(dex) < 5:
+                  raise SystemExit(f"ERROR: expected at least 5 DEX files, found {len(dex)}")
+              if size < 45_000_000:
+                  raise SystemExit(f"ERROR: APK unexpectedly small ({size} bytes); compare with the 49 MB official EMA build")
+              print(f"Verified intro video: {video_size} bytes; DEX files: {len(dex)}; APK: {size} bytes")
+          PY
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           cp "$APK" EMA-Bazaar.apk
           sha256sum EMA-Bazaar.apk | tee EMA-Bazaar.apk.sha256
