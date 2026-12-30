@@ -5946,3 +5946,8 @@ dialog[data-id='avatar'] .studio44-stage-one>.studio44-next,
 dialog[data-id='avatar'] .studio44-page-nav button{display:block!important;visibility:visible!important;opacity:1!important;min-height:42px!important;position:relative!important;z-index:3!important}
 dialog[data-id='avatar'] .studio44-page-nav{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important;flex:none!important}
 dialog[data-id='avatar'] .studio44-stage-one>.studio44-next{width:100%!important;flex:none!important;margin-top:auto!important}
+
+/* Studio 4.4 layout fix: keep the editor and navigation in the same flex column. */
+dialog[data-id='avatar'] .studio44-stage-two{display:flex!important;flex-direction:column;min-height:0;height:100%;overflow:hidden}
+dialog[data-id='avatar'] .studio44-stage-two>.studio44-editor{display:flex;flex:1 1 0;height:auto;min-height:0;overflow:hidden;margin:0}
+dialog[data-id='avatar'] .studio44-stage-two>.studio44-page-nav{display:grid;grid-template-columns:1fr 1fr;gap:7px;flex:0 0 auto;position:relative;z-index:2;padding:6px 0 max(4px,env(safe-area-inset-bottom));background:#101d30}
