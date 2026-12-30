@@ -3919,7 +3919,7 @@ if(studio){
     if(source){
       if(source.firstElementChild?.tagName==="SUMMARY")source.firstElementChild.remove();
       if(filter){
-        for(let item of [...source.children].filter(node=>node.matches("label.field")))if(filter(item.textContent))page.append(item);
+        for(let item of [...source.children].filter(node=>node.matches(".studio44-choice-section")))if(filter(item.textContent))page.append(item);
       }else while(source.firstChild)page.append(source.firstChild);
       source.remove();
     }
