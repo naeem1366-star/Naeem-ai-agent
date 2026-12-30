@@ -3915,6 +3915,7 @@ if(studio){
     tab.innerHTML='<span aria-hidden="true">'+icon+'</span><small>'+label+'</small>';
     tab.setAttribute("aria-label",label);tab.title=label;
     let page=X(pageHost,"section","studio44-page");
+    X(page,"h3","studio44-section-title",icon+" "+label);
     pageMap[key]={tab,page};
     if(source){
       if(source.firstElementChild?.tagName==="SUMMARY")source.firstElementChild.remove();
