@@ -57,9 +57,9 @@ assert.ok(city.includes('if(!window.__emaJuniorCharacterReady){pn('), 'the avata
 assert.ok(city.includes('(!n.identity?.firstName||!n.identity?.lastName)?(window.__imaNamePrompt=true,J("name")):!window.__emaJuniorCharacterReady?J("avatar")'), 'new players must enter name first, then character creation');
 assert.ok(city.includes('مرحلهٔ ۱ از ۲ · آماده‌سازی شخصیت')&&city.includes('نام و نام خانوادگی حساب ثابت است')&&city.includes('stepOneNext'), 'character creator must preserve the registered name and provide a working first-stage next button');
 assert.ok(city.includes('a.replaceChildren(wizard)'), 'legacy avatar controls must be removed so only the Studio 4.4 wizard remains');
-assert.ok(city.includes('studio44-page-nav')&&city.includes('ذخیره و ورود به شهر ✓'), 'character creator must provide previous, next and save navigation');
+assert.ok(city.includes('studio44-page-nav')&&city.includes('studio44-save')&&city.includes('✓ تکمیل ساخت و ورود به شهر'), 'character creator must provide previous, next and an always-visible finish action');
 assert.ok(city.includes('let pageNav=X(stageTwo,"div","studio44-page-nav")')&&city.includes('stageTwo.append(pageNav)'), 'wizard navigation must be a visible footer in the appearance stage');
-assert.ok(city.includes('if(delta>0&&idx===pageOrder.length-1){t(i);return}'), 'final next action must save the configured character directly');
+assert.ok(city.includes('()=>t(i)')&&city.includes('next.disabled=idx===pageOrder.length-1'), 'finish action must save the configured character directly and disable next on the last page');
 assert.ok(city.includes('We(wrap,"رد کردن آموزش",()=>finish(),"soft")'), 'tutorial skip button must close the tutorial');
 assert.ok(city.includes('رد کردن آموزش')&&city.includes('دیگر این آموزش را نمایش نده')&&city.includes('J("tutorial")')&&city.includes('ema.junior.city.tutorial.v2'), 'new-player city tour must be optional, skippable, and dismissible permanently');
 const page = fs.readFileSync('website/city/world/index.html', 'utf8');
