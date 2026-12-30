@@ -6229,3 +6229,122 @@ dialog[data-id='avatar'] .charFoot{left:10px!important;right:auto!important;bott
 dialog[data-id='avatar'] .charFoot .studio44-rotate{display:flex!important;align-items:center!important;justify-content:center!important;min-width:78px!important;width:auto!important;height:38px!important;min-height:38px!important;padding:0 10px!important;border-radius:12px!important;background:#12365b!important;border:1px solid #78b9f4!important;color:#fff!important;font-size:12px!important;font-weight:900!important;white-space:nowrap!important;box-shadow:0 4px 14px #0007!important}
 dialog[data-id='avatar'] .studio44-stage-two>.studio44-save{display:flex!important;flex:0 0 auto!important;visibility:visible!important;opacity:1!important;position:relative!important;z-index:30!important;width:100%!important;min-height:52px!important;align-items:center!important;justify-content:center!important;margin:0!important;padding:10px 12px!important;border:1px solid #a8d1ff!important;border-radius:14px!important;background:linear-gradient(110deg,#1269b6,#347fe0)!important;color:#fff!important;font-size:14px!important;font-weight:900!important;box-shadow:0 5px 18px #1675c955!important}
 @media(max-width:680px){dialog[data-id='avatar'] .charFoot .studio44-rotate{min-width:72px!important;height:36px!important;min-height:36px!important;font-size:11px!important}dialog[data-id='avatar'] .studio44-stage-two>.studio44-save{min-height:48px!important;font-size:13px!important}}
+
+
+/* Studio 4.4 single-page creator: every category stays in one scrollable panel. */
+dialog[data-id='avatar'] .studio44-editor{
+  display:flex!important;flex-direction:column!important;min-height:0!important;height:100%!important;
+  overflow:hidden!important;gap:7px!important;
+}
+dialog[data-id='avatar'] .studio44-editor>.info,
+dialog[data-id='avatar'] .studio44-tabs{display:none!important}
+dialog[data-id='avatar'] .studio44-pages{
+  display:block!important;flex:1 1 auto!important;min-height:0!important;
+  overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain!important;
+  padding:2px 4px 12px!important;
+}
+dialog[data-id='avatar'] .studio44-page,
+dialog[data-id='avatar'] .studio44-page[hidden]{
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  align-content:start!important;grid-auto-rows:auto!important;gap:8px!important;
+  height:auto!important;min-height:0!important;overflow:visible!important;
+  padding:8px 2px 12px!important;border-bottom:1px solid #345477!important;
+}
+dialog[data-id='avatar'] .studio44-section-title{
+  grid-column:1/-1!important;margin:0!important;padding:7px 10px!important;
+  border-radius:10px!important;background:linear-gradient(90deg,#173e69,#202e58)!important;
+  color:#f1f7ff!important;font-size:14px!important;font-weight:900!important;
+}
+dialog[data-id='avatar'] .studio44-page .studio44-range,
+dialog[data-id='avatar'] .studio44-page .field{
+  min-width:0!important;min-height:0!important;padding:7px!important;
+}
+dialog[data-id='avatar'] .studio44-page .studio44-range input{width:100%!important;min-height:22px!important}
+dialog[data-id='avatar'] .studio44-page select{width:100%!important;min-width:0!important}
+dialog[data-id='avatar'] .studio44-page-nav{
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+  flex:0 0 auto!important;gap:0!important;padding:5px 0 max(5px,env(safe-area-inset-bottom))!important;
+}
+dialog[data-id='avatar'] .studio44-page-nav button:not(.studio44-save){display:none!important}
+dialog[data-id='avatar'] .studio44-page-nav .studio44-save{
+  display:flex!important;grid-column:1!important;width:100%!important;min-height:48px!important;
+  align-items:center!important;justify-content:center!important;visibility:visible!important;
+  opacity:1!important;position:relative!important;z-index:30!important;
+}
+@media(max-width:900px){
+  dialog[data-id='avatar'] .studio44-page,
+  dialog[data-id='avatar'] .studio44-page[hidden]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+
+
+/* Studio 4.4: one continuous scrollable editor with save pinned at the top. */
+dialog[data-id='avatar'] .studio44-wizard,
+dialog[data-id='avatar'] .studio44-stage-two {
+  min-height:0!important;
+  height:100%!important;
+  overflow:hidden!important;
+}
+dialog[data-id='avatar'] .studio44-stage-two {
+  display:flex!important;
+  flex-direction:column!important;
+}
+dialog[data-id='avatar'] .studio44-stage-two>.studio44-editor {
+  display:flex!important;
+  flex:1 1 auto!important;
+  min-height:0!important;
+  height:100%!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  gap:8px!important;
+}
+dialog[data-id='avatar'] .studio44-editor>.studio44-save {
+  order:-2!important;
+  position:sticky!important;
+  top:0!important;
+  z-index:30!important;
+  width:100%!important;
+  min-height:48px!important;
+  flex:none!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  margin:0 0 6px!important;
+  border-radius:12px!important;
+  background:linear-gradient(110deg,#1769b7,#287fda)!important;
+  color:#fff!important;
+  font-weight:900!important;
+}
+dialog[data-id='avatar'] .studio44-editor>.studio44-stage-label {
+  order:-1!important;
+  flex:none!important;
+}
+dialog[data-id='avatar'] .studio44-tabs,
+dialog[data-id='avatar'] .studio44-page-nav {
+  display:none!important;
+}
+dialog[data-id='avatar'] .studio44-pages {
+  display:flex!important;
+  flex-direction:column!important;
+  flex:0 0 auto!important;
+  min-height:0!important;
+  height:auto!important;
+  overflow:visible!important;
+  gap:12px!important;
+}
+dialog[data-id='avatar'] .studio44-page,
+dialog[data-id='avatar'] .studio44-page[hidden] {
+  display:block!important;
+  visibility:visible!important;
+  height:auto!important;
+  min-height:0!important;
+  overflow:visible!important;
+  flex:none!important;
+}
+dialog[data-id='avatar'] .studio44-page .studio44-choice-grid {
+  display:grid!important;
+  grid-template-columns:repeat(auto-fit,minmax(82px,1fr))!important;
+  gap:7px!important;
+}
+dialog[data-id='avatar'] .studio44-stage-two>.studio44-page-nav {display:none!important}

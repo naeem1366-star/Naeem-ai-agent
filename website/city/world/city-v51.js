@@ -3915,6 +3915,7 @@ if(studio){
     tab.innerHTML='<span aria-hidden="true">'+icon+'</span><small>'+label+'</small>';
     tab.setAttribute("aria-label",label);tab.title=label;
     let page=X(pageHost,"section","studio44-page");
+    X(page,"h3","studio44-section-title",icon+" "+label);
     pageMap[key]={tab,page};
     if(source){
       if(source.firstElementChild?.tagName==="SUMMARY")source.firstElementChild.remove();
@@ -3947,7 +3948,7 @@ if(studio){
   stageTwo.append(pageNav);
   let saveCharacter=We(stageTwo,"✓ تکمیل ساخت و ورود به شهر",()=>t(i),"primary studio44-save");
   saveCharacter.type="button";
-  pageNav.append(saveCharacter);
+  editor.insertBefore(saveCharacter,stageTwoHead);
   saveCharacter.setAttribute("aria-label","تکمیل ساخت شخصیت، ذخیره و ورود به شهر");
   function showPage(key){
     activePage=key;
@@ -3957,7 +3958,7 @@ if(studio){
     for(let [name,item] of Object.entries(pageMap)){
       item.tab.classList.toggle("active",name===key);
       item.tab.setAttribute("aria-pressed",String(name===key));
-      item.page.hidden=name!==key;
+      item.page.hidden=false;
     }
     previous.disabled=idx===0;
     next.textContent=idx===pageOrder.length-1?"همهٔ بخش‌ها تکمیل شد":"بعدی ←";
