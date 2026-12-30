@@ -6631,3 +6631,49 @@ dialog[data-id='avatar'] > .popTop button {
   width: 30px !important;
   height: 30px !important;
 }
+
+
+/* Final compact header for the actual #popup avatar dialog. */
+#popup[data-id="avatar"]{
+  width:min(98vw,1180px)!important;
+  max-width:98vw!important;
+  max-height:96dvh!important;
+  height:auto!important;
+  box-sizing:border-box!important;
+  padding:4px 8px 8px!important;
+  overflow:hidden!important;
+}
+#popup[data-id="avatar"] > .popTop{
+  position:absolute!important;
+  top:5px!important;
+  left:8px!important;
+  right:8px!important;
+  z-index:30!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  height:32px!important;
+  min-height:32px!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+#popup[data-id="avatar"] > .popTop h1,
+#popup[data-id="avatar"] > .popTop h2,
+#popup[data-id="avatar"] > .popTop h3{
+  display:none!important;
+}
+#popup[data-id="avatar"] > .popTop button{
+  width:30px!important;
+  height:30px!important;
+  min-height:30px!important;
+  padding:4px!important;
+  border-radius:10px!important;
+}
+#popup[data-id="avatar"] .avatarBox{
+  height:calc(96dvh - 42px)!important;
+  max-height:calc(96dvh - 42px)!important;
+  min-height:0!important;
+}
