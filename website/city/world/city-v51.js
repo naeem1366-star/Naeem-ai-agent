@@ -3902,9 +3902,9 @@ if(studio){
     let page=X(pageHost,"section","studio44-page");
     pageMap[key]={tab,page};
     if(source){
-      source.querySelector(":scope > summary")?.remove();
+      if(source.firstElementChild?.tagName==="SUMMARY")source.firstElementChild.remove();
       if(filter){
-        for(let item of [...source.querySelectorAll(":scope > label.field")])if(filter(item.textContent))page.append(item);
+        for(let item of [...source.children].filter(node=>node.matches("label.field")))if(filter(item.textContent))page.append(item);
       }else while(source.firstChild)page.append(source.firstChild);
       source.remove();
     }
