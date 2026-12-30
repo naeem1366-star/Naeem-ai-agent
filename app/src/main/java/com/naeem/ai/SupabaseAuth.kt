@@ -56,7 +56,7 @@ class SupabaseAuthClient(context: Context) {
     }
 
     companion object {
-        const val GOOGLE_REDIRECT_URI = "com.naeem.ai://login-callback"
+        val GOOGLE_REDIRECT_URI: String get() = BuildConfig.APPLICATION_ID + "://login-callback"
         private const val GOOGLE_PKCE_VERIFIER = "google_oauth_code_verifier"
     }
 
