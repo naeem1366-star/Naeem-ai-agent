@@ -1,9 +1,20 @@
 # EMA — Cafe Bazaar in-app billing setup
 
 Target application:
-- Android package: com.naeem.ai
-- Current baseline: Finishing 1 / versionCode 168
+- Website package remains: com.naeem.ai (Finishing 1 / versionCode 168)
+- Bazaar package: com.naeem.ai.bazaar (EMA Bazaar / Finishing 1-Bazaar / versionCode 169)
 - Provider: Cafe Bazaar only (Myket is out of scope for this release)
+- Bazaar build is a separate Gradle build type and a separate manually triggered CI workflow; it does not publish or update the website APK.
+- OAuth callback scheme for the Bazaar package: com.naeem.ai.bazaar://login-callback and com.naeem.ai.bazaar://plugin-callback/...
+
+## First upload sequence
+1. Build and upload the signed EMA Bazaar registration APK (package/version above) to the Cafe Bazaar developer console.
+2. Complete the app's basic information in the console.
+3. Open in-app payments and create the wallet top-up products.
+4. Copy the public RSA key and exact product IDs/types/prices from the console into the implementation configuration.
+5. Implement/enable the Bazaar billing client and server-side verification, then build and test a final Bazaar APK with the same package identity and a higher version code.
+
+The first registration APK is intentionally a separate package build; it is not yet a payment-enabled release. Do not tell users that Bazaar payment works until the second, verified build is complete.
 
 ## Intended purchase flow
 1. The signed-in EMA user selects a credit pack or subscription in the existing EMA wallet.
@@ -33,10 +44,12 @@ Never grant credits solely because the client reports a successful callback. Nev
 Do not create these placeholder IDs in production. Replace them only after the actual products are created in Bazaar.
 
 ## Implementation checklist
-- [ ] Confirm the current official Bazaar Android billing SDK/API and supported Android integration instructions.
+- [x] Confirm the official Bazaar Android billing SDK family: Poolakey (Cafe Bazaar-maintained Android SDK).
+- [ ] Pin a compatible Poolakey release and add the SDK only to the Bazaar build variant.
 - [ ] Add the official dependency/repository and required manifest permission/service integration.
 - [ ] Keep billing behind a Bazaar-specific billing adapter; do not alter AI provider connections.
 - [ ] Add the public RSA key through a safe build/runtime configuration mechanism after it is obtained.
+- [ ] Add `com.naeem.ai.bazaar://login-callback` to the Supabase Auth allowed redirect URLs before testing Google sign-in in the Bazaar package.
 - [ ] Add server-side purchase verification using Bazaar's current official API.
 - [ ] Add a database ledger with unique Bazaar purchase/order/token constraints to prevent duplicate grants.
 - [ ] Map verified product IDs to server-controlled credit amounts/subscription entitlements.
@@ -55,4 +68,8 @@ Do not create these placeholder IDs in production. Replace them only after the a
 - Do not delay a verified purchase for an arbitrary 30-minute manual funding window. If EMA cannot fulfill a paid entitlement, use a clear pending/refund/support state consistent with Bazaar policy.
 
 ## Current status
-This document is preparation only. It does not claim that billing has been implemented or tested. No Bazaar public key, product IDs, prices, or server credentials have been inserted yet.
+- Separate Bazaar build type, app label, package identity, version code/name, and isolated CI workflow have been added on `feature/bazaar-inapp-billing`.
+- Website `release` build configuration and website publishing workflow were not edited.
+- The first Bazaar registration APK build is configured to run from pushes to the feature branch and upload as a GitHub Actions artifact.
+- Payment SDK/runtime flow, backend purchase verification, purchase ledger, RSA key, and product IDs are not yet implemented/configured. This is intentionally the registration stage; payment is completed after the console returns the public key and product IDs.
+- No build or payment test result is claimed until GitHub Actions reports success and the final APK is inspected.
