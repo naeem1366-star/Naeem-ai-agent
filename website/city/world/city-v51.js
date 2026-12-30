@@ -3922,8 +3922,6 @@ if(studio){
   let stageLabel=X(stageOne,"div","studio44-stage-label","مرحلهٔ ۱ از ۲ · انتخاب نام شخصیت");
   stageOne.append(aliasLabel);
   let stepOneNext=We(stageOne,"ادامهٔ ساخت شخصیت ←",()=>{if(!aliasInput.value.trim()){aliasInput.focus();aliasInput.setCustomValidity("اول نام شخصیتت را بنویس.");aliasInput.reportValidity();return}aliasInput.setCustomValidity("");stageOne.hidden=true;stageTwo.hidden=false;showPage("face")},"primary studio44-next");
-  let quickEnter=We(stageOne,"فعلاً رد شو و وارد بازی شو",()=>{window.__emaJuniorCharacterReady=true;if(g()?.profile)g().profile.onboardingRequired=false;V();},"studio44-skip");
-  quickEnter.title="ورود به شهر بدون ساخت یا تغییر شخصیت؛ اطلاعات حساب و شخصیت قبلی دست‌نخورده می‌ماند.";
   stageTwo.append(editor);
   let stageTwoHead=X(editor,"div","studio44-stage-label","مرحلهٔ ۲ از ۲ · تغییر ظاهر شخصیت");
   editor.insertBefore(stageTwoHead,tabBar);
