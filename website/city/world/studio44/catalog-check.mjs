@@ -40,8 +40,8 @@ for (const marker of [
 ]) {
   assert.ok(city.includes(marker), 'avatar modal integration missing: ' + marker);
 }
-assert.ok(city.includes('delete save.onboardingRequired;await n.change("name",{name:String(save.alias||"").trim()});await n.change("profile",{profile:save})'),
-  'Studio appearance must use the existing profile save API without sending server-only onboarding metadata');
+assert.ok(city.includes('delete save.onboardingRequired;await n.change("profile",{profile:save})'),
+  'Studio appearance must save only the avatar profile and must not rewrite the registered account name');
 assert.ok(city.includes('aliasInput.disabled=!!i.character;'), 'registered character name must be read-only after first save');
 assert.ok(city.includes('EMAJuniorStudio44Renderer.create(i.character)'), 'city preview must render the Studio 4.4 model');
 assert.ok(city.includes('portrait(H.profile.character)'), 'HUD portrait must use the saved Studio appearance');
@@ -54,7 +54,8 @@ assert.ok(api.includes('if (p.character) delete p.onboardingRequired;'), 'succes
 assert.ok(city.includes('if(!window.__emaJuniorCharacterReady&&!["avatar","name"].includes(H))H=n.identity?.firstName&&n.identity?.lastName?"avatar":"name"'), 'new players may enter name and avatar setup only until character save');
 assert.ok(city.includes('if(!window.__emaJuniorCharacterReady){pn('), 'the avatar dialog cannot be dismissed before save');
 assert.ok(city.includes('(!n.identity?.firstName||!n.identity?.lastName)?(window.__imaNamePrompt=true,J("name")):!window.__emaJuniorCharacterReady?J("avatar")'), 'new players must enter name first, then character creation');
-assert.ok(city.includes('stageOne.append(aliasLabel)')&&city.includes('stepOneNext'), 'character creator must begin with a name-only step and a working next button');
+assert.ok(city.includes('مرحلهٔ ۱ از ۲ · آماده‌سازی شخصیت')&&city.includes('نام و نام خانوادگی حساب ثابت است')&&city.includes('stepOneNext'), 'character creator must preserve the registered name and provide a working first-stage next button');
+assert.ok(city.includes('a.replaceChildren(wizard)'), 'legacy avatar controls must be removed so only the Studio 4.4 wizard remains');
 assert.ok(city.includes('studio44-page-nav')&&city.includes('ذخیره و ورود به شهر ✓'), 'character creator must provide previous, next and save navigation');
 assert.ok(city.includes('let pageNav=X(stageTwo,"div","studio44-page-nav")')&&city.includes('stageTwo.append(pageNav)'), 'wizard navigation must be a visible footer in the appearance stage');
 assert.ok(city.includes('if(delta>0&&idx===pageOrder.length-1){t(i);return}'), 'final next action must save the configured character directly');
