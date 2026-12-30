@@ -15,6 +15,13 @@ if (html.includes('id="rotateNotice"') || css.includes('@media(max-width:700px) 
 if (!html.includes('data-open="friends"') || !html.includes('data-open="talk"')) {
   throw new Error('Existing citizen/chat shortcuts must be preserved');
 }
+if (html.includes('کافهٔ صورتی') || html.includes('پارک محلی') || html.includes('چالش ستاره') ||
+    html.includes('data-idea="اینجا یه کافه صورتی') || html.includes('data-idea="یه پارک بساز')) {
+  throw new Error('Removed preset city suggestions must not return');
+}
+if (!html.includes('id="shuffle"')) {
+  throw new Error('Fresh idea dice shortcut must remain available');
+}
 if (!html.includes('id="academyTab"') || !html.includes('id="classroomTab"')) {
   throw new Error('Existing research/school shortcuts must be preserved');
 }
