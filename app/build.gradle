@@ -211,22 +211,33 @@ tasks.named("preBuild").configure { dependsOn("downloadModuleBackdropImages") }
 // EMA-126: chat attachment visibility, media-intent routing, and unified EMA Plus styling.
 
  
-// Bundle the exact website intro MP4 so video and soundtrack stay in sync in the Android app.
-tasks.register("copyEmaIntroVideo", Copy) {
-    def sourceVideo = rootProject.file("preview60fps.mp4")
-    from(sourceVideo)
-    into("$projectDir/src/main/assets")
-    rename { "preview60fps.mp4" }
-    doFirst {
-        if (!sourceVideo.exists() || sourceVideo.length() < 1000000L) {
-            if (sourceVideo.exists()) sourceVideo.delete()
-            // The original MP4 is stored on the repository main branch; restore it into this release workspace.
-            downloadWithTimeout("https://raw.githubusercontent.com/naeem1366-star/Naeem-ai-agent/main/preview60fps.mp4", sourceVideo)
+// Stage the official intro MP4 as a generated Android asset. The download is a
+// separate task so Gradle resolves the Copy task's input only after the file exists.
+def emaIntroVideoFile = rootProject.file("preview60fps.mp4")
+def emaIntroAssetDir = file("$buildDir/generated/emaIntroAssets")
+android.sourceSets.main.assets.srcDir(emaIntroAssetDir)
+
+tasks.register("downloadEmaIntroVideo") {
+    outputs.file(emaIntroVideoFile)
+    doLast {
+        if (!emaIntroVideoFile.exists() || emaIntroVideoFile.length() < 1000000L) {
+            if (emaIntroVideoFile.exists()) emaIntroVideoFile.delete()
+            downloadWithTimeout(
+                "https://raw.githubusercontent.com/naeem1366-star/Naeem-ai-agent/main/preview60fps.mp4",
+                emaIntroVideoFile
+            )
         }
-        if (!sourceVideo.exists() || sourceVideo.length() < 1000000L) {
+        if (!emaIntroVideoFile.exists() || emaIntroVideoFile.length() < 1000000L) {
             throw new GradleException("The shared EMA intro video preview60fps.mp4 could not be restored or is incomplete.")
         }
     }
+}
+
+tasks.register("copyEmaIntroVideo", Copy) {
+    dependsOn("downloadEmaIntroVideo")
+    from(emaIntroVideoFile)
+    into(emaIntroAssetDir)
+    rename { "preview60fps.mp4" }
 }
 tasks.named("preBuild").configure { dependsOn("copyEmaIntroVideo") }
 
