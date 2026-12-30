@@ -2,6 +2,9 @@ name: EMA Bazaar APK (registration build)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/bazaar-inapp-billing
 
 permissions:
   contents: read
