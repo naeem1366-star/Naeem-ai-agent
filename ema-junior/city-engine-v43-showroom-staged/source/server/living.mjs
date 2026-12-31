@@ -15,6 +15,7 @@ export function lifeStore(
   stage,
   clock = Date.now,
   strict = false,
+  starterCredits = 1,
 ) {
   tx(() => db.exec(readFileSync(new URL('./living.sql', import.meta.url), 'utf8')));
   const account = (r, id) => q('SELECT * FROM life_user WHERE r=? AND uid=?').get(r, id);
@@ -76,7 +77,7 @@ export function lifeStore(
           trade: !!s.trade && !!s.build,
         };
         q('INSERT INTO life_user(r,uid,state,family) VALUES(?,?,?,?)').run(r, id, JSON.stringify(p), family);
-        entry(r, id, randomUUID(), 'start', strict ? 1 : 80, 0, clock());
+        entry(r, id, randomUUID(), 'start', starterCredits, 0, clock());
       } else {
         const p = state(a);
         p.trade = !!s.trade && !!s.build;
