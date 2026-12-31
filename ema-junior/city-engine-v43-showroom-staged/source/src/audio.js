@@ -24,12 +24,6 @@ export function sound() {
     const now=ctx.currentTime;
     pad.gain.setValueAtTime(0.0001,now);
     pad.gain.linearRampToValueAtTime(0.16,now+2.5);
-    musicTimer=setInterval(()=>{
-      if(!enabled||!ctx) return;
-      const root=[110,123.47,98,130.81][Math.floor(Date.now()/9000)%4];
-      const notes=[root,root*1.5,root*2];
-      ambience.filter(x=>x instanceof OscillatorNode).forEach((o,i)=>o.frequency.setTargetAtTime(notes[i],ctx.currentTime,1.8));
-    },9000);
   }
   function rpm(vel) {
     if (!ctx) return;
@@ -74,7 +68,7 @@ export function sound() {
       try {
         start(); ctx.resume(); enabled=!enabled;
         if(!enabled){globalThis.speechSynthesis?.cancel();clearInterval(musicTimer);clearInterval(birdTimer);musicTimer=birdTimer=0;volume.gain.setTargetAtTime(0,ctx.currentTime,.12);}
-        else {volume.gain.setTargetAtTime(.13,ctx.currentTime,.8);musicTimer=setInterval(()=>{if(enabled){}},9000);birdTimer=setInterval(()=>{if(enabled&&Math.random()<.58)chirp();},6500);}
+        else {volume.gain.setTargetAtTime(.13,ctx.currentTime,.8);musicTimer=setInterval(()=>{if(!enabled||!ctx)return;const root=[110,123.47,98,130.81][Math.floor(Date.now()/9000)%4];const notes=[root,root*1.5,root*2];ambience.filter(x=>typeof OscillatorNode!=='undefined'&&x instanceof OscillatorNode).forEach((o,i)=>o.frequency.setTargetAtTime(notes[i],ctx.currentTime,1.8));},9000);birdTimer=setInterval(()=>{if(enabled&&Math.random()<.58)chirp();},6500);}
         tone('click'); return enabled;
       } catch { return false; }
     },
