@@ -7,7 +7,7 @@ const js = fs.readFileSync('website/city/world/city-v51.js', 'utf8');
 const css = fs.readFileSync('website/city/world/skin.css', 'utf8');
 
 const api = fs.readFileSync("supabase/functions/junior-city-v4-api/index.ts", "utf8");
-if (!html.includes('./city-ambience.js?v=3') || !js.includes('n.call("life",{action:"wallet"})') ||
+if (!html.includes('./city-ambience.js?v=4') || !js.includes('n.call("life",{action:"wallet"})') ||
     !api.includes("economy:life?.enabled===true")) {
   throw new Error("City ambience and enabled live wallet permission must load in production");
 }
