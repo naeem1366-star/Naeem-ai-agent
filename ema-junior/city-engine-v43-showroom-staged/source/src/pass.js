@@ -247,8 +247,8 @@ export function pass(w, link, { host, open, close, toast, travel, allowTravel, c
     const origin = center(S.place);
     return lot.items.some(
       (o) =>
-        ['house', 'villa', 'castle', 'tower', 'shop', 'cafe'].includes(o.kind) &&
-        Math.hypot(origin.x + o.x - S.pos.x, origin.z + o.z - S.pos.z) < 8 * o.scale,
+        ['house', 'villa', 'castle', 'tower', 'shop', 'cafe', 'school', 'library', 'hospital'].includes(o.kind) &&
+        Math.hypot(origin.x + o.x - S.pos.x, origin.z + o.z - S.pos.z) < 10 * o.scale,
     );
   };
   function options() {
@@ -260,29 +260,7 @@ export function pass(w, link, { host, open, close, toast, travel, allowTravel, c
     if (here?.key === 'bank' && Math.hypot(S.pos.x - here.x * 46 - 10.4, S.pos.z - here.z * 46 - 2.26) < 3.9)
       return 'place';
     if (here && Math.hypot(S.pos.x - here.x * 46, S.pos.z - here.z * 46 - 10) < 10) return 'place';
-    if (stage >= 2 && nearestHouse()) {
-      const lot = S.land.get(S.place),
-        origin = center(S.place);
-      if (
-        !lot.items.some(
-          (o) =>
-            [
-              'car',
-              'bench',
-              'target',
-              'rocket',
-              'fountain',
-              'pool',
-              'pond',
-              'star',
-              'gate',
-              'pad',
-              'boost',
-            ].includes(o.kind) && Math.hypot(o.x + origin.x - S.pos.x, o.z + origin.z - S.pos.z) < 3.8,
-        )
-      )
-        return 'room';
-    }
+    if (stage >= 2 && nearestHouse()) return 'room';
     return null;
   }
   function interact() {
