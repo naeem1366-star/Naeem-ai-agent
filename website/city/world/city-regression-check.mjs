@@ -44,7 +44,7 @@ if (!lifeSim.includes('نیازهای شخصیت') || !lifeSim.includes('شغل 
 new vm.Script(store, { filename: 'home-store.js' });
 if (!html.includes('./home-store.css?v=2') || !html.includes('./home-store.js?v=2') ||
     !html.includes('data-open="homeInterior"') ||
-    !js.includes('window.emaJuniorFurnitureStoreScene') || !js.includes('autoEntryKey') || !js.includes('e.atlas?.lots') || !js.includes('designs.get(id)') || js.includes('c.land?.forEach') || !js.includes('doorPoint(item,id)') || !js.includes('distance<=2.8') ||
+    !js.includes('window.emaJuniorFurnitureStoreScene') || !js.includes('autoEntryKey') || !js.includes('e.atlas?.lots') || !js.includes('designs.get(id)') || js.includes('c.land?.forEach') || !js.includes('doorPoint(item,id)') || !js.includes('distance<=2.8') || !js.includes('lowPowerDevice') || !js.includes('navigator.deviceMemory') ||
     !js.includes('action.hidden=true') || !js.includes('n("furnitureStore"')) ||
     !store.includes('function roomShell(size)') || !store.includes('function roomDetails(size)') ||
     !store.includes('window opening') || !store.includes('front entry opening') ||
