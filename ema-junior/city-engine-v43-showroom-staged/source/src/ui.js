@@ -382,6 +382,8 @@ async function main() {
     controls: 'کنترل و آسمان',
     motors: 'نمایشگاه شتاب',
     avatar: 'شخصیت من',
+    profile: 'پروفایل من',
+    wallet: 'کیف پول و کردیت',
     help: 'راهنمای ایما جونیور',
     map: 'نقشهٔ ایما جونیور',
     talk: 'گفت‌وگوی شهر',
@@ -488,6 +490,49 @@ async function main() {
         close();
         plan(op);
       });
+    }
+    if (id === 'profile') {
+      const p = mine(), identity = link.identity || {};
+      add(host, 'h3', '', name(p, identity));
+      add(host, 'p', 'info', 'پروفایل بازیکن و اطلاعات شخصیت');
+      add(host, 'div', 'row', 'نقش شهروندی: ' + (roles[p.profile.role] || 'بازیکن'));
+      add(host, 'div', 'row', 'نام نمایشی: ' + name(p, identity));
+      btn(host, 'ویرایش ظاهر شخصیت', () => open('avatar'), 'primary');
+      btn(host, 'مشاهدهٔ کیف پول و کردیت', () => open('wallet'), 'secondary');
+      return;
+    }
+    if (id === 'wallet') {
+      add(host, 'p', 'info', 'در حال دریافت موجودی ثبت‌شده در سرور…');
+      link.call('economy', { action: 'state' }).then((data) => {
+        if (!modal.open || modal.dataset.id !== 'wallet') return;
+        host.replaceChildren();
+        const m = data?.me;
+        if (!m) throw Error('Wallet state is unavailable');
+        add(host, 'p', 'info', 'کیف پول آزمایشی · موجودی از سرور خوانده شده است؛ این اعداد پول نقد یا موجودی بانکی نیستند.');
+        for (const [label, value] of [
+          ['کردیت بازی', m.gc ?? 0],
+          ['کردیت درآمدی', m.ec ?? 0],
+          ['توکن ایما', m.ima ?? 0],
+        ]) {
+          const card = add(host, 'div', 'row');
+          add(card, 'b', '', label);
+          add(card, 'strong', '', fa(value));
+        }
+        add(host, 'h3', '', 'آخرین تراکنش‌ها');
+        if (!data.tx?.length) add(host, 'p', 'muted', 'هنوز تراکنشی ثبت نشده است.');
+        for (const tx of (data.tx || []).slice(0, 6)) {
+          const row = add(host, 'div', 'row');
+          add(row, 'b', '', String(tx.kind || 'تراکنش'));
+          add(row, 'small', '', 'کردیت بازی: ' + fa(tx.gc || 0) + ' · کردیت درآمدی: ' + fa(tx.ec || 0));
+        }
+        $('walletCount').textContent = fa(m.gc ?? 0);
+      }).catch(() => {
+        if (!modal.open || modal.dataset.id !== 'wallet') return;
+        host.replaceChildren();
+        add(host, 'p', 'info', 'کیف پول هنوز به سرویس اقتصادی سرور متصل نیست. برای جلوگیری از نمایش موجودی ساختگی، فعلاً عددی نشان نمی‌دهم.');
+        btn(host, 'تلاش دوباره', () => open('wallet'), 'primary');
+      });
+      return;
     }
     if (id === 'avatar') {
       let cancel = false,
@@ -612,6 +657,9 @@ async function main() {
     },
   };
   updateProfile();
+  link.call('economy', { action: 'state' }).then((data) => {
+    if (data?.me && $('walletCount')) $('walletCount').textContent = fa(data.me.gc ?? 0);
+  }).catch(() => {});
   w = startWorld(link, ui, audio);
   $('fly').onclick = () => {
     const enabled = w.flight();
