@@ -7,12 +7,13 @@ export const requestKey = () =>
   globalThis.crypto.randomUUID?.() ||
   Array.from(crypto.getRandomValues(new Uint8Array(18)), (n) => n.toString(16).padStart(2, '0')).join('');
 export function planet(root) {
-  const art = add(root, 'div', 'orbitArt');
+  const art = add(root, 'div', 'schoolArt');
   art.ariaHidden = 'true';
-  add(art, 'i');
-  add(art, 'em', '', '✦');
-  add(art, 'span', '', '✦');
-  add(art, 'u', '', '•');
+  add(art, 'i', 'schoolRoof');
+  const building = add(art, 'span', 'schoolBuilding');
+  for (let i = 0; i < 3; i++) add(building, 'i', 'schoolWindow');
+  add(building, 'b', 'schoolDoor');
+  add(art, 'em', 'schoolFlag', '✦');
 }
 export function toggle(parent, text) {
   const el = add(parent, 'label', 'acCheck'),
