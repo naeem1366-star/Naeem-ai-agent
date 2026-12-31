@@ -44,8 +44,9 @@ if (!lifeSim.includes('نیازهای شخصیت') || !lifeSim.includes('شغل 
 new vm.Script(store, { filename: 'home-store.js' });
 if (!html.includes('./home-store.css?v=1') || !html.includes('./home-store.js?v=1') ||
     !html.includes('data-open="homeInterior"') ||
-    !js.includes('J("furnitureStore")') || !js.includes('window.emaJuniorFurnitureStoreScene')) {
-  throw new Error('The furniture showroom and purchased-items entry points are not wired into the city');
+    !js.includes('window.emaJuniorFurnitureStoreScene') || !js.includes('autoEntryKey') ||
+    !js.includes('action.hidden=true') || !js.includes('n("furnitureStore"')) {
+  throw new Error('Automatic building entry and the furniture showroom are not wired into the city');
 }
 for (const action of ['homeStoreCatalog','homeStoreState','homeStoreBuy','homeUpgrade','homePlace','homeRemove']) {
   if (!api.includes(action)) throw new Error('Missing secure home store API action: ' + action);
