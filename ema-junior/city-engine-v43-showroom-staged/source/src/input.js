@@ -355,6 +355,8 @@ export function controls(S, keys, game, ui, choose) {
     const a = e.code,
       action = {
         Escape: ui.escape,
+        Enter: ui.interact,
+        NumpadEnter: ui.interact,
         KeyM: () => ui.open('map'),
         KeyC: () => ui.open('avatar'),
         KeyB: ui.toggle,
