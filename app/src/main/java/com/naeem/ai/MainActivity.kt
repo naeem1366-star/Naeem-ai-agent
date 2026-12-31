@@ -441,20 +441,22 @@ class MainActivity : FragmentActivity() {
 
             LaunchedEffect(authSession.value?.userId) {
                 val session = authSession.value
-                if (session != null && !guestMode.value) {
-                    val savedAccountId = profilePrefs.getString("profile_user_id", "").orEmpty()
-                    if (savedAccountId != session.userId) {
-                        // Profile details belong to the signed-in account, never to the device's previous user.
-                        profilePrefs.edit().clear().putString("profile_user_id", session.userId).apply()
-                        profileCompleted.value = false
-                    }
-                    val accountName = runCatching { auth.profileName(session.accessToken) }.getOrNull().orEmpty()
-                    if (accountName.isNotBlank()) {
-                        profilePrefs.edit().putString("user_name", accountName).putBoolean("profile_completed", true).apply()
-                        profileCompleted.value = true
-                    } else if (profilePrefs.getString("user_name", "").isNullOrBlank()) {
-                        profilePrefs.edit().putBoolean("profile_completed", false).apply()
-                        profileCompleted.value = false
+                if (session != null) {
+                    if (!guestMode.value) {
+                        val savedAccountId = profilePrefs.getString("profile_user_id", "").orEmpty()
+                        if (savedAccountId != session.userId) {
+                            // Profile details belong to the signed-in account, never to the device's previous user.
+                            profilePrefs.edit().clear().putString("profile_user_id", session.userId).apply()
+                            profileCompleted.value = false
+                        }
+                        val accountName = runCatching { auth.profileName(session.accessToken) }.getOrNull().orEmpty()
+                        if (accountName.isNotBlank()) {
+                            profilePrefs.edit().putString("user_name", accountName).putBoolean("profile_completed", true).apply()
+                            profileCompleted.value = true
+                        } else if (profilePrefs.getString("user_name", "").isNullOrBlank()) {
+                            profilePrefs.edit().putBoolean("profile_completed", false).apply()
+                            profileCompleted.value = false
+                        }
                     }
                     runCatching { auth.claimLoginGift(session.accessToken) }
                         .onSuccess { result ->
