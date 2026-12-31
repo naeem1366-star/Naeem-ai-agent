@@ -42,10 +42,13 @@ if (!lifeSim.includes('نیازهای شخصیت') || !lifeSim.includes('شغل 
 }
 
 new vm.Script(store, { filename: 'home-store.js' });
-if (!html.includes('./home-store.css?v=1') || !html.includes('./home-store.js?v=1') ||
+if (!html.includes('./home-store.css?v=2') || !html.includes('./home-store.js?v=2') ||
     !html.includes('data-open="homeInterior"') ||
     !js.includes('window.emaJuniorFurnitureStoreScene') || !js.includes('autoEntryKey') ||
-    !js.includes('action.hidden=true') || !js.includes('n("furnitureStore"')) {
+    !js.includes('action.hidden=true') || !js.includes('n("furnitureStore"')) ||
+    !store.includes('function roomShell(size)') || !store.includes('function roomDetails(size)') ||
+    !store.includes('window opening') || !store.includes('front entry opening') ||
+    !store.includes('emaHomeStoreDetails')) {
   throw new Error('Automatic building entry and the furniture showroom are not wired into the city');
 }
 for (const action of ['homeStoreCatalog','homeStoreState','homeStoreBuy','homeUpgrade','homePlace','homeRemove']) {

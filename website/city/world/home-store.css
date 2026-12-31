@@ -10,3 +10,6 @@
 .emaHomeStoreCard{display:flex;flex-direction:column;gap:7px;padding:10px;border:1px solid #34485d;border-radius:13px;background:#132536}.emaHomeStoreCard b{font-size:13px}.emaHomeStoreCard small{font-size:11px;color:#b6c8d6;min-height:30px}.emaHomeStoreCard button{background:#14566b;border-color:#2e8292;font-weight:750}
 .emaHomeStoreUpgrade{align-self:flex-start;background:#1c596c;border-color:#57b5c5}.emaHomeStoreEmpty{padding:16px;color:#c2d0dc;text-align:center}
 @media(max-width:650px){.emaHomeStoreStage{height:42vh;min-height:220px}.emaHomeStoreBottom{max-height:34vh}.emaHomeStoreHead{gap:6px;padding:8px}.emaHomeStoreName{font-size:13px}.emaHomeStoreBalance{font-size:10px}.emaHomeStoreExit{padding:6px 9px}.emaHomeStoreList{grid-template-columns:1fr 1fr}.emaHomeStoreCard{padding:8px}.emaHomeStoreCard button{font-size:10px;padding:7px 5px}}
+
+.emaHomeStoreDetails{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid #496176;border-radius:12px;background:linear-gradient(135deg,#172b3b,#203747)}
+.emaHomeStoreDetails b{font-size:13px;color:#e8f6fb}.emaHomeStoreDetails span{font-size:11px;color:#c9e2e9}.emaHomeStoreDetails small{font-size:10px;line-height:1.7;color:#9eb8c7}
