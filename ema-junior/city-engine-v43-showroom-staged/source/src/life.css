@@ -433,14 +433,16 @@ body[data-view='build'] :is(#pass, #shift) {
   border-radius: 14px;
   font-size: 13px;
 }
-.life .room3d {
+ .life .room3d {
+  height: clamp(280px, 52vw, 460px);
+  min-height: 280px;
   border-radius: 22px;
   background: radial-gradient(ellipse at center, #f7fdff, #cee8ff 73%, #c4dcff);
   overflow: hidden;
 }
 .room3d canvas {
   width: 100%;
-  height: auto;
+  height: 100%;
   touch-action: none;
   display: block;
   cursor: grab;
