@@ -10,6 +10,37 @@ const api = fs.readFileSync("supabase/functions/junior-city-v4-api/index.ts", "u
 const store = fs.readFileSync('website/city/world/home-store.js', 'utf8');
 const storeCss = fs.readFileSync('website/city/world/home-store.css', 'utf8');
 const homeMigration = fs.readFileSync('supabase/migrations/20261231175518_junior_home_store_inventory_and_upgrades.sql', 'utf8');
+const lifeSim = fs.readFileSync('website/city/world/life-sim.js', 'utf8');
+const lifeSimCss = fs.readFileSync('website/city/world/life-sim.css', 'utf8');
+const lifeSimMigration = fs.readFileSync('supabase/migrations/20261231193000_junior_life_simulation_core.sql', 'utf8');
+const lifeSimFixMigration = fs.readFileSync('supabase/migrations/20261231194500_junior_life_simulation_function_fixes.sql', 'utf8');
+
+new vm.Script(lifeSim, { filename: 'life-sim.js' });
+if (!html.includes('./life-sim.css?v=1') || !html.includes('./life-sim.js?v=1') ||
+    !html.includes('data-open="lifeSimulation"') || !js.includes('window.emaJuniorLifeSimulationScene')) {
+  throw new Error('Life simulation HUD is not wired into the city');
+}
+for (const action of ['simState','simAction','simRelationship','simFamilyCreate','simFamilyInvite','simFamilyAccept','simFamilyDecline']) {
+  if (!api.includes(action)) throw new Error('Missing life simulation API action: ' + action);
+}
+for (const table of ['city_sim_states','city_sim_actions','city_sim_relationships','city_sim_families','city_sim_family_members','city_sim_family_invites']) {
+  if (!lifeSimMigration.includes('create table if not exists public.' + table)) throw new Error('Missing persistent life simulation table: ' + table);
+}
+if (!lifeSimFixMigration.includes('greatest(s.hunger,s.energy,s.social,s.hygiene,s.fun)') ||
+    !lifeSimFixMigration.includes('p_career_key is null')) {
+  throw new Error('Life simulation SQL function corrections are missing');
+}
+for (const fn of ['junior_sim_tick','junior_sim_action','junior_sim_relationship']) {
+  if (!lifeSimMigration.includes('function public.' + fn)) throw new Error('Missing transactional life simulation function: ' + fn);
+}
+for (const feature of ['hunger','energy','hygiene','social','fun','career_key','sim_minutes','money']) {
+  if (!lifeSimMigration.includes(feature)) throw new Error('Missing life simulation state field: ' + feature);
+}
+if (!lifeSim.includes('نیازهای شخصیت') || !lifeSim.includes('شغل و درآمد') ||
+    !lifeSim.includes('روابط و خانواده') || !lifeSimCss.includes('.emaLifeMeterTrack')) {
+  throw new Error('Life simulation needs, career, relationship and family HUD is incomplete');
+}
+
 new vm.Script(store, { filename: 'home-store.js' });
 if (!html.includes('./home-store.css?v=1') || !html.includes('./home-store.js?v=1') ||
     !html.includes('data-open="homeInterior"') ||
