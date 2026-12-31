@@ -94,10 +94,10 @@ export function spacePeers(people, self, obstacles) {
   }
   return result;
 }
-export function crowd(world, link) {
+export function crowd(world, link, audio) {
   const labels = document.getElementById('labels'),
     units = new Map();
-  let selfMessage;
+  let selfMessage, lastVoice = 0;\n  const botDistances = new Map();
   function show(id, p, profile, nick, bot, me, state, dt, t, time) {
     profile = gameProfile(profile);
     const entry = units.get(id),
@@ -247,6 +247,10 @@ export function crowd(world, link) {
       for (let [b, p] of nearby) {
         const d = distance(p, pos);
         if (d > (build ? 56 : 68) || shown >= 8) break;
+        const previous = botDistances.get(b.i) ?? d;
+        if (p.car && previous > 11 && d < 8) audio?.passby?.(p.speed);
+        if (!p.car && d < 8 && time - lastVoice > 9000 && audio?.speak?.('سلام! حالت چطوره؟')) lastVoice = time;
+        botDistances.set(b.i, d);
         if (!build && d < (p.car ? 2.5 : 1.05)) continue;
         const sold = state.land.solid.some(([x, z, w, h]) => Math.abs(p.x - x) < w && Math.abs(p.z - z) < h);
         if (sold && !p.car) {
