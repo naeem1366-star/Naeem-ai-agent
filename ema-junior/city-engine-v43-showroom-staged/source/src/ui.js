@@ -101,7 +101,7 @@ async function main() {
   function updateProfile() {
     const p = mine();
     $('face').src = PORTRAITS[p.profile.actor];
-    $('username').textContent = name(p);
+    $('username').textContent = name(p, link.identity);
     $('role').textContent = roles[p.profile.role] + (totalPoints ? ' · ' + fa(totalPoints) + ' ⭐' : '');
     $('talkTab').disabled = !link.perm.chat;
     $('buildTab').disabled = !link.perm.build;
@@ -530,9 +530,23 @@ async function main() {
     toggle,
     interact() {
       const here = site(w.S.place);
-      if (link.perm.academy && here && ['school', 'university'].includes(here.key)) {
-        open('academy', here.key === 'university' ? 'shelf' : 'daily');
-        return;
+      if (link.perm.academy) {
+        let school = null;
+        for (const lot of link.atlas.lots) {
+          const design = lot.id === link.me.id ? link.me.bp : link.designs.get(lot.id)?.bp;
+          if (!design?.items) continue;
+          const origin = center(lot.id);
+          for (const item of design.items) {
+            if (item.kind !== 'school') continue;
+            const d = Math.hypot(origin.x + item.x - w.S.pos.x, origin.z + item.z - w.S.pos.z);
+            if (d < Math.max(10, 10 * (Number(item.scale) || 1)) && (!school || d < school.distance)) school = { distance: d };
+          }
+        }
+        if (school) { open('academy', 'daily'); return; }
+        if (here && ['school', 'university'].includes(here.key)) {
+          open('academy', here.key === 'university' ? 'shelf' : 'daily');
+          return;
+        }
       }
       if (!life?.interact()) journey?.interact();
     },
