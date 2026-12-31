@@ -375,6 +375,82 @@ async function actLife(s:any,b:any) {
       return await query<any>(db.rpc("junior_home_remove_placement",{p_user_id:s.user_id,p_placement_id:d.placement_id}));
     }
   }
+  if(["simState","simAction","simRelationship","simFamilyCreate","simFamilyInvite","simFamilyAccept","simFamilyDecline"].includes(b.action)) {
+    await hit("life-sim:"+s.user_id,40);
+    const d=b.data||{};
+    if(b.action==="simState") {
+      const state=await query<any>(db.rpc("junior_sim_tick",{p_room:ROOM,p_user:s.user_id,p_resident_no:s.id}));
+      const [people,relationships,members,invites]=await Promise.all([
+        query<any[]>(db.from("city_residents").select("user_id,resident_no,banned").eq("room_key",ROOM).eq("banned",false).neq("user_id",s.user_id).order("resident_no").limit(80)),
+        query<any[]>(db.from("city_sim_relationships").select("peer_user_id,score,stage,last_interaction_at").eq("room_key",ROOM).eq("user_id",s.user_id).order("score",{ascending:false})),
+        query<any[]>(db.from("city_sim_family_members").select("family_id,role").eq("user_id",s.user_id)),
+        query<any[]>(db.from("city_sim_family_invites").select("id,family_id,inviter_user_id,created_at").eq("invitee_user_id",s.user_id).eq("status","pending").order("created_at",{ascending:false}).limit(20))
+      ]);
+      const peerNos=new Map(people.map((x:any)=>[x.user_id,x.resident_no]));
+      const rels=relationships.map((x:any)=>({resident_no:peerNos.get(x.peer_user_id)||0,score:x.score,stage:x.stage,last_interaction_at:x.last_interaction_at})).filter((x:any)=>x.resident_no>0);
+      const familyIds=members.map((x:any)=>x.family_id);
+      const [families,inviteFamilies]=await Promise.all([
+        familyIds.length?query<any[]>(db.from("city_sim_families").select("id,name,owner_user_id").in("id",familyIds)):Promise.resolve([]),
+        invites.length?query<any[]>(db.from("city_sim_families").select("id,name").in("id",invites.map((x:any)=>x.family_id))):Promise.resolve([])
+      ]);
+      return {state,people:people.map((x:any)=>({resident_no:x.resident_no})),relationships:rels,families:families.map((x:any)=>({id:x.id,name:x.name,role:members.find((m:any)=>m.family_id===x.id)?.role||"member"})),invites:invites.map((x:any)=>({id:x.id,family_id:x.family_id,name:inviteFamilies.find((f:any)=>f.id===x.family_id)?.name||"خانواده",from:peerNos.get(x.inviter_user_id)||0}))};
+    }
+    if(b.action==="simAction") {
+      shape(d,["action","request_key","career_key"]);
+      check(["career","eat","sleep","shower","socialize","fun","rest","work"].includes(d.action),"این فعالیت معتبر نیست.");
+      check(typeof d.request_key==="string"&&/^[a-zA-Z0-9_-]{16,80}$/.test(d.request_key),"شناسهٔ فعالیت معتبر نیست.");
+      if(d.action==="career") check(typeof d.career_key==="string","یک شغل انتخاب کن.");
+      const out=await query<any>(db.rpc("junior_sim_action",{p_room:ROOM,p_user:s.user_id,p_resident_no:s.id,p_action:d.action,p_request_key:d.request_key,p_career_key:d.career_key||null}));
+      return out;
+    }
+    if(b.action==="simRelationship") {
+      shape(d,["peer_no","action"]);
+      const peerNo=number(d.peer_no,1,1000000);
+      check(["talk","compliment","play"].includes(d.action),"تعامل اجتماعی معتبر نیست.");
+      const peer=await query<any>(db.from("city_residents").select("user_id,banned").eq("room_key",ROOM).eq("resident_no",peerNo).maybeSingle());
+      check(peer&&!peer.banned,"این بازیکن در دسترس نیست.",404);
+      const out=await query<any>(db.rpc("junior_sim_relationship",{p_room:ROOM,p_user:s.user_id,p_peer:peer.user_id,p_action:d.action}));
+      return {ok:true,relationship:out.relationship,peer_no:peerNo,mutual_score:out.mutual_score};
+    }
+    if(b.action==="simFamilyCreate") {
+      shape(d,["name"]);
+      check(typeof d.name==="string"&&d.name.trim().length>=2&&d.name.trim().length<=36&&!/[<>]/.test(d.name),"نام خانواده معتبر نیست.");
+      const existing=await query<any[]>(db.from("city_sim_family_members").select("family_id").eq("user_id",s.user_id).limit(1));
+      check(existing.length===0,"در حال حاضر عضو یک خانواده هستی.",409);
+      const family=await query<any>(db.from("city_sim_families").insert({room_key:ROOM,name:d.name.trim(),owner_user_id:s.user_id}).select("id,name").single());
+      await query(db.from("city_sim_family_members").insert({family_id:family.id,user_id:s.user_id,role:"owner"}));
+      return {ok:true,family};
+    }
+    if(b.action==="simFamilyInvite") {
+      shape(d,["family_id","peer_no"]);
+      check(typeof d.family_id==="string"&&/^[0-9a-f-]{36}$/i.test(d.family_id),"شناسهٔ خانواده معتبر نیست.");
+      const peerNo=number(d.peer_no,1,1000000);
+      const membership=await query<any>(db.from("city_sim_family_members").select("role").eq("family_id",d.family_id).eq("user_id",s.user_id).maybeSingle());
+      check(membership,"عضو این خانواده نیستی.",403);
+      const peer=await query<any>(db.from("city_residents").select("user_id,banned").eq("room_key",ROOM).eq("resident_no",peerNo).maybeSingle());
+      check(peer&&!peer.banned&&peer.user_id!==s.user_id,"بازیکن مقصد معتبر نیست.",404);
+      const rel=await query<any>(db.from("city_sim_relationships").select("score").eq("room_key",ROOM).eq("user_id",s.user_id).eq("peer_user_id",peer.user_id).maybeSingle());
+      check(Number(rel?.score||0)>=20,"برای دعوت به خانواده، اول باید با این بازیکن بیشتر آشنا شوی.",403);
+      const pending=await query<any>(db.from("city_sim_family_invites").select("id").eq("family_id",d.family_id).eq("invitee_user_id",peer.user_id).maybeSingle());
+      check(!pending,"برای این بازیکن قبلاً دعوت فرستاده‌ای.",409);
+      const invite=await query<any>(db.from("city_sim_family_invites").insert({family_id:d.family_id,inviter_user_id:s.user_id,invitee_user_id:peer.user_id}).select("id").single());
+      return {ok:true,invite_id:invite.id};
+    }
+    if(b.action==="simFamilyAccept"||b.action==="simFamilyDecline") {
+      shape(d,["invite_id"]);
+      check(typeof d.invite_id==="string"&&/^[0-9a-f-]{36}$/i.test(d.invite_id),"دعوت معتبر نیست.");
+      const invite=await query<any>(db.from("city_sim_family_invites").select("id,family_id,status").eq("id",d.invite_id).eq("invitee_user_id",s.user_id).eq("status","pending").maybeSingle());
+      check(invite,"این دعوت دیگر فعال نیست.",404);
+      const status=b.action==="simFamilyAccept"?"accepted":"declined";
+      await query(db.from("city_sim_family_invites").update({status,responded_at:new Date().toISOString()}).eq("id",invite.id).eq("status","pending"));
+      if(status==="accepted") {
+        const count=await query<any[]>(db.from("city_sim_family_members").select("family_id").eq("user_id",s.user_id).limit(1));
+        check(count.length===0,"قبلاً عضو خانوادهٔ دیگری شده‌ای.",409);
+        await query(db.from("city_sim_family_members").insert({family_id:invite.family_id,user_id:s.user_id,role:"member"}));
+      }
+      return {ok:true,status};
+    }
+  }
   if(b.action==="wallet") { const a=await lifeAccount(s.user_id,s.id); return {pocket:a.pocket,vault:a.vault}; }
   const cfg=await query<any>(db.from("city_life_config").select("enabled,stage").eq("room_key",ROOM).single());
   check(cfg.enabled && cfg.stage>=1,"زندگی شهری ۴.۱ هنوز برای این شهر فعال نشده است.",403);
@@ -385,7 +461,7 @@ async function actLife(s:any,b:any) {
   if(stage>=4) daily.sort((x:any,y:any)=>Number(y.group===a.state.interest)-Number(x.group===a.state.interest));
   const d=b.data||{};
   const reqRef=()=>{check(typeof b.key==="string"&&/^[a-zA-Z0-9_-]{16,80}$/.test(b.key),"شناسهٔ درخواست معتبر نیست.");return "life:"+s.user_id+":"+b.key;};
-  const allowedWithoutBuild=["state","save","take","report","intro","notify"];
+  const allowedWithoutBuild=["state","save","take","report","intro","notify","simState","simAction","simRelationship","simFamilyCreate","simFamilyInvite","simFamilyAccept","simFamilyDecline"];
   if(!allowedWithoutBuild.includes(b.action||"state")) check((await permissions(s)).build,"این بخش برای این حساب فعال نیست.",403);
   const apply=async(state:any,kind:string|null=null,amount=0,peer:string|null=null,peerState:any=null,userId=s.user_id,version=a.version)=>{
     const ref=reqRef();
