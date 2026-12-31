@@ -41,6 +41,7 @@ export async function connect() {
     sessionStorage.setItem('ima.session', token);
   } catch {}
   let epoch = 0,
+    identity = snapshot.identity || {},
     me,
     atlas,
     online = [],
@@ -54,6 +55,7 @@ export async function connect() {
     seen = new Map();
   let keys = [];
   function update(r) {
+    if (r.identity) identity = r.identity;
     if (r.epoch < epoch) return;
     delta = r.now - Date.now();
     epoch = r.epoch;
@@ -112,6 +114,9 @@ export async function connect() {
     call,
     get me() {
       return me;
+    },
+    get identity() {
+      return identity;
     },
     get atlas() {
       return atlas;
