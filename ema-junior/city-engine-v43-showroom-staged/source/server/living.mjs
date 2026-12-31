@@ -76,7 +76,7 @@ export function lifeStore(
           trade: !!s.trade && !!s.build,
         };
         q('INSERT INTO life_user(r,uid,state,family) VALUES(?,?,?,?)').run(r, id, JSON.stringify(p), family);
-        entry(r, id, randomUUID(), 'start', 1, 0, clock());
+        entry(r, id, randomUUID(), 'start', strict ? 1 : 80, 0, clock());
       } else {
         const p = state(a);
         p.trade = !!s.trade && !!s.build;
