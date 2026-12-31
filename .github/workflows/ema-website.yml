@@ -32,6 +32,8 @@ jobs:
           node --check website/ema-particle-orb.js
           node --check website/ema-entry-flow.js
           node --check website/city/world/city-v51.js
+          node --check website/city/world/city-ambience.js
+          node --test tests/studio-profile.test.mjs
           node website/city/world/city-regression-check.mjs
           node --check app/src/main/assets/ema-particle-orb.js
           node <<'NODE'
