@@ -511,7 +511,8 @@ async function main() {
         if (!m) throw Error('Wallet state is unavailable');
         add(host, 'p', 'info', 'کیف پول آزمایشی · موجودی از سرور خوانده شده است؛ این اعداد پول نقد یا موجودی بانکی نیستند.');
         for (const [label, value] of [
-          ['کردیت بازی', m.gc ?? 0],
+          ['کردیت شهر', life?.balance?.() ?? m.gc ?? 0],
+          ['کردیت کیف اقتصادی', m.gc ?? 0],
           ['کردیت درآمدی', m.ec ?? 0],
           ['کل کردیت کسب‌شده', m.earned ?? 0],
           ['توکن ایما', m.ima ?? 0],
@@ -527,7 +528,7 @@ async function main() {
           add(row, 'b', '', String(tx.kind || 'تراکنش'));
           add(row, 'small', '', 'کردیت بازی: ' + fa(tx.gc || 0) + ' · کردیت درآمدی: ' + fa(tx.ec || 0));
         }
-        $('walletCount').textContent = fa(m.gc ?? 0);
+        $('walletCount').textContent = fa(life?.balance?.() ?? m.gc ?? 0);
       }).catch(() => {
         if (!modal.open || modal.dataset.id !== 'wallet') return;
         host.replaceChildren();
