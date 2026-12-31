@@ -245,7 +245,7 @@ export function pass(w, link, { host, open, close, toast, travel, allowTravel, c
   const nearestHouse = () => {
     let nearest = null;
     let best = Infinity;
-    const kinds = ['house', 'villa', 'castle', 'tower', 'shop', 'cafe', 'school', 'library', 'hospital'];
+    const kinds = ['house', 'villa', 'castle', 'tower', 'shop', 'cafe', 'school', 'library', 'hospital', 'gym'];
     for (const parcel of link.atlas.lots) {
       const bp = parcel.id === id ? link.me.bp : link.designs.get(parcel.id)?.bp;
       if (!bp?.items?.length) continue;
@@ -280,7 +280,7 @@ export function pass(w, link, { host, open, close, toast, travel, allowTravel, c
     if (op === 'room') {
       const house = nearestHouse();
       if (!house) return false;
-      open('life', house.id === id ? 'home' : { page: 'visitShop', value: house.id });
+      open('life', { page: 'building', value: house });
       return true;
     }
     if (op === 'place') {
