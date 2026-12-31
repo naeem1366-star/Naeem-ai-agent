@@ -14,7 +14,7 @@ function gameProfile(profile) {
     const n = Number(value);
     return Number.isFinite(n) ? ((Math.trunc(n) % max) + max) % max : fallback;
   };
-  const hairNumber = Number(String(c.hair || '').match(/\\d+/)?.[0] ?? 0);
+  const hairNumber = Number(String(c.hair || '').match(/\d+/)?.[0] ?? 0);
   const dye = Array.isArray(c.dye) ? c.dye[0] : c.dye;
   const top = String(c.top || 'tee0');
   return {
