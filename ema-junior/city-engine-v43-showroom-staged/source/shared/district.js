@@ -211,14 +211,14 @@ export const centers = [
   question,
   answers,
   correct,
-  id: -14 - i,
+  id: -15 - i,
   x: -10,
   z: i - 7,
 }));
 export const properties = Array.from({ length: 12 }, (_, i) => ({
   key: 'deed',
   pid: i + 1,
-  id: -14 - centers.length - i,
+  id: -15 - centers.length - i,
   x: 10,
   z: i - 6,
   symbol: '🏘️',
@@ -227,7 +227,7 @@ export const properties = Array.from({ length: 12 }, (_, i) => ({
   page: 'estate',
 }));
 export const sites = [...centers, ...properties, university, dealer];
-export const site = (id) => sites[-14 - id];
+export const site = (id) => (id === -14 ? dealer : sites[-15 - id]);
 export const byKey = (k) => centers.find((c) => c.key === k);
 export const stopAt = (job, step) => {
   const c = byKey(job),
