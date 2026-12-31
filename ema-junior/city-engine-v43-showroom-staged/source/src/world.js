@@ -41,7 +41,7 @@ export function startWorld(link, ui, audio) {
   composer.addPass(new OutputPass());
   const sky = skyline(world),
     land = terrain(world, () => link.city),
-    people = crowd(world, link),
+    people = crowd(world, link, audio),
     keys = new Set(),
     pos = { x: 0, z: 0, y: 0, a: 0, car: false, speed: 0 };
   const S = {
