@@ -178,7 +178,7 @@ export function profile(n) {
 export function name(p, identity = null) {
   const first = String(identity?.firstName || identity?.first_name || p?.firstName || p?.first_name || '').trim();
   const last = String(identity?.lastName || identity?.last_name || p?.lastName || p?.last_name || '').trim();
-  const registered = [first, last].filter(Boolean).join(' ').replace(/\\s+/g, ' ');
+  const registered = [first, last].filter(Boolean).join(' ').replace(/\s+/g, ' ');
   if (registered) return registered;
   const savedName = String(p?.name || '').trim();
   if (savedName) return savedName;
