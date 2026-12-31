@@ -188,7 +188,7 @@ async function blocks(userId: string) {
 }
 async function permissions(s: any) {
   const [room,life] = await Promise.all([query<any>(db.from("city_rooms").select("locked").eq("room_key",ROOM).maybeSingle()),query<any>(db.from("city_life_config").select("enabled,stage").eq("room_key",ROOM).maybeSingle())]);
-  return {build:s.can_build && !room?.locked,chat:s.can_chat,ai:s.allow_ai && ai.active,life:life?.enabled?Number(life.stage):0,academy:s.can_research===true};
+  return {build:s.can_build && !room?.locked,chat:s.can_chat,ai:s.allow_ai && ai.active,life:life?.enabled?Number(life.stage):0,economy:life?.enabled===true,academy:s.can_research===true};
 }
 async function atlas(userId: string) {
   const residents = await query<any[]>(db.from("city_residents").select("user_id,resident_no,look,display_name,version,cursor,banned").eq("room_key",ROOM).eq("banned",false).order("resident_no"));
