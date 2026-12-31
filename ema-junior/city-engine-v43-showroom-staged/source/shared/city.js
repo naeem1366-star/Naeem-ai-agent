@@ -15,6 +15,7 @@ export const catalog = {
   school: ['مدرسه', 5.1, 4, 'orange', 2],
   library: ['کتابخانه', 4.8, 3.9, 'purple', 2],
   hospital: ['درمانگاه', 5, 4, 'white', 2],
+  gym: ['باشگاه بدنسازی', 5.2, 4.4, 'teal', 2],
   castle: ['قلعه', 5.7, 5.7, 'purple', 2],
   mill: ['آسیاب بادی', 3.6, 3, 'cream'],
   rocket: ['موشک', 2.4, 2.4, 'white'],
