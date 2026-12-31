@@ -7,6 +7,30 @@ const js = fs.readFileSync('website/city/world/city-v51.js', 'utf8');
 const css = fs.readFileSync('website/city/world/skin.css', 'utf8');
 
 const api = fs.readFileSync("supabase/functions/junior-city-v4-api/index.ts", "utf8");
+const store = fs.readFileSync('website/city/world/home-store.js', 'utf8');
+const storeCss = fs.readFileSync('website/city/world/home-store.css', 'utf8');
+const homeMigration = fs.readFileSync('supabase/migrations/20261231175518_junior_home_store_inventory_and_upgrades.sql', 'utf8');
+new vm.Script(store, { filename: 'home-store.js' });
+if (!html.includes('./home-store.css?v=1') || !html.includes('./home-store.js?v=1') ||
+    !html.includes('data-open="homeInterior"') ||
+    !js.includes('J("furnitureStore")') || !js.includes('window.emaJuniorFurnitureStoreScene')) {
+  throw new Error('The furniture showroom and purchased-items entry points are not wired into the city');
+}
+for (const action of ['homeStoreCatalog','homeStoreState','homeStoreBuy','homeUpgrade','homePlace','homeRemove']) {
+  if (!api.includes(action)) throw new Error('Missing secure home store API action: ' + action);
+}
+for (const table of ['junior_home_catalog','junior_home_inventory','junior_home_state','junior_home_placements','junior_home_purchases']) {
+  if (!homeMigration.includes('create table if not exists public.' + table)) throw new Error('Missing home persistence table: ' + table);
+}
+if (!homeMigration.includes('junior_home_store_purchase') || !homeMigration.includes('junior_home_upgrade') ||
+    !homeMigration.includes('junior_home_place_item') || !homeMigration.includes('revoke all on function')) {
+  throw new Error('Home purchases, upgrades and placement must be atomic server-side operations');
+}
+if (!storeCss.includes('.emaHomeStoreStage') || !store.includes('new T.WebGLRenderer') ||
+    !store.includes('وسایل خریداری‌شده') || !store.includes('homePlace')) {
+  throw new Error('3D showroom or purchased inventory UI is incomplete');
+}
+
 if (!html.includes('./city-ambience.js?v=4') || !js.includes('n.call("life",{action:"wallet"})') ||
     !api.includes("economy:life?.enabled===true")) {
   throw new Error("City ambience and enabled live wallet permission must load in production");
