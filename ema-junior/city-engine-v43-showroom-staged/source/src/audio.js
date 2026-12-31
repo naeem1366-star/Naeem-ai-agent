@@ -1,63 +1,82 @@
-// Short original interface/engine sound effects, only on explicit unmute.
+// Original, lightweight procedural audio. Playback starts only after the player unmutes.
 export function sound() {
-  let ctx,
-    osc,
-    volume,
-    enabled = false;
+  let ctx, osc, volume, enabled = false, ambience = [], musicTimer = 0, birdTimer = 0;
+  const faVoice = () => globalThis.speechSynthesis?.getVoices?.().find(v => /^fa(-|_)/i.test(v.lang));
   function start() {
     if (ctx) return;
-    ctx = new AudioContext();
+    const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!AC) throw Error('Audio unavailable');
+    ctx = new AC();
     volume = ctx.createGain();
-    osc = ctx.createOscillator();
-    osc.type = 'triangle';
-    osc.frequency.value = 50;
     volume.gain.value = 0;
-    osc.connect(volume);
     volume.connect(ctx.destination);
-    osc.start();
+    osc = ctx.createOscillator();
+    const engine = ctx.createGain();
+    osc.type = 'triangle'; osc.frequency.value = 48; engine.gain.value = 0.7;
+    osc.connect(engine); engine.connect(volume); osc.start();
+    // Quiet ambient bed: original synthesized tones, no external music or downloads.
+    const pad = ctx.createGain(); pad.gain.value = 0.16; pad.connect(volume);
+    for (const [f, type] of [[110,'sine'],[164.81,'sine'],[220,'triangle']]) {
+      const o=ctx.createOscillator(), g=ctx.createGain();
+      o.type=type; o.frequency.value=f; g.gain.value=0.16;
+      o.connect(g); g.connect(pad); o.start(); ambience.push(o,g);
+    }
+    const now=ctx.currentTime;
+    pad.gain.setValueAtTime(0.0001,now);
+    pad.gain.linearRampToValueAtTime(0.16,now+2.5);
+    musicTimer=setInterval(()=>{
+      if(!enabled||!ctx) return;
+      const root=[110,123.47,98,130.81][Math.floor(Date.now()/9000)%4];
+      const notes=[root,root*1.5,root*2];
+      ambience.filter(x=>x instanceof OscillatorNode).forEach((o,i)=>o.frequency.setTargetAtTime(notes[i],ctx.currentTime,1.8));
+    },9000);
   }
   function rpm(vel) {
     if (!ctx) return;
-    let t = ctx.currentTime;
-    osc.frequency.setTargetAtTime(48 + Math.abs(vel) * 4.12, t, 0.14);
-    volume.gain.setTargetAtTime(enabled && vel !== null ? 0.049 : 0, t, 0.072);
+    const t=ctx.currentTime;
+    osc.frequency.setTargetAtTime(48+Math.abs(vel||0)*4.12,t,0.14);
+    volume.gain.setTargetAtTime(enabled ? 0.48 : 0,t,0.12);
   }
   function tone(id) {
     if (!ctx || !enabled) return;
-    const [a, b, d] = {
-      win: [632, 1284, 0.23],
-      jump: [212, 484, 0.135],
-      door: [107, 48, 0.21],
-      bump: [120, 21, 0.29],
-      click: [415, 632, 0.1],
-    }[id];
-    const t = ctx.currentTime,
-      w = ctx.createOscillator(),
-      v = ctx.createGain();
-    w.type = 'triangle';
-    w.frequency.setValueAtTime(a, t);
-    w.frequency.exponentialRampToValueAtTime(b, t + d);
-    v.gain.setValueAtTime(0.123, t);
-    v.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    w.connect(v);
-    v.connect(ctx.destination);
-    w.start();
-    w.stop(t + d + 0.03);
+    const [a,b,d]=({win:[632,1284,.23],jump:[212,484,.135],door:[107,48,.21],bump:[120,21,.29],click:[415,632,.1]})[id]||[420,620,.1];
+    const t=ctx.currentTime,w=ctx.createOscillator(),v=ctx.createGain();
+    w.type='triangle'; w.frequency.setValueAtTime(a,t); w.frequency.exponentialRampToValueAtTime(b,t+d);
+    v.gain.setValueAtTime(.055,t); v.gain.exponentialRampToValueAtTime(.0001,t+d);
+    w.connect(v); v.connect(ctx.destination); w.start(); w.stop(t+d+.03);
+  }
+  function chirp() {
+    if(!ctx||!enabled)return;
+    const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();
+    o.type='sine'; o.frequency.setValueAtTime(2100+Math.random()*700,t);
+    o.frequency.exponentialRampToValueAtTime(1250,t+.19);
+    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.018,t+.025);g.gain.exponentialRampToValueAtTime(.0001,t+.22);
+    o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.24);
+  }
+  function passby(speed=1) {
+    if(!ctx||!enabled)return;
+    const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();
+    o.type='sawtooth';o.frequency.setValueAtTime(75+Math.min(90,Math.abs(speed)*3),t);
+    o.frequency.exponentialRampToValueAtTime(32,t+.8);f.type='lowpass';f.frequency.value=420;
+    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.07,t+.16);g.gain.exponentialRampToValueAtTime(.0001,t+1.05);
+    o.connect(f);f.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+1.1);
+  }
+  function speak(text) {
+    if(!enabled||!globalThis.speechSynthesis||!text)return false;
+    const utterance=new SpeechSynthesisUtterance(String(text).slice(0,100));
+    utterance.lang='fa-IR'; utterance.rate=.96; utterance.pitch=1.04; utterance.volume=.82;
+    const voice=faVoice(); if(voice)utterance.voice=voice;
+    globalThis.speechSynthesis.speak(utterance); return true;
   }
   return {
-    tone,
-    rpm,
+    tone,rpm,passby,speak,
     toggle() {
       try {
-        start();
-        ctx.resume();
-        enabled = !enabled;
-        rpm(null);
-        tone('click');
-        return enabled;
-      } catch {
-        return false;
-      }
+        start(); ctx.resume(); enabled=!enabled;
+        if(!enabled){globalThis.speechSynthesis?.cancel();clearInterval(musicTimer);clearInterval(birdTimer);musicTimer=birdTimer=0;volume.gain.setTargetAtTime(0,ctx.currentTime,.12);}
+        else {volume.gain.setTargetAtTime(.13,ctx.currentTime,.8);musicTimer=setInterval(()=>{if(enabled){}},9000);birdTimer=setInterval(()=>{if(enabled&&Math.random()<.58)chirp();},6500);}
+        tone('click'); return enabled;
+      } catch { return false; }
     },
   };
 }
