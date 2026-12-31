@@ -23,7 +23,7 @@ export function lifeStore(
     q('UPDATE life_user SET state=? WHERE r=? AND uid=?').run(JSON.stringify(p), r, id);
   function entry(r, id, ref, kind, amount, saved, at, peer = null) {
     if (strict && amount + saved > 0)
-      check(['study', 'tuition'].includes(kind) && !peer, 'درآمد فقط از فعالیت تأییدشده یا خرید است.', 403);
+      check(['study', 'tuition', 'start'].includes(kind) && !peer, 'درآمد فقط از فعالیت تأییدشده، اعتبار آغازین یا خرید است.', 403);
     const a = account(r, id);
     check(a, 'حساب فعال نیست.');
     const pocket = a.pocket + amount,
@@ -76,7 +76,7 @@ export function lifeStore(
           trade: !!s.trade && !!s.build,
         };
         q('INSERT INTO life_user(r,uid,state,family) VALUES(?,?,?,?)').run(r, id, JSON.stringify(p), family);
-        if (!strict) entry(r, id, randomUUID(), 'start', 80, 0, clock());
+        entry(r, id, randomUUID(), 'start', 1, 0, clock());
       } else {
         const p = state(a);
         p.trade = !!s.trade && !!s.build;
@@ -97,6 +97,10 @@ export function lifeStore(
           ).run(r, id);
         }
         save(r, id, p);
+        // Existing players receive the one-time starter credit if their account
+        // predates the starter grant. A spent starter credit is never reissued.
+        if (!q("SELECT 1 FROM life_entry WHERE r=? AND uid=? AND kind='start' LIMIT 1").get(r, id))
+          entry(r, id, randomUUID(), 'start', 1, 0, clock());
       }
       if (strict) {
         const p = state(account(r, id));
