@@ -6805,6 +6805,6 @@ dialog[data-id='avatar'] > .popTop button {
   }
 }
 
-#walkActions #interact.contextual{position:fixed;z-index:12;display:flex;align-items:center;justify-content:center;gap:7px;width:auto;min-width:112px;height:42px;padding:0 14px;border-radius:22px;background:#5941ed;color:#fff;border:2px solid #fff;box-shadow:0 4px 0 #21184255,0 8px 18px #21184244;transform:translate(-50%,-115%);white-space:nowrap;pointer-events:auto}
+#walkActions #interact.contextual{position:fixed;z-index:80;display:flex!important;align-items:center;justify-content:center;gap:7px;width:auto;min-width:126px;height:46px;padding:0 16px;border-radius:24px;background:#5941ed;color:#fff;border:2px solid #fff;box-shadow:0 4px 0 #21184255,0 8px 22px #21184266;transform:translate(-50%,-115%);white-space:nowrap;pointer-events:auto;visibility:visible}
 #walkActions #interact[hidden]{display:none}
 #walkActions #interact.contextual svg{width:20px;height:20px}
