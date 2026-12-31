@@ -297,6 +297,7 @@ export function buildingRoomPreview(host, kind = 'house') {
   }
   // Staff figures with role-specific uniforms; arranged at workstations.
   const staff = kind==='gym'?3:kind==='school'||kind==='library'?3:kind==='hospital'?4:kind==='cafe'||kind==='shop'?3:2;
+  const staffActors = [];
   for(let i=0;i<staff;i++) {
     const x=-3.3+i*2.2, z=kind==='gym'?1.65:kind==='hospital'?2.9:kind==='school'||kind==='library'? -1.0: -1.65;
     const shirt=kind==='hospital'?0xffffff:kind==='gym'?0x2caa9d:kind==='school'?0x4c83b6:kind==='cafe'?0x7f3f5b:trim;
@@ -306,8 +307,8 @@ export function buildingRoomPreview(host, kind = 'house') {
       .ball(0,1.86,0,0.42,0.48,0.4,0xe2b18a)
       .ball(0,2.12,-0.03,0.43,0.2,0.4,0x47372e)
       .box(-0.4,1.14,0,0.16,0.74,0.18,shirt)
-      .box(0.4,1.14,0,0.16,0.74,0.18,shirt)
-      .make(root,x,0.08,z);
+      .box(0.4,1.14,0,0.16,0.74,0.18,shirt);
+    staffActors.push(worker.make(root,x,0.08,z));
   }
   let angle=0.58, dragging=null;
   function draw() {
@@ -323,6 +324,16 @@ export function buildingRoomPreview(host, kind = 'house') {
   el.onpointermove=e=>{if(dragging){angle=Math.max(-0.6,Math.min(1.65,dragging[1]+(dragging[0]-e.clientX)*0.009));draw()}};
   el.onpointerup=()=>{dragging=null};
   el.onpointercancel=()=>{dragging=null};
-  draw();
-  return ()=>{el.onpointerdown=el.onpointermove=el.onpointerup=el.onpointercancel=null;clear(root);el.remove()};
+  let frame = 0;
+  const animate = () => {
+    const t = performance.now() * 0.001;
+    staffActors.forEach((actor, i) => {
+      actor.position.y = 0.08 + Math.sin(t * 1.65 + i * 1.7) * 0.045;
+      actor.rotation.y = Math.sin(t * 0.62 + i * 2.1) * 0.2;
+    });
+    draw();
+    frame = requestAnimationFrame(animate);
+  };
+  animate();
+  return ()=>{cancelAnimationFrame(frame);el.onpointerdown=el.onpointermove=el.onpointerup=el.onpointercancel=null;clear(root);el.remove()};
 }
