@@ -97,7 +97,7 @@ test('Study review, double decisions, distinct publication, withdrawal and isola
   await assert.rejects(b.cmd('send', payload));
   await assert.rejects(a.cmd('send', { ...payload, pay: 300 }));
   await a.cmd('send', payload);
-  assert.equal((await a.life()).pocket, 0);
+  assert.equal((await a.life()).pocket, 1);
   assert.equal((await b.read()).mine.length, 0);
   assert.ok(!JSON.stringify(await api('/sync', {}, b.token)).includes(note));
   assert.equal((await m('list')).total, 1);
@@ -107,7 +107,7 @@ test('Study review, double decisions, distinct publication, withdrawal and isola
   const results = await Promise.allSettled([m('review', d), m('review', yes(id))]);
   assert.equal(results.filter((x) => x.status === 'fulfilled').length, 1);
   assert.ok((await m('review', d)).duplicate);
-  assert.equal((await a.life()).pocket, 10);
+  assert.equal((await a.life()).pocket, 11);
   assert.equal((await b.read()).library.length, 0);
   await m('publish', { id, key: uuid(), excerpt: note, checked: true });
   assert.equal((await b.read()).library[0].excerpt, note);
@@ -125,7 +125,7 @@ test('No credit on rejection, no room role switch, no public submission', async 
   await assert.rejects(api('/desk-launch', { room: 'one', owner: 'other' }, env.IMA_REVIEW_KEY));
   await a.cmd('send', message(id));
   await m('review', { id, key: uuid(), approve: false, reply: 2 });
-  assert.equal((await a.life()).pocket, 0);
+  assert.equal((await a.life()).pocket, 1);
   await assert.rejects(m('review', yes(id)));
   const b = await login('view', { canResearch: false });
   await assert.rejects(b.start(3));
@@ -133,13 +133,13 @@ test('No credit on rejection, no room role switch, no public submission', async 
   const { token } = await guest.api('/join', {});
   await assert.rejects(guest.api('/academy', { action: 'start' }, token));
 });
-test('First account zero, authorized settlement posted once, spending atomic, gift and old report off', async (t) => {
+test('First account gets one starter credit, authorized settlement posted once, spending atomic, gift and old report off', async (t) => {
   const { login, api, buy } = setup(t),
     a = await login(),
     b = await login('b');
   const receipt = uuid();
   const v = await a.life();
-  assert.equal(v.pocket, 0);
+  assert.equal(v.pocket, 1);
   await assert.rejects(a.life('upgrade', { rank: 2 }));
   await assert.rejects(api('/settle', { room: 'one', member: 'child', sku: 'large', receipt }, a.token));
   await buy(receipt);
@@ -153,8 +153,8 @@ test('First account zero, authorized settlement posted once, spending atomic, gi
   const k = uuid();
   await a.life('expand', { capacity: v.profile.capacity }, k);
   await a.life('expand', { capacity: v.profile.capacity }, k);
-  assert.equal((await a.life()).pocket, 35);
-  assert.equal((await b.life()).pocket, 0);
+  assert.equal((await a.life()).pocket, 36);
+  assert.equal((await b.life()).pocket, 1);
 });
 test('Sport requires server elapsed time, witness cannot credit, no publication', async (t) => {
   const file = dbfile(t),
@@ -182,7 +182,7 @@ test('Sport requires server elapsed time, witness cannot credit, no publication'
   const family = await api('/family', { action: 'open', ticket });
   await assert.rejects(api('/family', { action: 'review', ...yes(id) }, family.token));
   await api('/family', { action: 'witness', id }, family.token);
-  assert.equal((await a.life()).pocket, 0);
+  assert.equal((await a.life()).pocket, 1);
   assert.ok((await m('read', { id })).witnessed);
   await m('review', yes(id));
   assert.ok((await a.life()).pocket >= 10);
@@ -210,7 +210,7 @@ test('Normalized evidence private; duplicate and invalid rejected; delete immedi
 });
 test('Legacy accounts retain balance, scholar drafts and progress survive restart', async (t) => {
   const file = dbfile(t);
-  const old = setup(t, { IMA_DB: file, IMA_ACADEMY: '0' });
+  const old = setup(t, { IMA_DB: file, IMA_ACADEMY: '0', IMA_START_CREDITS: 80 });
   const first = await old.login();
   assert.equal((await first.life()).pocket, 80);
   old.close();
@@ -224,7 +224,7 @@ test('Legacy accounts retain balance, scholar drafts and progress survive restar
   assert.equal((await b.read()).mine[0].note, note);
   assert.equal((await b.life()).pocket, 80);
 });
-test('No job salary in school mode; item still delivered', async (t) => {
+test('No job salary in school mode; starter credit remains and item is delivered', async (t) => {
   const a = await setup(t).login();
   await a.life('begin', { job: 'post' });
   for (let step = 0; step < 3; step++) {
@@ -232,7 +232,7 @@ test('No job salary in school mode; item still delivered', async (t) => {
     await a.life('checkpoint', { step, ...stopAt('post', step) });
   }
   const p = await a.life('answer', { answer: 2 });
-  assert.equal(p.pocket, 0);
+  assert.equal(p.pocket, 1);
   assert.equal(p.profile.bag[2], 1);
 });
 test('Model adapter validates response and receives no student content', async () => {
@@ -273,7 +273,7 @@ test('Consent revoked on next verified sign-in; paid award retained and article 
   const b = await login('child', { canPublish: false });
   await assert.rejects(a.read());
   assert.equal((await b.read()).library.length, 0);
-  assert.equal((await b.life()).pocket, 10);
+  assert.equal((await b.life()).pocket, 11);
 });
 test('Expired photo removed on restart; no previous family report passes to a new guardian', async (t) => {
   const file = dbfile(t),
