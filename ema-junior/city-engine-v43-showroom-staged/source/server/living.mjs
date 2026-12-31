@@ -17,6 +17,7 @@ export function lifeStore(
   strict = false,
   starterCredits = 1,
 ) {
+  check(Number.isSafeInteger(starterCredits) && starterCredits >= 1 && starterCredits <= 10000, 'IMA_START_CREDITS: 1..10000');
   tx(() => db.exec(readFileSync(new URL('./living.sql', import.meta.url), 'utf8')));
   const account = (r, id) => q('SELECT * FROM life_user WHERE r=? AND uid=?').get(r, id);
   const state = (a) => JSON.parse(a.state);
