@@ -60,6 +60,7 @@ if (!js.includes('function pi(s){return String(s.name||s.profile?.alias||"شهر
   throw new Error('Character labels must prefer the registered display name over numeric resident IDs');
 }
 const ambience = fs.readFileSync('website/city/world/city-ambience.js', 'utf8');
+new vm.Script(ambience, { filename: 'city-ambience.js' });
 for (const marker of ['function birdSong()', 'function rustle()', 'function distantTraffic()', 'سلام! به شهر ایما جونیور خوش اومدی.']) {
   if (!ambience.includes(marker)) throw new Error('Missing ambient sound layer: ' + marker);
 }
