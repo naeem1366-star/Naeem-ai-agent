@@ -271,7 +271,7 @@ export function pass(w, link, { host, open, close, toast, travel, allowTravel, c
     if (here?.key === 'bank' && Math.hypot(S.pos.x - here.x * 46 - 10.4, S.pos.z - here.z * 46 - 2.26) < 3.9)
       return 'place';
     if (here && Math.hypot(S.pos.x - here.x * 46, S.pos.z - here.z * 46 - 10) < 10) return 'place';
-    if (stage >= 2 && nearestHouse()) return 'room';
+    if (nearestHouse()) return 'room';
     return null;
   }
   function interact() {
