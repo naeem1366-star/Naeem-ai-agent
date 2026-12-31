@@ -240,16 +240,27 @@ export function pass(w, link, { host, open, close, toast, travel, allowTravel, c
     .gem(0, 0, 0, 0.56, 0x40ffde)
     .tube(0, -0.99, 0, 0.23, 0, 0.43, 6, 0xffcb3f)
     .make(marker, 0, 2.31, 0, bright);
+  // Search every resident parcel around the player, not only S.place.
+  // S.place can be zero or a neighbouring parcel while standing at a building entrance.
   const nearestHouse = () => {
-    if (S.place <= 0) return false;
-    const lot = S.land.get(S.place);
-    if (!lot) return false;
-    const origin = center(S.place);
-    return lot.items.some(
-      (o) =>
-        ['house', 'villa', 'castle', 'tower', 'shop', 'cafe', 'school', 'library', 'hospital'].includes(o.kind) &&
-        Math.hypot(origin.x + o.x - S.pos.x, origin.z + o.z - S.pos.z) < 10 * o.scale,
-    );
+    let nearest = null;
+    let best = Infinity;
+    const kinds = ['house', 'villa', 'castle', 'tower', 'shop', 'cafe', 'school', 'library', 'hospital'];
+    for (const parcel of link.atlas.lots) {
+      const bp = parcel.id === id ? link.me.bp : link.designs.get(parcel.id)?.bp;
+      if (!bp?.items?.length) continue;
+      const origin = center(parcel.id);
+      for (const item of bp.items) {
+        if (!kinds.includes(item.kind)) continue;
+        const d = Math.hypot(origin.x + item.x - S.pos.x, origin.z + item.z - S.pos.z);
+        const reach = Math.max(10, 10 * (Number(item.scale) || 1));
+        if (d < reach && d < best) {
+          best = d;
+          nearest = { id: parcel.id, item, distance: d };
+        }
+      }
+    }
+    return nearest;
   };
   function options() {
     if (S.build || S.onRoute || w.game.goal() || S.pos.car || S.rideStart || S.rest) return null;
@@ -267,7 +278,9 @@ export function pass(w, link, { host, open, close, toast, travel, allowTravel, c
     const op = options();
     if (!op) return false;
     if (op === 'room') {
-      open('life', S.place === id ? 'home' : { page: 'visitShop', value: S.place });
+      const house = nearestHouse();
+      if (!house) return false;
+      open('life', house.id === id ? 'home' : { page: 'visitShop', value: house.id });
       return true;
     }
     if (op === 'place') {
