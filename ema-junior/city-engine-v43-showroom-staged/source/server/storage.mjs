@@ -6,7 +6,7 @@ import { dirname } from 'node:path';
 import { profile, starter, CAP, center } from '../shared/city.js';
 import { check, number, validate } from './rules.mjs';
 // One writer process. Revisions are immutable snapshots; undo updates only the active pointer.
-export function store(path, stage = 0, strict = false) {
+export function store(path, stage = 0, strict = false, starterCredits = 1) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000;
@@ -175,7 +175,7 @@ export function store(path, stage = 0, strict = false) {
     return { ok: true };
   }
   const life = stage
-    ? lifeStore({ db, q, tx, bump, mine, row, blocks, lock }, stage, Date.now, strict, Number(env.IMA_START_CREDITS ?? 1))
+    ? lifeStore({ db, q, tx, bump, mine, row, blocks, lock }, stage, Date.now, strict, starterCredits)
     : null;
   return {
     journey: journey(db),
