@@ -6,18 +6,25 @@ import { bots } from '../shared/bots.js';
 import { name, distance, phrases, roles, colors } from '../shared/city.js';
 function gameProfile(profile) {
   const c = profile?.character;
-  if (!c) return profile;
+  if (!c || typeof c !== 'object') return profile;
   const haircuts = ['swept', 'curls', 'long', 'pony', 'buns'];
   const hairColors = ['black', 'brown', 'gold', 'red', 'purple', 'pink', 'blue'];
   const palette = Object.keys(colors);
+  const index = (value, max, fallback = 0) => {
+    const n = Number(value);
+    return Number.isFinite(n) ? ((Math.trunc(n) % max) + max) % max : fallback;
+  };
+  const hairNumber = Number(String(c.hair || '').match(/\\d+/)?.[0] ?? 0);
+  const dye = Array.isArray(c.dye) ? c.dye[0] : c.dye;
+  const top = String(c.top || 'tee0');
   return {
     ...profile,
-    skin: Math.min(3, c.skin),
-    hair: haircuts[Number(c.hair.slice(4)) % haircuts.length],
-    hairColor: hairColors[c.dye[0] % hairColors.length],
-    tint: palette[c.pigment % palette.length],
-    outfit: c.top.startsWith('coat') ? 'racer' : c.top.startsWith('sweat') ? 'hood' : 'tee',
-    accessory: c.hat !== null ? 'cap' : c.lens !== null ? 'shades' : c.extra !== null ? 'headset' : 'none',
+    skin: index(c.skin, 4, profile.skin || 0),
+    hair: haircuts[index(hairNumber, haircuts.length)],
+    hairColor: hairColors[index(dye, hairColors.length)],
+    tint: palette[index(c.pigment, palette.length, 0)],
+    outfit: top.startsWith('coat') ? 'racer' : top.startsWith('sweat') ? 'hood' : 'tee',
+    accessory: c.hat != null ? 'cap' : c.lens != null ? 'shades' : c.extra != null ? 'headset' : 'none',
   };
 }
 export function body(parent, p, car = false, bot = false, self = true) {
@@ -213,7 +220,7 @@ export function crowd(world, link) {
         'me',
         { ...pos, speech: selfMessage },
         state.avatar || me.profile,
-        name(me),
+        name(me, link.identity),
         false,
         true,
         state,
