@@ -175,7 +175,7 @@ export function store(path, stage = 0, strict = false) {
     return { ok: true };
   }
   const life = stage
-    ? lifeStore({ db, q, tx, bump, mine, row, blocks, lock }, stage, Date.now, strict)
+    ? lifeStore({ db, q, tx, bump, mine, row, blocks, lock }, stage, Date.now, strict, Number(env.IMA_START_CREDITS ?? 1))
     : null;
   return {
     journey: journey(db),
