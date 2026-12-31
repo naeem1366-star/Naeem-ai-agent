@@ -62,8 +62,8 @@ test('New city players receive one starter credit exactly once', async (t) => {
   const { login } = start(t, { IMA_START_CREDITS: 1 });
   const a = await login();
   assert.equal((await a.state()).pocket, 1);
-  await login();
-  assert.equal((await a.state()).pocket, 1);
+  const b = await login();
+  assert.equal((await b.state()).pocket, 1);
 });
 test('Family authorization: separate credentials, no public reports, atomic reward, no second review', async (t) => {
   const { login, family, post } = start(t);
