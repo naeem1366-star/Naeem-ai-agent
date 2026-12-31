@@ -278,11 +278,29 @@ export function buildingRoomPreview(host, kind = 'house') {
         .box(1.7,1.48,z,3.2,0.1,1.3,0xeff6fa);
     }
     b.box(4.4,2.4,-3.9,1.3,1.6,0.12,0xe65b66).box(4.4,2.4,-3.78,0.22,1.3,0.1,0xffffff).box(4.4,2.4,-3.76,1.05,0.22,0.1,0xffffff);
-  } else if (kind === 'tower' || kind === 'villa' || kind === 'house') {
-    b.box(0,0.72,-2.7,4.6,1.25,1.25,0x9d704d).box(0,1.5,-2.7,4.8,0.16,1.4,0xe6c79c);
-    b.box(-3.2,1.3,1.6,1.1,2.4,0x8b6549).box(3.2,1.3,1.6,1.1,2.4,0x8b6549);
-    b.box(0,0.1,2.8,3.5,0.12,2.1,0x8f6c55);
+  } else if (kind === 'house') {
+    // Family home: lounge, media console and a small dining nook.
+    b.box(0,0.62,-2.8,4.2,1.12,1.1,0x9d704d).box(0,1.25,-2.8,4.35,0.14,1.2,0xe6c79c);
+    b.box(0,1.38,-3.65,2.7,1.55,0.18,0x344c66).box(0,1.38,-3.52,2.3,1.2,0x172b42);
+    b.box(3.75,0.62,-2.6,1.55,1.15,0x8b6549).box(3.75,1.25,-2.6,1.7,0.14,0xe6c79c);
+    b.tube(-3.35,0.15,1.8,0.72,0.72,0.18,18,0x8f6c55);
     for(let x of [-4.2,4.2]) b.box(x,1.25,0,0.75,2.4,0.75,0x6e9b79);
+  } else if (kind === 'villa') {
+    // Villa: generous lounge, dining table and a feature fireplace.
+    b.box(0,0.62,-2.65,4.8,1.12,1.2,0x9d704d).box(0,1.25,-2.65,4.95,0.14,1.3,0xe6c79c);
+    b.box(-3.9,1.45,-3.95,1.45,2.55,0x9d704d).box(-3.9,1.6,-3.82,0.42,1.2,0xffd18a);
+    b.tube(1.7,0.13,1.45,1.25,1.25,0.18,24,0x8f6c55);
+    for(let x of [-4.2,4.2]) b.box(x,1.25,0,0.75,2.4,0.75,0x6e9b79);
+    for(let x of [-1.4,0,1.4]) b.ball(x,3.75,-1.7,0.22,0.22,0.22,0xffd36b);
+  } else if (kind === 'tower') {
+    // Office tower: reception desk, workstations and a meeting table.
+    counter(-3.55,-2.55,2.8,trim);
+    for(let x of [-2.4,0,2.4]) {
+      desk(x,-0.25,0x7d8fa3);
+      b.box(x,1.2,-0.25,1.2,0.72,0.08,0x1b344c).box(x,1.2,-0.14,0.98,0.52,0.05,0x72b9d8);
+    }
+    b.box(0,0.62,2.7,4.6,0.18,1.3,0x7d8fa3);
+    for(let x of [-1.7,1.7]) b.box(x,0.42,2.7,0.12,0.7,0.12,0x536b83);
   } else {
     // Castle hall and civic buildings.
     b.box(0,0.75,-2.5,4.5,1.3,1.2,0x9278b7).box(0,1.5,-2.5,4.8,0.18,1.4,0xf0d9ae);
@@ -308,7 +326,7 @@ export function buildingRoomPreview(host, kind = 'house') {
       .ball(0,2.12,-0.03,0.43,0.2,0.4,0x47372e)
       .box(-0.4,1.14,0,0.16,0.74,0.18,shirt)
       .box(0.4,1.14,0,0.16,0.74,0.18,shirt);
-    staffActors.push(worker.make(root,x,0.08,z));
+    staffActors.push({ actor: worker.make(root,x,0.08,z), x });
   }
   let angle=0.58, dragging=null;
   function draw() {
@@ -327,7 +345,8 @@ export function buildingRoomPreview(host, kind = 'house') {
   let frame = 0;
   const animate = () => {
     const t = performance.now() * 0.001;
-    staffActors.forEach((actor, i) => {
+    staffActors.forEach(({ actor, x }, i) => {
+      actor.position.x = x + Math.sin(t * 0.72 + i * 1.7) * 0.12;
       actor.position.y = 0.08 + Math.sin(t * 1.65 + i * 1.7) * 0.045;
       actor.rotation.y = Math.sin(t * 0.62 + i * 2.1) * 0.2;
     });
