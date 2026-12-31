@@ -6,6 +6,9 @@ const html = fs.readFileSync('website/city/world/index.html', 'utf8');
 const js = fs.readFileSync('website/city/world/city-v51.js', 'utf8');
 const css = fs.readFileSync('website/city/world/skin.css', 'utf8');
 
+if (!html.includes('./city-ambience.js?v=1') || !js.includes('n.call("life",{action:"wallet"})')) {
+  throw new Error("City ambience and live wallet balance must load in production");
+}
 if (!html.includes('id="characterTab"') || !html.includes('data-open="avatar"')) {
   throw new Error('Character shortcut is missing');
 }
