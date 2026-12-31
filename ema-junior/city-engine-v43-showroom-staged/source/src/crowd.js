@@ -97,7 +97,8 @@ export function spacePeers(people, self, obstacles) {
 export function crowd(world, link, audio) {
   const labels = document.getElementById('labels'),
     units = new Map();
-  let selfMessage, lastVoice = 0;\n  const botDistances = new Map();
+  let selfMessage, lastVoice = 0;
+  const botDistances = new Map();
   function show(id, p, profile, nick, bot, me, state, dt, t, time) {
     profile = gameProfile(profile);
     const entry = units.get(id),
