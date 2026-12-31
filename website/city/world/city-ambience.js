@@ -1,7 +1,7 @@
 /* EMA Junior original procedural ambience. Audio starts only after the player taps the sound control. */
 (() => {
   "use strict";
-  let ctx = null, master = null, enabled = false, timers = [], tones = [], noise = null, noiseSource = null;
+  let ctx = null, master = null, enabled = false, timers = [], tones = [], noise = null, noiseSource = null, observer = null;
   const button = () => document.getElementById("audio");
   const clearTimers = () => { for (const id of timers) clearTimeout(id); timers = []; };
   function makeNoise() {
@@ -53,6 +53,7 @@
     timers.push(setTimeout(speakGreeting, 35000 + Math.random() * 18000));
   }
   function start() {
+    if (enabled && noiseSource) return;
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
     ctx ||= new Audio();
@@ -79,19 +80,26 @@
     try { noiseSource?.stop(); } catch {}
     noiseSource = null;
     if (master) master.gain.setTargetAtTime(0, ctx.currentTime, .12);
-    try { speechSynthesis?.cancel(); } catch {}
+    for (const osc of tones) { try { osc.stop(); } catch {} try { osc.disconnect(); } catch {} }
+    tones = [];
+    try { window.speechSynthesis?.cancel(); } catch {}
   }
-  function toggle() {
-    enabled = !enabled;
-    if (enabled) start(); else stop();
+  function syncButton() {
     const el = button();
+    const next = !!el?.classList.contains("on");
+    if (next === enabled) return;
+    enabled = next;
+    if (enabled) start(); else stop();
     if (el) {
       el.dataset.ambience = enabled ? "on" : "off";
       el.setAttribute("aria-label", enabled ? "خاموش کردن صدای محیط" : "پخش صدا");
     }
   }
-  document.addEventListener("click", event => {
-    if (event.target?.closest?.("#audio")) setTimeout(toggle, 0);
-  });
-  window.addEventListener("pagehide", stop);
+  const el = button();
+  if (el && "MutationObserver" in window) {
+    observer = new MutationObserver(syncButton);
+    observer.observe(el, { attributes: true, attributeFilter: ["class"] });
+    syncButton();
+  }
+  window.addEventListener("pagehide", () => { observer?.disconnect(); stop(); });
 })();
