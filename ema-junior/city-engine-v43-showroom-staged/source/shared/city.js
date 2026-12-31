@@ -175,8 +175,13 @@ export function profile(n) {
     toy: 'bubble',
   };
 }
-export function name(p) {
-  return p.profile.alias + ' ' + fa(p.id);
+export function name(p, identity = null) {
+  const first = String(identity?.firstName || identity?.first_name || p?.firstName || p?.first_name || '').trim();
+  const last = String(identity?.lastName || identity?.last_name || p?.lastName || p?.last_name || '').trim();
+  const registered = [first, last].filter(Boolean).join(' ').replace(/\\s+/g, ' ');
+  if (registered) return registered;
+  const alias = String(p?.profile?.alias || p?.alias || '').trim();
+  return alias || 'شهروند';
 }
 // A deterministic outward spiral, with reserved civic parcels. Land never gets renumbered.
 export const landmarks = [
