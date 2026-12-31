@@ -1,6 +1,6 @@
 // Original, lightweight procedural audio. Playback starts only after the player unmutes.
 export function sound() {
-  let ctx, osc, volume, enabled = false, ambience = [], musicTimer = 0, birdTimer = 0;
+  let ctx, osc, volume, engineGain, enabled = false, ambience = [], musicTimer = 0, birdTimer = 0;
   const faVoice = () => globalThis.speechSynthesis?.getVoices?.().find(v => /^fa(-|_)/i.test(v.lang));
   function start() {
     if (ctx) return;
@@ -29,7 +29,7 @@ export function sound() {
     if (!ctx) return;
     const t=ctx.currentTime;
     osc.frequency.setTargetAtTime(48+Math.abs(vel||0)*4.12,t,0.14);
-    volume.gain.setTargetAtTime(enabled ? 0.48 : 0,t,0.12);
+    engineGain.gain.setTargetAtTime(enabled && vel !== null ? 0.18 : 0,t,0.12);
   }
   function tone(id) {
     if (!ctx || !enabled) return;
@@ -67,8 +67,8 @@ export function sound() {
     toggle() {
       try {
         start(); ctx.resume(); enabled=!enabled;
-        if(!enabled){globalThis.speechSynthesis?.cancel();clearInterval(musicTimer);clearInterval(birdTimer);musicTimer=birdTimer=0;volume.gain.setTargetAtTime(0,ctx.currentTime,.12);}
-        else {volume.gain.setTargetAtTime(.13,ctx.currentTime,.8);musicTimer=setInterval(()=>{if(!enabled||!ctx)return;const root=[110,123.47,98,130.81][Math.floor(Date.now()/9000)%4];const notes=[root,root*1.5,root*2];ambience.filter(x=>typeof OscillatorNode!=='undefined'&&x instanceof OscillatorNode).forEach((o,i)=>o.frequency.setTargetAtTime(notes[i],ctx.currentTime,1.8));},9000);birdTimer=setInterval(()=>{if(enabled&&Math.random()<.58)chirp();},6500);}
+        if(!enabled){globalThis.speechSynthesis?.cancel();clearInterval(musicTimer);clearInterval(birdTimer);musicTimer=birdTimer=0;volume.gain.setTargetAtTime(0,ctx.currentTime,.12);engineGain.gain.setTargetAtTime(0,ctx.currentTime,.08);}
+        else {volume.gain.setTargetAtTime(.72,ctx.currentTime,.8);musicTimer=setInterval(()=>{if(!enabled||!ctx)return;const root=[110,123.47,98,130.81][Math.floor(Date.now()/9000)%4];const notes=[root,root*1.5,root*2];ambience.filter(x=>typeof OscillatorNode!=='undefined'&&x instanceof OscillatorNode).forEach((o,i)=>o.frequency.setTargetAtTime(notes[i],ctx.currentTime,1.8));},9000);birdTimer=setInterval(()=>{if(enabled&&Math.random()<.58)chirp();},6500);}
         tone('click'); return enabled;
       } catch { return false; }
     },
