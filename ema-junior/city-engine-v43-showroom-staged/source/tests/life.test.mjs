@@ -18,6 +18,7 @@ function start(t, settings = {}) {
     IMA_LIFE: 4,
     IMA_APP_KEY: secret,
     IMA_FAMILY_KEY: adult,
+    IMA_START_CREDITS: 80,
     ...settings,
   });
   let done = false;
@@ -56,6 +57,13 @@ const review = (item, approve = true) => ({
   task: item.task,
   approve,
   reply: 0,
+});
+test('New city players receive one starter credit exactly once', async (t) => {
+  const { login } = start(t, { IMA_START_CREDITS: 1 });
+  const a = await login();
+  assert.equal((await a.state()).pocket, 1);
+  await login();
+  assert.equal((await a.state()).pocket, 1);
 });
 test('Family authorization: separate credentials, no public reports, atomic reward, no second review', async (t) => {
   const { login, family, post } = start(t);
