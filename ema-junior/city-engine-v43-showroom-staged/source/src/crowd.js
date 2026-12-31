@@ -3,7 +3,23 @@ import { human } from './actor.js';
 import { makeMotor } from './motor.js';
 import { applyShadow } from './terrain.js';
 import { bots } from '../shared/bots.js';
-import { name, distance, phrases, roles } from '../shared/city.js';
+import { name, distance, phrases, roles, colors } from '../shared/city.js';
+function gameProfile(profile) {
+  const c = profile?.character;
+  if (!c) return profile;
+  const haircuts = ['swept', 'curls', 'long', 'pony', 'buns'];
+  const hairColors = ['black', 'brown', 'gold', 'red', 'purple', 'pink', 'blue'];
+  const palette = Object.keys(colors);
+  return {
+    ...profile,
+    skin: Math.min(3, c.skin),
+    hair: haircuts[Number(c.hair.slice(4)) % haircuts.length],
+    hairColor: hairColors[c.dye[0] % hairColors.length],
+    tint: palette[c.pigment % palette.length],
+    outfit: c.top.startsWith('coat') ? 'racer' : c.top.startsWith('sweat') ? 'hood' : 'tee',
+    accessory: c.hat !== null ? 'cap' : c.lens !== null ? 'shades' : c.extra !== null ? 'headset' : 'none',
+  };
+}
 export function body(parent, p, car = false, bot = false, self = true) {
   const a = car ? makeMotor(parent, p.car, p.paint, self && !bot) : human(parent, p);
   applyShadow(a, false);
@@ -76,6 +92,7 @@ export function crowd(world, link) {
     units = new Map();
   let selfMessage;
   function show(id, p, profile, nick, bot, me, state, dt, t, time) {
+    profile = gameProfile(profile);
     const entry = units.get(id),
       visual = JSON.stringify(profile) + p.car;
     if (entry && entry.visual !== visual) discard(id);
