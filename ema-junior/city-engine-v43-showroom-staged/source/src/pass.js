@@ -75,6 +75,7 @@ export function pass(w, link, { host, open, close, toast, travel, allowTravel, c
   const update = (data) => {
     v = data;
     $('credits').textContent = fa(v.pocket);
+    if ($('walletCount')) $('walletCount').textContent = fa(v.pocket);
     tab.title = 'زندگی در شهر · ' + fa(v.pocket) + ' کردیت';
     tab.classList.toggle('newPass', !v.profile.intro);
   };
@@ -343,5 +344,5 @@ export function pass(w, link, { host, open, close, toast, travel, allowTravel, c
       tab.querySelector('span').textContent = 'زندگی';
     return point;
   }
-  return { init, show, leave, tick, interact };
+  return { init, show, leave, tick, interact, balance: () => v?.pocket ?? null };
 }
