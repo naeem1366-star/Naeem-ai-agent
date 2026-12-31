@@ -144,7 +144,7 @@ test('Unsupported payload, bounds, quotas, collisions and private details', asyn
   await bad(s, '/profile', { profile: { alias: 'custom text' } }, a.token);
 });
 test('Fictional bots move on fixed routes, no live accounts', () => {
-  assert.equal(bots.length, 20);
+  assert.equal(bots.length, 28);
   for (let b of bots)
     for (let i = 1; i < 2000; i += 53) {
       const p = b.pose(i);
