@@ -78,7 +78,7 @@ export function lifeStore(
           trade: !!s.trade && !!s.build,
         };
         q('INSERT INTO life_user(r,uid,state,family) VALUES(?,?,?,?)').run(r, id, JSON.stringify(p), family);
-        entry(r, id, randomUUID(), 'start', starterCredits, 0, clock());
+        entry(r, id, 'starter-one:' + id, 'start', starterCredits, 0, clock());
       } else {
         const p = state(a);
         p.trade = !!s.trade && !!s.build;
@@ -99,10 +99,13 @@ export function lifeStore(
           ).run(r, id);
         }
         save(r, id, p);
-        // Existing players receive the one-time starter credit if their account
-        // predates the starter grant. A spent starter credit is never reissued.
-        if (!q("SELECT 1 FROM life_entry WHERE r=? AND uid=? AND kind='start' LIMIT 1").get(r, id))
-          entry(r, id, randomUUID(), 'start', strict ? 1 : 80, 0, clock());
+        // Existing zero-balance players receive the starter credit once,
+        // even if an older welcome ledger entry exists.
+        const starterRef = 'starter-one:' + id;
+        if (!q('SELECT 1 FROM life_entry WHERE r=? AND uid=? AND ref=?').get(r, id, starterRef)) {
+          const balance = account(r, id).pocket;
+          entry(r, id, starterRef, 'start', balance === 0 ? starterCredits : 0, 0, clock());
+        }
       }
       if (strict) {
         const p = state(account(r, id));
