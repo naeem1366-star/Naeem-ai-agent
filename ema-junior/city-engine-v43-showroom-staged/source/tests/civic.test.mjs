@@ -67,6 +67,8 @@ function lab(t) {
     },
     4,
     () => ms,
+    false,
+    80,
   );
   const user = (i) => ({ room: 'lab', id: i, trade: true, build: true });
   life.enroll(user(1));
