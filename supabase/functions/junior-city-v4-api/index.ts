@@ -442,12 +442,12 @@ async function actLife(s:any,b:any) {
       const invite=await query<any>(db.from("city_sim_family_invites").select("id,family_id,status").eq("id",d.invite_id).eq("invitee_user_id",s.user_id).eq("status","pending").maybeSingle());
       check(invite,"این دعوت دیگر فعال نیست.",404);
       const status=b.action==="simFamilyAccept"?"accepted":"declined";
-      await query(db.from("city_sim_family_invites").update({status,responded_at:new Date().toISOString()}).eq("id",invite.id).eq("status","pending"));
       if(status==="accepted") {
         const count=await query<any[]>(db.from("city_sim_family_members").select("family_id").eq("user_id",s.user_id).limit(1));
         check(count.length===0,"قبلاً عضو خانوادهٔ دیگری شده‌ای.",409);
         await query(db.from("city_sim_family_members").insert({family_id:invite.family_id,user_id:s.user_id,role:"member"}));
       }
+      await query(db.from("city_sim_family_invites").update({status,responded_at:new Date().toISOString()}).eq("id",invite.id).eq("status","pending"));
       return {ok:true,status};
     }
   }
