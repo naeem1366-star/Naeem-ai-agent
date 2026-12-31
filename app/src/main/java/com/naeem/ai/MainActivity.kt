@@ -436,19 +436,26 @@ class MainActivity : FragmentActivity() {
             LaunchedEffect(Unit) {
                 val restored = withContext(Dispatchers.IO) { auth.restoreSession() }
                 authSession.value = restored
-                if (restored != null && !profileCompleted.value) {
-                    val accountName = runCatching { auth.profileName(restored.accessToken) }.getOrNull().orEmpty()
-                    if (accountName.isNotBlank()) {
-                        profilePrefs.edit().putString("user_name", accountName).putBoolean("profile_completed", true).apply()
-                        profileCompleted.value = true
-                    }
-                }
                 authReady.value = true
             }
 
             LaunchedEffect(authSession.value?.userId) {
                 val session = authSession.value
-                if (session != null) {
+                if (session != null && !guestMode.value) {
+                    val savedAccountId = profilePrefs.getString("profile_user_id", "").orEmpty()
+                    if (savedAccountId != session.userId) {
+                        // Profile details belong to the signed-in account, never to the device's previous user.
+                        profilePrefs.edit().clear().putString("profile_user_id", session.userId).apply()
+                        profileCompleted.value = false
+                    }
+                    val accountName = runCatching { auth.profileName(session.accessToken) }.getOrNull().orEmpty()
+                    if (accountName.isNotBlank()) {
+                        profilePrefs.edit().putString("user_name", accountName).putBoolean("profile_completed", true).apply()
+                        profileCompleted.value = true
+                    } else if (profilePrefs.getString("user_name", "").isNullOrBlank()) {
+                        profilePrefs.edit().putBoolean("profile_completed", false).apply()
+                        profileCompleted.value = false
+                    }
                     runCatching { auth.claimLoginGift(session.accessToken) }
                         .onSuccess { result ->
                             if (result.optBoolean("granted")) {
@@ -1069,11 +1076,11 @@ fun NaeemApp(
     val toolbarTutorialPrefs = remember { context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE) }
     var appLanguage by remember { mutableStateOf(context.getSharedPreferences("naeem_app_state", Context.MODE_PRIVATE).getString("app_language", "en") ?: "en") }
     val isEnglish = appLanguage == "en"
-    val userName = remember { profilePrefs.getString("user_name", "").orEmpty() }
-    val firstName = remember(userName) { userName.trim().split(Regex("\\s+")).firstOrNull().orEmpty().ifBlank { "نعیم" } }
-    val userInterests = remember { profilePrefs.getString("user_interests", "").orEmpty() }
-    val userAbout = remember { profilePrefs.getString("user_about", "").orEmpty() }
-    val responseStyle = remember { profilePrefs.getString("response_style", "صمیمی و طبیعی").orEmpty() }
+    val userName = profilePrefs.getString("user_name", "").orEmpty()
+    val firstName = userName.trim().split(Regex("\\s+")).firstOrNull().orEmpty()
+    val userInterests = profilePrefs.getString("user_interests", "").orEmpty()
+    val userAbout = profilePrefs.getString("user_about", "").orEmpty()
+    val responseStyle = profilePrefs.getString("response_style", "صمیمی و طبیعی").orEmpty()
     val onboardingPrefs = remember { context.getSharedPreferences("naeem_onboarding", Context.MODE_PRIVATE) }
     var tutorialStep by remember { mutableStateOf(-1) }
     var micTargetBounds by remember { mutableStateOf(Rect.Zero) }
@@ -4798,8 +4805,8 @@ fun NaeemApp(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            if (isEnglish) "Hi $firstName, how are you?"
-                            else "سلام نعیم، خوبی؟",
+                            if (isEnglish) "Hi ${firstName.ifBlank { "there" }}, how are you?"
+                            else if (firstName.isNotBlank()) "سلام $firstName، خوبی؟" else "سلام، خوبی؟",
                             color = SupraGlass.Silver,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
