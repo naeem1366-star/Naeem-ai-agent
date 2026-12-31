@@ -55,7 +55,7 @@ export function service(env = {}) {
   }
   const adultTickets = new Map(),
     adults = new Map();
-  const db = store(env.IMA_DB || 'data/ima.sqlite', stage, strict),
+  const db = store(env.IMA_DB || 'data/ima.sqlite', stage, strict, Number(env.IMA_START_CREDITS ?? 1)),
     money = economy(env),
     ai = planner(env),
     tokens = new Map(),
