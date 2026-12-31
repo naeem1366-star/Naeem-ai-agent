@@ -179,3 +179,150 @@ export function roomPreview(host, p, active, pick) {
     el.remove();
   };
 }
+
+
+// Purpose-built interiors for public and commercial buildings.
+// Each room has a distinct floor plan, equipment set and staffed work area.
+export function buildingRoomPreview(host, kind = 'house') {
+  if (!renderer) {
+    renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+    renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 1.5));
+  }
+  const el = renderer.domElement;
+  host.append(el);
+  el.style.width = '100%';
+  el.style.height = '100%';
+  el.ariaLabel = 'نمای سه‌بعدی فضای داخلی ساختمان';
+  const scene = new T.Scene();
+  scene.background = new T.Color(0xe9f1f8);
+  const cam = new T.PerspectiveCamera(39, 1, 0.1, 100);
+  const root = group(scene);
+  scene.add(new T.HemisphereLight(0xffffff, 0x9aabc0, 2.15));
+  const sun = new T.DirectionalLight(0xffe6c6, 2.3);
+  sun.position.set(7, 12, 8);
+  scene.add(sun);
+  const b = new Form();
+  const floorColors = { house:0xc99a72, villa:0xd9c7a8, tower:0x9eb9ca, cafe:0x80563e, shop:0xd9c48e, school:0xd7b77b, library:0x7d654f, hospital:0xdce9ef, gym:0x4c6477, castle:0x8272a2 };
+  const accent = { house:0x4b8fc4, villa:0xc89b54, tower:0x36b6c1, cafe:0xd8799a, shop:0xf1bd47, school:0xefa34a, library:0x9a7ce0, hospital:0xe75d68, gym:0x36c8b7, castle:0xa88be8 };
+  const floor = floorColors[kind] || 0xc99a72, trim = accent[kind] || 0x4b8fc4;
+  b.box(0,-0.28,0,12,0.42,9,floor)
+    .box(0,2.1,-4.35,12,4.7,0.28,0xf2f5f8)
+    .box(-5.85,2.1,0,0.28,4.7,8.7,0xe7edf3)
+    .box(5.85,2.1,0,0.28,4.7,8.7,0xe7edf3)
+    .box(0,4.48,0,12,0.18,9,0xffffff);
+  // Large front windows, entrance and warm ceiling lights.
+  for (const x of [-4.2,0,4.2]) {
+    b.box(x,2.45,-4.16,2.65,2.45,0.07,0x8bc8e8)
+      .box(x,2.45,-4.1,0.12,2.55,0.08,0xffffff)
+      .box(x,2.45,-4.1,2.7,0.12,0.08,0xffffff)
+      .ball(x,4.13,-1.7,0.24,0.12,0.24,0xffd36b);
+  }
+  b.box(0,0.04,4.22,2.05,0.12,0.28,0xffffff);
+  // Reception / central work counter.
+  const counter = (x,z,w=3.1,c=trim) => b.box(x,0.62,z,w,1.15,0.86,c)
+    .box(x,1.23,z,w+0.12,0.13,0.98,0xf7f4ed)
+    .box(x,1.02,z+0.46,w*0.68,0.34,0.045,0x253f58);
+  const desk = (x,z,c=0x9b704d) => b.box(x,0.8,z,1.5,0.16,0.82,c)
+    .box(x-0.58,0.39,z,0.12,0.78,0.12,c).box(x+0.58,0.39,z,0.12,0.78,0.12,c);
+  if (kind === 'gym') {
+    // Training floor: cardio machines, free weights, mats and a staffed desk.
+    counter(-3.65,-2.5,2.6,trim);
+    for (let i=0;i<3;i++) {
+      const x=-2.7+i*2.35;
+      b.box(x,0.12,0.2,1.55,0.18,2.25,0x263c51)
+        .box(x,0.72,-0.42,0.12,1.15,0.12,0x9caebd)
+        .box(x,1.26,-0.42,1.25,0.12,0.12,0x273b4d)
+        .tube(x,0.28,1.05,0.46,0.46,0.13,18,0x303d4a);
+    }
+    for (let i=0;i<4;i++) {
+      const x=-3.4+i*2.2;
+      b.box(x,0.04,2.85,1.45,0.1,1.05,[0x39bdb0,0x6a8fe0,0xe18c8c,0x9c80d5][i]);
+      b.tube(x,0.72,2.85,0.13,0.13,1.7,10,0x34495a);
+      b.box(x,0.72,2.85,1.2,0.15,0.15,0xb7c5d0);
+    }
+  } else if (kind === 'cafe') {
+    counter(0,-2.8,4.4,0x8b4e62);
+    for (const x of [-3.6,0,3.6]) {
+      b.tube(x,0.12,1.2,0.86,0.86,0.16,24,0x70472f);
+      for (const z of [-0.9,0.9]) b.tube(x,0.48,1.2+z,0.12,0.12,0.8,10,0x68462f);
+      b.tube(x,0.76,1.2,0.25,0.25,0.12,16,0xf6e8d8);
+    }
+    b.box(4.5,1.65,-2.4,1.2,2.8,1.2,0x604536).box(4.5,3.2,-2.4,1.3,0.18,1.3,0xe9b45e);
+  } else if (kind === 'shop') {
+    counter(0,-3,5,0xe2ad46);
+    for (const x of [-3.6,-1.8,1.8,3.6]) {
+      b.box(x,1.55,0.1,1.3,2.75,0.55,0x9b704d);
+      for(let j=0;j<3;j++) b.box(x,0.62+j*0.8,0.43,1.18,0.12,0.18,[0xe66f62,0x55a9d2,0x70b878][j]);
+    }
+    b.box(0,2.8,-3.9,3.7,0.5,0.12,trim);
+  } else if (kind === 'school' || kind === 'library') {
+    b.box(0,1.65,-3.9,5.1,2.55,0.18,kind==='school'?0x397dba:0x3e4c66)
+      .box(0,1.65,-3.78,4.7,2.15,0.06,kind==='school'?0x3f8fca:0xeee2c9);
+    for (let row=0;row<2;row++) for(let col=0;col<3;col++) {
+      const x=-3.6+col*3.6,z=0.1+row*2.0;
+      desk(x,z,kind==='school'?0xb97b4e:0x795b43);
+      b.box(x,0.46,z-0.65,0.95,0.78,0.12,0x4c6f91);
+    }
+    if(kind==='library') for(let x of [-4.4,4.4]) {
+      b.box(x,1.7,0,0.9,3.3,6.2,0x805c43);
+      for(let j=0;j<4;j++) b.box(x,0.35+j*0.8,0.48,0.83,0.12,5.9,0xd4b78d);
+      for(let j=0;j<12;j++) b.box(x+(j%2?0.12:-0.12),0.7+Math.floor(j/3)*0.8,-2.3+(j%3)*1.8,0.18,0.55,0.7,[0x4778a8,0x9a6d9d,0xc58a4d,0x4b8b72][j%4]);
+    }
+  } else if (kind === 'hospital') {
+    counter(-3.6,-2.7,2.5,0xe76b76);
+    for(let i=0;i<3;i++) {
+      const z=-2.2+i*2.7;
+      b.box(1.7,0.62,z,3.15,0.28,1.25,0xffffff)
+        .box(0.35,1.04,z,0.18,0.72,1.25,0xd4e6f0)
+        .box(2.6,1.25,z,1.1,0.14,0.85,0x8dc6df)
+        .box(1.7,1.48,z,3.2,0.1,1.3,0xeff6fa);
+    }
+    b.box(4.4,2.4,-3.9,1.3,1.6,0.12,0xe65b66).box(4.4,2.4,-3.78,0.22,1.3,0.1,0xffffff).box(4.4,2.4,-3.76,1.05,0.22,0.1,0xffffff);
+  } else if (kind === 'tower' || kind === 'villa' || kind === 'house') {
+    b.box(0,0.72,-2.7,4.6,1.25,1.25,0x9d704d).box(0,1.5,-2.7,4.8,0.16,1.4,0xe6c79c);
+    b.box(-3.2,1.3,1.6,1.1,2.4,0x8b6549).box(3.2,1.3,1.6,1.1,2.4,0x8b6549);
+    b.box(0,0.1,2.8,3.5,0.12,2.1,0x8f6c55);
+    for(let x of [-4.2,4.2]) b.box(x,1.25,0,0.75,2.4,0.75,0x6e9b79);
+  } else {
+    // Castle hall and civic buildings.
+    b.box(0,0.75,-2.5,4.5,1.3,1.2,0x9278b7).box(0,1.5,-2.5,4.8,0.18,1.4,0xf0d9ae);
+    for(let x of [-4.2,4.2]) b.tube(x,1.6,-2.7,0.72,0.72,2.7,12,trim);
+    b.box(0,2.4,-3.8,3.6,1.1,0.16,trim);
+  }
+  // Distinctive wall trim, lamps and potted plants.
+  b.box(0,0.12,-4.02,11.2,0.18,0.14,trim);
+  for(const x of [-5,5]) {
+    b.tube(x,0.36,-3.45,0.34,0.34,0.62,14,0x9b6845);
+    b.ball(x,1.12,-3.45,0.66,0.9,0.62,0x58a968);
+  }
+  // Staff figures with role-specific uniforms; arranged at workstations.
+  const staff = kind==='gym'?3:kind==='school'||kind==='library'?3:kind==='hospital'?4:kind==='cafe'||kind==='shop'?3:2;
+  for(let i=0;i<staff;i++) {
+    const x=-3.3+i*2.2, z=kind==='gym'?1.65:kind==='hospital'?2.9:kind==='school'||kind==='library'? -1.0: -1.65;
+    const shirt=kind==='hospital'?0xffffff:kind==='gym'?0x2caa9d:kind==='school'?0x4c83b6:kind==='cafe'?0x7f3f5b:trim;
+    const worker=new Form();
+    worker.tube(0,0.48,0,0.23,0.23,0.58,12,0x35485a)
+      .box(0,1.12,0,0.68,0.88,0.42,shirt)
+      .ball(0,1.86,0,0.42,0.48,0.4,0xe2b18a)
+      .ball(0,2.12,-0.03,0.43,0.2,0.4,0x47372e)
+      .box(-0.4,1.14,0,0.16,0.74,0.18,shirt)
+      .box(0.4,1.14,0,0.16,0.74,0.18,shirt)
+      .make(root,x,0.08,z);
+  }
+  let angle=0.58, dragging=null;
+  function draw() {
+    const width=Math.max(280,host.clientWidth||640),height=Math.max(220,host.clientHeight||340);
+    renderer.setSize(width,height,false);
+    cam.aspect=width/height;cam.updateProjectionMatrix();
+    cam.position.set(Math.sin(angle)*16,11,Math.cos(angle)*16);
+    cam.lookAt(0,1.55,0);
+    renderer.render(scene,cam);
+  }
+  const resize=()=>draw();
+  el.onpointerdown=e=>{dragging=[e.clientX,angle];el.setPointerCapture(e.pointerId)};
+  el.onpointermove=e=>{if(dragging){angle=Math.max(-0.6,Math.min(1.65,dragging[1]+(dragging[0]-e.clientX)*0.009));draw()}};
+  el.onpointerup=()=>{dragging=null};
+  el.onpointercancel=()=>{dragging=null};
+  draw();
+  return ()=>{el.onpointerdown=el.onpointermove=el.onpointerup=el.onpointercancel=null;clear(root);el.remove()};
+}
