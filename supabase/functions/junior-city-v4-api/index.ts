@@ -253,10 +253,12 @@ const LIFE_JOBS:any = {
 
 async function lifeAccount(userId:string, residentNo:number) {
   let row=await query<any>(db.from("city_life_users").select("*").eq("room_key",ROOM).eq("user_id",userId).maybeSingle());
+  let created=false;
   if(!row) {
     const initial={...LIFE_DEFAULT,trade:true};
-    const ins=await db.from("city_life_users").insert({room_key:ROOM,user_id:userId,resident_no:residentNo,state:initial,pocket:80,vault:0,bought:0});
+    const ins=await db.from("city_life_users").insert({room_key:ROOM,user_id:userId,resident_no:residentNo,state:initial,pocket:1,vault:0,bought:0});
     if(ins.error && ins.error.code!=="23505") throw new Error("city_life_enroll_failed");
+    created=!ins.error;
     row=await query<any>(db.from("city_life_users").select("*").eq("room_key",ROOM).eq("user_id",userId).single());
   }
   if(!row.state.trade) {
@@ -264,10 +266,16 @@ async function lifeAccount(userId:string, residentNo:number) {
     const changed=await query<any[]>(db.from("city_life_users").update({state,version:row.version+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",userId).eq("version",row.version).select("user_id"));
     if(changed.length===1) row={...row,state,version:row.version+1};
   }
-  const ref="welcome:"+userId;
+  const ref="starter-one:"+userId;
   const entry=await query<any>(db.from("city_life_ledger").select("id").eq("room_key",ROOM).eq("user_id",userId).eq("request_ref",ref).maybeSingle());
   if(!entry) {
-    const ins=await db.from("city_life_ledger").insert({room_key:ROOM,user_id:userId,request_ref:ref,kind:"start",amount:80,saved:0,pocket_balance:row.pocket,vault_balance:row.vault,source:"system"});
+    let grant=created || Number(row.pocket||0)===0 ? 1 : 0;
+    if(grant && !created) {
+      const changed=await query<any[]>(db.from("city_life_users").update({pocket:1,version:Number(row.version||0)+1,updated_at:new Date().toISOString()}).eq("room_key",ROOM).eq("user_id",userId).eq("pocket",0).select("user_id"));
+      if(changed.length===1) row={...row,pocket:1,version:Number(row.version||0)+1};
+      else grant=0;
+    }
+    const ins=await db.from("city_life_ledger").insert({room_key:ROOM,user_id:userId,request_ref:ref,kind:"start",amount:grant,saved:0,pocket_balance:row.pocket,vault_balance:row.vault,source:"system"});
     if(ins.error && ins.error.code!=="23505") throw new Error("city_life_ledger_init_failed");
   }
   const cfg=await query<any>(db.from("city_life_config").select("stage").eq("room_key",ROOM).single());
