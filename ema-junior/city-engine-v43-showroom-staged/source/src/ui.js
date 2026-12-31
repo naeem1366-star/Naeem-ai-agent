@@ -497,6 +497,7 @@ async function main() {
       add(host, 'p', 'info', 'پروفایل بازیکن و اطلاعات شخصیت');
       add(host, 'div', 'row', 'نقش شهروندی: ' + (roles[p.profile.role] || 'بازیکن'));
       add(host, 'div', 'row', 'نام نمایشی: ' + name(p, identity));
+      add(host, 'div', 'row', 'کردیت بازی: ' + fa(life?.balance?.() ?? 0));
       btn(host, 'ویرایش ظاهر شخصیت', () => open('avatar'), 'primary');
       btn(host, 'مشاهدهٔ کیف پول و کردیت', () => open('wallet'), 'secondary');
       return;
@@ -530,7 +531,16 @@ async function main() {
       }).catch(() => {
         if (!modal.open || modal.dataset.id !== 'wallet') return;
         host.replaceChildren();
-        add(host, 'p', 'info', 'کیف پول هنوز به سرویس اقتصادی سرور متصل نیست. برای جلوگیری از نمایش موجودی ساختگی، فعلاً عددی نشان نمی‌دهم.');
+        const balance = life?.balance?.();
+        if (balance != null) {
+          add(host, 'p', 'info', 'موجودی کردیت داخل شهر');
+          const card = add(host, 'div', 'row');
+          add(card, 'b', '', 'کردیت بازی');
+          add(card, 'strong', '', fa(balance));
+          add(host, 'p', 'muted', 'این موجودی برای بازی شهر است؛ روش‌های کسب کردیت بعداً جداگانه اضافه می‌شوند.');
+        } else {
+          add(host, 'p', 'info', 'کیف پول هنوز به سرویس اقتصادی سرور متصل نیست. برای جلوگیری از نمایش موجودی ساختگی، فعلاً عددی نشان نمی‌دهم.');
+        }
         btn(host, 'تلاش دوباره', () => open('wallet'), 'primary');
       });
       return;
