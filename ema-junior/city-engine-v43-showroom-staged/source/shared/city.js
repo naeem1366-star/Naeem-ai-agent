@@ -180,6 +180,8 @@ export function name(p, identity = null) {
   const last = String(identity?.lastName || identity?.last_name || p?.lastName || p?.last_name || '').trim();
   const registered = [first, last].filter(Boolean).join(' ').replace(/\\s+/g, ' ');
   if (registered) return registered;
+  const savedName = String(p?.name || '').trim();
+  if (savedName) return savedName;
   const alias = String(p?.profile?.alias || p?.alias || '').trim();
   return alias || 'شهروند';
 }
