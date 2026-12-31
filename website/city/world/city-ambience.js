@@ -1,7 +1,7 @@
 /* EMA Junior original procedural ambience. Audio starts only after the player taps the sound control. */
 (() => {
   "use strict";
-  let ctx = null, master = null, enabled = false, timers = [], noise = null, noiseSource = null;
+  let ctx = null, master = null, enabled = false, timers = [], tones = [], noise = null, noiseSource = null;
   const button = () => document.getElementById("audio");
   const clearTimers = () => { for (const id of timers) clearTimeout(id); timers = []; };
   function makeNoise() {
@@ -69,7 +69,7 @@
       const osc = ctx.createOscillator(), gain = ctx.createGain();
       osc.type = "sine"; osc.frequency.value = frequency; gain.gain.value = .012;
       osc.connect(gain); gain.connect(master); osc.start();
-      timers.push({stop:()=>{try{osc.stop()}catch{}}});
+      tones.push(osc);
     }
     birdSong(); dogCall();
     timers.push(setTimeout(speakGreeting, 3500));
