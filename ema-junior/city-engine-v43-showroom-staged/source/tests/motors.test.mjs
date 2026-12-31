@@ -133,11 +133,11 @@ test('Every model drives, turns and brakes on the city movement path; within syn
     assert.equal(S.pos.car, false);
   }
 });
-test('Four stock choices work at zero. Paid models require title even from avatar. No injected price or owner.', async (t) => {
+test('Four stock choices work with the one-credit starter balance. Paid models require title even from avatar. No injected price or owner.', async (t) => {
   const { login } = init(t),
     u = await login();
   for (const k of freeCars) assert.equal((await u.select(k)).me.profile.car, k);
-  assert.equal((await u.bank()).pocket, 0);
+  assert.equal((await u.bank()).pocket, 1);
   await assert.rejects(u.select('box'));
   await assert.rejects(u.call('profile', { profile: { car: 'box' } }));
   await assert.rejects(u.buy('box'));
@@ -153,7 +153,7 @@ test('Concurrent selection, idempotency, reversal on invalid paint, city sync an
     w = await login('demo', 'other');
   await credit();
   await assert.rejects(u.buy('mini', { paint: 'unknown' }));
-  assert.equal((await u.bank()).pocket, 100);
+  assert.equal((await u.bank()).pocket, 101);
   const key = randomUUID();
   const results = await Promise.allSettled([u.buy('mini', { key }), u.buy('mini')]);
   assert.deepEqual(
@@ -163,7 +163,7 @@ test('Concurrent selection, idempotency, reversal on invalid paint, city sync an
   const dup = await u.buy('mini', { key });
   assert.ok(dup.garage.duplicate);
   await assert.rejects(u.buy('rally', { key }));
-  assert.equal((await u.bank()).pocket, 65);
+  assert.equal((await u.bank()).pocket, 66);
   assert.equal((await u.bank()).ledger.filter((x) => x.kind === 'motor:mini').length, 1);
   assert.equal(
     (await v.call('sync', { epoch: 0 })).atlas.lots.find((p) => p.id === u.j.me.id).profile.car,
@@ -187,7 +187,7 @@ test('School review funds a purchase; stock selection and purchase do not produc
   const body = 'در کتاب خواندم که نور ماه از بازتاب نور خورشید است و برای همین در شب می‌توانیم آن را ببینیم.';
   const a = await get('start', { day, slot: 0 });
   await get('send', { id: a.mine[0].id, body, source: 0, opt: false });
-  assert.equal((await u.bank()).pocket, 0);
+  assert.equal((await u.bank()).pocket, 1);
   await assert.rejects(u.buy());
   const { ticket } = await api('/desk-launch', { room: 'ema', owner: 'editor' }, settings.IMA_REVIEW_KEY);
   const { token } = await api('/desk', { action: 'open', ticket });
@@ -203,10 +203,10 @@ test('School review funds a purchase; stock selection and purchase do not produc
     opt: false,
   });
   await review(id);
-  assert.equal((await u.bank()).pocket, 40);
+  assert.equal((await u.bank()).pocket, 41);
   await u.buy();
   await u.select('sedan');
-  assert.equal((await u.bank()).pocket, 5);
+  assert.equal((await u.bank()).pocket, 6);
 });
 test('Durable purchase, balance, ownership, active paint and baseline-compatible resident', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'motors-'));
@@ -226,7 +226,7 @@ test('Durable purchase, balance, ownership, active paint and baseline-compatible
   const info = await v.state();
   assert.deepEqual(
     [v.j.me.profile.car, info.paint, info.titles.length, info.pocket],
-    ['rally', 'purple', 1, 45],
+    ['rally', 'purple', 1, 46],
   );
   await assert.rejects(v.buy('rally'));
 });
@@ -236,7 +236,7 @@ test('A buyer without build permission cannot spend; garage disabled in legacy s
   const a = await login('demo', 'ema', false);
   await credit();
   await assert.rejects(a.buy('mini'));
-  assert.equal((await a.state()).pocket, 100);
+  assert.equal((await a.state()).pocket, 101);
   assert.equal((await a.select('sport')).me.profile.car, 'sport');
   const v = await init(t, { IMA_LIFE: 1, IMA_ACADEMY: '0' }).login();
   await assert.rejects(v.state());
@@ -261,6 +261,6 @@ test('Every paid car can be acquired and equipped; every cost matches its immuta
     assert.equal((await a.select(m.id, m.paint)).me.profile.car, m.id);
   }
   const v = await a.state();
-  assert.equal(v.pocket, 100 * n - total);
+  assert.equal(v.pocket, 100 * n - total + 1);
   assert.equal(v.owned.length, 14);
 });
