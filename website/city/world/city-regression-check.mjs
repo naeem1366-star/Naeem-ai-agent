@@ -53,6 +53,16 @@ if (!js.includes(mapperSource)) throw new Error('City destination mapper is miss
 if (!js.includes('siteIndexById=new Map(_h.map(e=>[e.id,e])),Li=s=>siteIndexById.get(s)')) {
   throw new Error('City destinations must be resolved by their explicit stable IDs');
 }
+if (!js.includes('let Se=_h.find(be=>be.x===pe&&be.z===xe);if(ae=Se?.id||g.plotIds.get(pe+":"+xe)||0')) {
+  throw new Error('Fixed service locations must take priority over overlapping player plots');
+}
+if (!js.includes('function pi(s){return String(s.name||s.profile?.alias||"شهروند").normalize("NFC").trim()||"شهروند"}')) {
+  throw new Error('Character labels must prefer the registered display name over numeric resident IDs');
+}
+const ambience = fs.readFileSync('website/city/world/city-ambience.js', 'utf8');
+for (const marker of ['function birdSong()', 'function rustle()', 'function distantTraffic()', 'سلام! به شهر ایما جونیور خوش اومدی.']) {
+  if (!ambience.includes(marker)) throw new Error('Missing ambient sound layer: ' + marker);
+}
 if (!js.includes('..._h.map(b=>[b.x+":"+b.z,b.id])') ||
     !js.includes('if(Li(b.id)&&n.push([T.x,T.z-4.4,9.2,5.2])')) {
   throw new Error('Service buildings must be streamed into the world with collision bounds');
