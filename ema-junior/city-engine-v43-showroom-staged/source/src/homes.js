@@ -196,6 +196,24 @@ export function building(b, o, rich = true) {
   }
   if (k === 'hospital')
     b.box(0, h + 1, z, 2.11, 0.732, 0.495, 0xff3444).box(0, h + 1, z, 0.732, 2.11, 0.495, 0xff3444);
+  else if (k === 'gym') {
+    // Distinct gym identity: illuminated sign and dumbbell silhouette.
+    b.box(0, h + 1.12, z + 0.22, 3.2, 1.02, 0.36, 0x173b58)
+      .box(0, h + 1.12, z + 0.42, 2.94, 0.78, 0.08, 0x35d5c6)
+      .box(-0.88, h + 1.12, z + 0.49, 0.22, 0.78, 0.15, 0xf8ffff)
+      .box(0.88, h + 1.12, z + 0.49, 0.22, 0.78, 0.15, 0xf8ffff)
+      .box(0, h + 1.12, z + 0.49, 1.62, 0.16, 0.15, 0xf8ffff);
+    for (const s of [-1, 1])
+      b.box(s * 0.67, h + 1.12, z + 0.53, 0.18, 0.66, 0.16, 0xf8ffff);
+  } else if (k === 'cafe') {
+    b.box(0, h + 1.05, z + 0.19, 2.6, 0.92, 0.28, 0x8b3d72)
+      .box(0, h + 1.05, z + 0.36, 2.34, 0.67, 0.08, 0xffd18a)
+      .tube(0, h + 1.06, z + 0.48, 0.42, 0.42, 0.09, 14, 0x8b3d72);
+  } else if (k === 'shop') {
+    b.box(0, h + 1.05, z + 0.19, 2.7, 0.82, 0.28, 0x8c5c18)
+      .box(0, h + 1.05, z + 0.36, 2.44, 0.58, 0.08, 0xffd75a)
+      .box(0, h + 1.05, z + 0.43, 0.16, 0.4, 0.06, 0x8c5c18);
+  }
   if (k === 'school' || k === 'library')
     b.tube(0, h + 0.915, z, 0.954, 0.954, 0.286, 14, ink, PI / 2)
       .tube(0, h + 0.915, z + 0.162, 0.815, 0.815, 0.136, 14, enamel, PI / 2)
