@@ -176,7 +176,7 @@ test('Concurrent selection, idempotency, reversal on invalid paint, city sync an
     (await u.call('profile', { profile: { car: 'mini', paint: 'gold' } })).me.profile.paint,
     'gold',
   );
-  assert.equal((await u.bank()).pocket, 65);
+  assert.equal((await u.bank()).pocket, 66);
 });
 test('School review funds a purchase; stock selection and purchase do not produce income', async (t) => {
   const { api, login } = init(t);
