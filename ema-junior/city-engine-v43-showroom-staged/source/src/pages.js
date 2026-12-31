@@ -1,8 +1,8 @@
 import { dealer } from '../shared/fleet.js';
 import { university, cost } from '../shared/academy.js';
-import { LIMIT } from '../shared/city.js';
+import { LIMIT, catalog } from '../shared/city.js';
 import { add } from './forms.js';
-import { roomPreview } from './room.js';
+import { buildingRoomPreview, roomPreview } from './room.js';
 import { fa, center } from '../shared/city.js';
 import { byKey, centers, sites, productOf, offerValue } from '../shared/district.js';
 import {
@@ -300,6 +300,15 @@ export function pages(screen, c) {
           (a.decision === 'yes' ? ' · ' + fa(a.pay) + ' کردیت' : '') +
           (a.reply != null ? ' · ' + replies[a.reply] : ''),
       );
+  } else if (screen === 'building') {
+    const kind = details?.item?.kind || 'house';
+    const title = catalog[kind]?.[0] || 'ساختمان';
+    h(title + ' · فضای داخلی');
+    sub('چیدمان اختصاصی، بخش کاری و کارکنان این ساختمان');
+    const room = box(root, 'room3d');
+    c.dispose(buildingRoomPreview(room, kind));
+    p('برای دیدن بخش‌های مختلف، نمای سه‌بعدی را با انگشت بچرخان.');
+    action('بازگشت به شهر', () => c.close(), root, 'back');
   } else if (screen === 'home') {
     const address = center(id);
     sub('سند پایهٔ ' + fa(id) + ' · ' + fa(address.x) + '، ' + fa(address.z) + ' · غیرقابل فروش');
