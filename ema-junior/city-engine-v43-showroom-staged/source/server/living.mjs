@@ -100,7 +100,7 @@ export function lifeStore(
         // Existing players receive the one-time starter credit if their account
         // predates the starter grant. A spent starter credit is never reissued.
         if (!q("SELECT 1 FROM life_entry WHERE r=? AND uid=? AND kind='start' LIMIT 1").get(r, id))
-          entry(r, id, randomUUID(), 'start', 1, 0, clock());
+          entry(r, id, randomUUID(), 'start', strict ? 1 : 80, 0, clock());
       }
       if (strict) {
         const p = state(account(r, id));
