@@ -129,6 +129,9 @@ html=html.replace("</body>", "<style>\n#ema-game-hud{position:fixed;top:max(5px,
     js=js.replace('<8*fe.scale', '<10*fe.scale');
     js=js.replace('if(!fe.items.some(j=>["car","bench","target","rocket","fountain","pool","pond","star","gate","pad","boost"].includes(j.kind)&&Math.hypot(j.x+ee.x-c.pos.x,j.z+ee.z-c.pos.z)<3.8))return"room"', 'return"room"');
     js=js.replace('a.avatar||d.profile', 'a.avatar||(d.profile.character?({...d.profile,skin:Math.min(3,d.profile.character.skin),hair:["swept","curls","long","pony","buns"][Number(d.profile.character.hair.slice(4))%5],hairColor:["black","brown","gold","red","purple","pink","blue"][d.profile.character.dye[0]%7],tint:Object.keys(an)[d.profile.character.pigment%Object.keys(an).length],outfit:d.profile.character.top.startsWith("coat")?"racer":d.profile.character.top.startsWith("sweat")?"hood":"tee",accessory:d.profile.character.hat!==null?"cap":d.profile.character.lens!==null?"shades":d.profile.character.extra!==null?"headset":"none"}):d.profile)');
+    js=js.replace('id:-14-h,x:-10,z:h-7', 'id:-15-h,x:-10,z:h-7');
+    js=js.replace('id:-14-Pi.length-e', 'id:-15-Pi.length-e');
+    js=js.replace('function r(a,l,c,u,h,f,d,x,g,m){let p=n.get(a),_=JSON.stringify(c)+l.car;', 'function r(a,l,c,u,h,f,d,x,g,m){if(c?.character){let K=c.character,H=["swept","curls","long","pony","buns"],D=["black","brown","gold","red","purple","pink","blue"],P=Object.keys(an);c={...c,skin:Math.min(3,K.skin),hair:H[Number(K.hair.slice(4))%H.length],hairColor:D[K.dye[0]%D.length],tint:P[K.pigment%P.length],outfit:K.top.startsWith("coat")?"racer":K.top.startsWith("sweat")?"hood":"tee",accessory:K.hat!==null?"cap":K.lens!==null?"shades":K.extra!==null?"headset":"none"}}let p=n.get(a),_=JSON.stringify(c)+l.car;');
     body=new TextEncoder().encode(js);
   } else if(name==="skin.css") {
     let css=new TextDecoder().decode(body);
