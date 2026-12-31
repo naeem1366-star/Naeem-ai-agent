@@ -114,7 +114,7 @@ test('Study review, double decisions, distinct publication, withdrawal and isola
   assert.equal((await c.read()).library.length, 0);
   await a.cmd('withdraw', { id });
   assert.equal((await b.read()).library.length, 0);
-  assert.equal((await a.life()).pocket, 10);
+  assert.equal((await a.life()).pocket, 11);
 });
 test('No credit on rejection, no room role switch, no public submission', async (t) => {
   const { login, owner, api } = setup(t),
@@ -185,7 +185,7 @@ test('Sport requires server elapsed time, witness cannot credit, no publication'
   assert.equal((await a.life()).pocket, 1);
   assert.ok((await m('read', { id })).witnessed);
   await m('review', yes(id));
-  assert.ok((await a.life()).pocket >= 10);
+  assert.ok((await a.life()).pocket >= 11);
   await assert.rejects(m('publish', { id, key: uuid(), checked: true, excerpt: note }));
 });
 test('Normalized evidence private; duplicate and invalid rejected; delete immediately on review', async (t) => {
