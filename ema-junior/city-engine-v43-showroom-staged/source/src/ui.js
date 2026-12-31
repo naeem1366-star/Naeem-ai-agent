@@ -512,6 +512,7 @@ async function main() {
         for (const [label, value] of [
           ['کردیت بازی', m.gc ?? 0],
           ['کردیت درآمدی', m.ec ?? 0],
+          ['کل کردیت کسب‌شده', m.earned ?? 0],
           ['توکن ایما', m.ima ?? 0],
         ]) {
           const card = add(host, 'div', 'row');
