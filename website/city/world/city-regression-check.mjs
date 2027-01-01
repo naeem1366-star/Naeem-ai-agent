@@ -202,7 +202,7 @@ if ((html.match(/<\/html>/g) || []).length !== 1 || (html.match(/<\/body>/g) || 
 const greet = fs.readFileSync('website/city/world/city-greet.js', 'utf8');
 const greetCss = fs.readFileSync('website/city/world/city-greet.css', 'utf8');
 new vm.Script(greet, { filename: 'city-greet.js' });
-if (!html.includes('./city-greet.css?v=1') || !html.includes('./city-greet.js?v=1') ||
+if (!html.includes('./city-greet.css?v=2') || !html.includes('./city-greet.js?v=2') ||
     !greet.includes('سلام کن') ||
     !greet.includes('ema-junior-chat') ||
     !greet.includes('dataset.worldX') ||
@@ -252,7 +252,7 @@ for (const marker of ['EXT_color_buffer_half_float', 'EXT_float_blend',
 const sims = fs.readFileSync('website/city/world/city-sims.js', 'utf8');
 const simsCss = fs.readFileSync('website/city/world/city-sims.css', 'utf8');
 new vm.Script(sims, { filename: 'city-sims.js' });
-if (!html.includes('./city-sims.css?v=2') || !html.includes('./city-sims.js?v=3') ||
+if (!html.includes('./city-sims.css?v=4') || !html.includes('./city-sims.js?v=4') ||
     !sims.includes('window.emaJuniorFurnitureStoreScene = function') ||
     !sims.includes('ema.sims.home.v2') || !sims.includes('emaJunior.localCredits.v1') ||
     !sims.includes('window.emaJuniorLocalCredits') ||
@@ -311,4 +311,32 @@ if (!sims.includes('VARIANTS') || !sims.includes('variantsOfType') ||
     !sims.includes('"research"') ||
     !simsCss.includes('.simsSwatch')) {
   throw new Error('Sims model shop / expansion / credit sources are not wired');
+}
+
+// Modern minimal interior: chic neutral palette, modern/minimal models first,
+// traditional pieces only as a shop choice, default home without them.
+if (!sims.includes('VARIANT_FORMS = ["مدرن", "مینیمال", "کلاسیک", "سنتی ایرانی"]') ||
+    !sims.includes('"rug_modern"') || !sims.includes('"sofa_l"') ||
+    !sims.includes('place("rug_modern"') || !sims.includes('place("sofa_l"') ||
+    sims.includes('place("samovar"') || sims.includes('place("rug_persian"') ||
+    !sims.includes('TRADITIONAL') || !sims.includes('matte handleless') ||
+    !sims.includes('oak-slat accent wall') || !sims.includes('round mirror') ||
+    !sims.includes('upholstered headboard') ||
+    !simsCss.includes('modern minimal interior UI')) {
+  throw new Error('Modern minimal interior redesign is not wired');
+}
+
+// Small greet toast, hollow ring joystick, no arrows, life pill clear of stick.
+const greetJs2 = fs.readFileSync('website/city/world/city-greet.js', 'utf8');
+const greetCss2 = fs.readFileSync('website/city/world/city-greet.css', 'utf8');
+new vm.Script(greetJs2, { filename: 'city-greet.js' });
+if (!html.includes('./city-greet.css?v=2') || !html.includes('./city-greet.js?v=2') ||
+    !greetJs2.includes('SHOW_GAP') || !greetJs2.includes('AUTO_HIDE') ||
+    greetJs2.includes('greetWave') ||
+    !greetCss2.includes('max-width: min(86vw, 340px)') ||
+    !simsCss.includes('.dpad { display: none !important; }') ||
+    !simsCss.includes('hollow ring joystick') ||
+    !simsCss.includes('#knob svg { display: none !important; }') ||
+    !simsCss.includes('#pass:not([hidden])')) {
+  throw new Error('Greet toast / hollow joystick / pass pill fixes are not wired');
 }

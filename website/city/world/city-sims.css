@@ -12,7 +12,7 @@
 }
 
 /* --- real analog joystick: round base, big draggable knob, no arrow pad --- */
-body[data-pad='arrows'] .dpad { display: none !important; }
+.dpad { display: none !important; }   /* arrow buttons removed for good */
 body[data-pad='arrows'] #stick { display: grid !important; }
 #stick > i { display: none !important; }
 #stick {
@@ -205,3 +205,99 @@ body.simsOpen #content { padding: 0; margin: 0; height: 100%; overflow: hidden; 
 .simsSwatch { width: 26px; height: 14px; border-radius: 5px; border: 1px solid rgba(255,255,255,.55); display: block; }
 .simsRoot:has(.simsPanel:not([hidden])) .simsStick,
 .simsRoot:has(.simsPanel:not([hidden])) .simsAction { display: none; }
+
+/* --- modern minimal interior UI: light glass, warm neutrals, matte-black accent --- */
+.simsRoot { background: #dfe9ec; color: #2b2b2e; }
+.simsRoomTag { background: rgba(43,43,46,.55); }
+.simsNameTag { background: rgba(43,43,46,.85); }
+.simsNameTag small { color: #e6dbc8; }
+.simsMyTag { background: rgba(43,43,46,.92); }
+.simsTop { background: linear-gradient(180deg, rgba(246,241,232,.82), rgba(246,241,232,0)); }
+.simsTitle { color: #2b2b2e; text-shadow: 0 1px 4px rgba(255,255,255,.7); }
+.simsClock, .simsWallet {
+  color: #2b2b2e; background: rgba(255,255,255,.82);
+  border: 1px solid rgba(43,43,46,.12); backdrop-filter: blur(8px);
+}
+.simsWallet { color: #6d5b3a; }
+.simsBtn {
+  border: 1px solid rgba(43,43,46,.16); background: rgba(255,255,255,.88); color: #2b2b2e;
+  backdrop-filter: blur(8px); box-shadow: 0 4px 14px rgba(60,50,35,.12);
+}
+.simsBtn.active { background: #2b2b2e; border-color: #2b2b2e; color: #f6f1e8; }
+.simsExit { background: rgba(43,43,46,.92); color: #f6f1e8; }
+.simsNeeds {
+  background: rgba(255,255,255,.85); color: #2b2b2e;
+  border: 1px solid rgba(43,43,46,.1); backdrop-filter: blur(8px);
+}
+.simsNeedTrack { background: rgba(43,43,46,.14); }
+.simsNeedTrack b { background: #8fae94; }
+.simsPanel {
+  background: rgba(250,247,240,.96); color: #2b2b2e;
+  border: 1px solid rgba(43,43,46,.12); border-radius: 22px;
+  box-shadow: 0 18px 44px rgba(60,50,35,.22);
+}
+.simsPanelNote { color: #6f6a5f; }
+.simsCard { background: #ffffff; border: 1px solid rgba(43,43,46,.1); border-radius: 16px; }
+.simsCard small { color: #8a8478; }
+.simsBuy { background: #2b2b2e !important; border-color: #2b2b2e !important; color: #f6f1e8 !important; }
+.simsBuildBar {
+  background: rgba(250,247,240,.95); color: #2b2b2e;
+  border: 1px solid rgba(43,43,46,.14); box-shadow: 0 14px 36px rgba(60,50,35,.2);
+}
+.simsAction {
+  background: #2b2b2e !important; border-color: #2b2b2e !important; color: #f6f1e8 !important;
+}
+.simsToast {
+  background: rgba(43,43,46,.94); color: #f6f1e8; border: 1px solid rgba(255,255,255,.2);
+}
+.simsStick {
+  background: radial-gradient(circle, rgba(255,255,255,.35) 0 34%, rgba(43,43,46,.28) 36% 68%, rgba(43,43,46,.45) 100%);
+}
+.simsKnob {
+  background: radial-gradient(circle at 35% 30%, #ffffff, #e6dbc8 55%, #c8a87e);
+  color: #6d5b3a;
+}
+.simsZoomBtn { background: rgba(255,255,255,.92) !important; color: #2b2b2e; }
+.simsZoomBtn:active { background: #2b2b2e !important; color: #f6f1e8; }
+.simsSwatch { border: 1px solid rgba(43,43,46,.25); }
+
+/* --- hollow ring joystick (city + home): transparent ring, small knob,
+       no filled button, no target icon, no arrow buttons --- */
+#stick, .simsStick {
+  background: transparent !important;
+  border: 2px solid rgba(255,255,255,.8) !important;
+  box-shadow: inset 0 0 0 2px rgba(43,43,46,.14), 0 4px 14px rgba(20,20,30,.18) !important;
+}
+#knob {
+  width: 34% !important;
+  height: 34% !important;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #e6dbc8 70%, #cbbfa5) !important;
+  box-shadow: 0 4px 12px rgba(20,20,30,.35) !important;
+}
+#knob svg { display: none !important; }
+#stick > i { display: none !important; }
+.simsKnob {
+  width: 36px !important;
+  height: 36px !important;
+  font-size: 0 !important;
+  color: transparent !important;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #e6dbc8 70%, #cbbfa5) !important;
+  box-shadow: 0 4px 12px rgba(20,20,30,.35) !important;
+}
+/* --- «گوشی و شهر» life button: small pill bottom-centre,
+       never over the joystick or the right-hand actions --- */
+#pass:not([hidden]) {
+  display: inline-flex !important;
+  align-items: center !important;
+  left: 50% !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: max(12px, env(safe-area-inset-bottom)) !important;
+  transform: translateX(-50%) !important;
+  max-width: min(52vw, 280px) !important;
+  padding: 7px 14px !important;
+  border-radius: 999px !important;
+  font-size: 12.5px !important;
+  z-index: 6 !important;
+  white-space: nowrap;
+}

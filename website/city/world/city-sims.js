@@ -386,6 +386,7 @@
   const CATALOG = [
     ["sofa3", "مبل سه‌نفره", "living", 240, "🛋️"], ["armchair", "مبل تک‌نفره", "living", 120, "🪑"],
     ["coffee_table", "میز جلو مبلی", "living", 70, "🪵"], ["dining_table", "میز غذاخوری و صندلی", "living", 160, "🍽️"],
+    ["rug_modern", "فرش مینیمال روشن", "living", 170, "▭"], ["sofa_l", "مبل ال مینیمال", "living", 320, "🛋️"],
     ["rug_persian", "فرش ایرانی", "living", 180, "🧶"], ["rug_round", "فرش گرد", "decor", 90, "⭕"],
     ["bookshelf", "کتابخانه", "living", 140, "📚"], ["floor_lamp", "آباژور ایستاده", "decor", 60, "💡"],
     ["painting", "تابلو نقاشی", "decor", 80, "🖼️"], ["plant", "گلدان", "decor", 35, "🪴"],
@@ -419,7 +420,7 @@
     television: ["fun", "تلویزیون ببین 📺"], console: ["fun", "بازی کن 🎮"], piano: ["fun", "پیانو بزن 🎹"],
     bookshelf: ["fun", "کتاب بخوان 📖"], computer: ["fun", "با کامپیوتر کار کن 💻"],
     shower: ["hygiene", "دوش بگیر 🚿"], bathtub: ["hygiene", "حمام کن 🛁"], washbasin: ["hygiene", "دست و صورت بشور 🪥"],
-    sofa3: ["energy", "روی مبل استراحت کن 🛋️"], armchair: ["energy", "استراحت کن 🪑"],
+    sofa3: ["energy", "روی مبل استراحت کن 🛋️"], sofa_l: ["energy", "روی مبل ال استراحت کن 🛋️"], armchair: ["energy", "استراحت کن 🪑"],
     rocking_chair: ["energy", "روی صندلی راک تاب بخور 🪑"], vanity: ["fun", "جلوی آینه آماده شو 💄"],
     radio: ["fun", "رادیو گوش بده 📻"], sofre: ["eat", "سر سفره غذا بخور 🍞"],
     cat_bed: ["social", "گربه را ناز کن 🐱"], kilim_rug: ["energy", "روی گلیم بنشین و استراحت کن 🧶"],
@@ -430,16 +431,18 @@
   /* ---- model variants: every main type has many real models ----
      5 colourways x 4 forms = 20 models per base item; each variant is
      visibly different in the scene (colour, proportions, trim). */
+  // modern minimal first: chic neutral colourways lead the shop,
+  // traditional Iranian models remain an explicit choice at the end
   const VARIANT_COLORS = [
-    ["فیروزه‌ای", 0x2e7d74], ["زرشکی", 0x8e2f45], ["خردلی", 0xd9a441],
-    ["سرمه‌ای", 0x2e4a6b], ["صورتی", 0xd95f76], ["سبز", 0x5b8c5a],
+    ["کرم", 0xe6dbc8], ["خاکستری گرم", 0x9b968c], ["سفید", 0xf2efe9],
+    ["چوب روشن", 0xc8a87e], ["مشکی مات", 0x2b2b2e], ["سبز ملایم", 0x8fae94],
   ];
-  const VARIANT_FORMS = ["کلاسیک", "مدرن", "مینیمال", "سنتی ایرانی"];
+  const VARIANT_FORMS = ["مدرن", "مینیمال", "کلاسیک", "سنتی ایرانی"];
   const TYPE_OF = {
-    armchair: "صندلی", rocking_chair: "صندلی", sofa3: "مبل",
+    armchair: "صندلی", rocking_chair: "صندلی", sofa3: "مبل", sofa_l: "مبل",
     double_bed: "تخت", bed_single: "تخت",
     coffee_table: "میز", dining_table: "میز", desk: "میز", bedside: "میز", vanity: "میز",
-    rug_persian: "فرش", rug_round: "فرش", kilim_rug: "فرش",
+    rug_persian: "فرش", rug_round: "فرش", kilim_rug: "فرش", rug_modern: "فرش",
     floor_lamp: "چراغ", table_lamp: "چراغ", wall_lamp: "چراغ",
     plant: "گلدان", plant_big: "گلدان", vase: "گلدان", yard_tree: "گلدان",
     painting: "تابلو", calligraphy: "تابلو", clock: "تابلو", mirror: "تابلو",
@@ -481,8 +484,10 @@
     const o = new T.Mesh(new T.SphereGeometry(r, 20, 15), m);
     o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o;
   }
-  const WOOD = () => M(0x8a5a3b, .7), DARK = () => M(0x303944, .45), CREAM = () => M(0xf0e6d2, .85),
-    CLOTH = () => M(0x5b7d99, .95), GREEN = () => M(0x3e7d4e, .9), METAL = () => M(0x9aa7b1, .35);
+  // modern minimal palette: white / cream / warm grey / light oak,
+  // matte black accent, soft green plants
+  const WOOD = () => M(0xc19a6b, .72), DARK = () => M(0x26262a, .5), CREAM = () => M(0xf6f1e8, .88),
+    CLOTH = () => M(0xb8b2a7, .96), GREEN = () => M(0x4c7a57, .9), METAL = () => M(0x8f979e, .35);
 
   /* light canvas patterns (cached): readable detail, no heavy textures */
   const texCache = new Map();
@@ -500,22 +505,31 @@
     ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y);
     ctx.closePath(); ctx.fill();
   };
-  const rugTexture = () => canvasTex("rug", 512, 360, (ctx, w, h) => {
+  const rugTexture = () => canvasTex("rug-modern", 512, 360, (ctx, w, h) => {
+    // modern minimal rug: warm ivory field, soft geometric arcs and lines
+    ctx.fillStyle = "#efe7d8"; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#e3d7c2"; ctx.fillRect(26, 26, w - 52, h - 52);
+    ctx.strokeStyle = "#b7ab94"; ctx.lineWidth = 3; ctx.strokeRect(26, 26, w - 52, h - 52);
+    ctx.strokeStyle = "#9b968c"; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.arc(w * .3, h * .62, 92, Math.PI, 0); ctx.stroke();
+    ctx.strokeStyle = "#c8a87e";
+    ctx.beginPath(); ctx.arc(w * .3, h * .62, 64, Math.PI, 0); ctx.stroke();
+    ctx.fillStyle = "#8fae94"; ctx.beginPath(); ctx.arc(w * .72, h * .36, 44, 0, 7); ctx.fill();
+    ctx.fillStyle = "#2b2b2e"; ctx.beginPath(); ctx.arc(w * .72, h * .36, 15, 0, 7); ctx.fill();
+    ctx.strokeStyle = "#b7ab94"; ctx.lineWidth = 5;
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath(); ctx.moveTo(w * .55, h * .66 + i * 20); ctx.lineTo(w * .88, h * .66 + i * 20); ctx.stroke();
+    }
+  });
+  const persianRugTexture = () => canvasTex("rug-persian", 512, 360, (ctx, w, h) => {
     ctx.fillStyle = "#7e2430"; ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = "#2e4a6b"; ctx.fillRect(18, 18, w - 36, h - 36);
     ctx.fillStyle = "#9c3240"; ctx.fillRect(44, 44, w - 88, h - 88);
     ctx.strokeStyle = "#e8d9b0"; ctx.lineWidth = 4; ctx.strokeRect(44, 44, w - 88, h - 88);
-    for (let x = 34; x < w; x += 42) { diamond(ctx, x, 31, 11, "#e8d9b0"); diamond(ctx, x, h - 31, 11, "#e8d9b0"); }
-    for (let y = 34; y < h; y += 42) { diamond(ctx, 31, y, 11, "#d9a441"); diamond(ctx, w - 31, y, 11, "#d9a441"); }
-    diamond(ctx, w / 2, h / 2, 118, "#2e4a6b");
-    diamond(ctx, w / 2, h / 2, 88, "#e8d9b0");
-    diamond(ctx, w / 2, h / 2, 60, "#7e2430");
-    diamond(ctx, w / 2, h / 2, 30, "#d9a441");
-    for (const [x, y] of [[110, 96], [w - 110, 96], [110, h - 96], [w - 110, h - 96], [w / 2, 84], [w / 2, h - 84]]) {
-      diamond(ctx, x, y, 26, "#2e7d74"); diamond(ctx, x, y, 13, "#e8d9b0");
-    }
-    ctx.fillStyle = "#f3ead9";
-    for (let x = 8; x < w; x += 16) { ctx.fillRect(x, 0, 3, 10); ctx.fillRect(x, h - 10, 3, 10); }
+    diamond(ctx, w / 2, h / 2, 118, "#2e4a6b"); diamond(ctx, w / 2, h / 2, 88, "#e8d9b0");
+    diamond(ctx, w / 2, h / 2, 60, "#7e2430"); diamond(ctx, w / 2, h / 2, 30, "#d9a441");
+    for (const [x, y] of [[110, 96], [w - 110, 96], [110, h - 96], [w - 110, h - 96]])
+      { diamond(ctx, x, y, 26, "#2e7d74"); diamond(ctx, x, y, 13, "#e8d9b0"); }
   });
   const kilimTexture = () => canvasTex("kilim", 512, 320, (ctx, w, h) => {
     const bands = ["#a63a40", "#e8d9b0", "#2e7d74", "#d9a441", "#7e2430", "#2e4a6b", "#e8d9b0", "#a63a40"];
@@ -524,19 +538,18 @@
       for (let x = 32; x < w; x += 64)
         diamond(ctx, x + (r % 2) * 32, (r + .5) * h / bands.length, 15, r % 2 ? "#7e2430" : "#f3ead9");
   });
-  const paintingTexture = () => canvasTex("painting", 384, 280, (ctx, w, h) => {
-    ctx.fillStyle = "#a8d4ea"; ctx.fillRect(0, 0, w, h * .62);
-    ctx.fillStyle = "#f7c948"; ctx.beginPath(); ctx.arc(w * .78, h * .24, 30, 0, 7); ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    for (const [x, y, r] of [[70, 52, 22], [102, 46, 27], [250, 70, 18]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
-    ctx.fillStyle = "#5b7d99"; ctx.beginPath(); ctx.moveTo(0, h * .62); ctx.lineTo(110, h * .3); ctx.lineTo(230, h * .62); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#7fae5f"; ctx.fillRect(0, h * .62, w, h * .38);
-    ctx.fillStyle = "#3e7d4e";
-    for (const x of [46, 320, 352]) { ctx.beginPath(); ctx.arc(x, h * .68, 26, 0, 7); ctx.fill(); ctx.fillRect(x - 4, h * .68, 8, 34); }
-    ctx.fillStyle = "#f3ead9"; ctx.fillRect(158, h * .66, 72, 46);
-    ctx.fillStyle = "#b84a3a"; ctx.beginPath(); ctx.moveTo(150, h * .66); ctx.lineTo(194, h * .52); ctx.lineTo(238, h * .66); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#d95f76";
-    for (let x = 18; x < w; x += 34) { ctx.beginPath(); ctx.arc(x, h * .9, 6, 0, 7); ctx.fill(); }
+  const paintingTexture = () => canvasTex("painting-abstract", 384, 280, (ctx, w, h) => {
+    // minimal abstract art: cream ground, arch, sun disc, soft horizon
+    ctx.fillStyle = "#f4efe4"; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#dcc9a8"; ctx.beginPath();
+    ctx.arc(w * .34, h * .78, 86, Math.PI, 0); ctx.fill();
+    ctx.fillRect(w * .34 - 86, h * .78, 172, h * .22);
+    ctx.fillStyle = "#8fae94"; ctx.beginPath(); ctx.arc(w * .7, h * .4, 52, 0, 7); ctx.fill();
+    ctx.fillStyle = "#2b2b2e"; ctx.beginPath(); ctx.arc(w * .7, h * .4, 18, 0, 7); ctx.fill();
+    ctx.strokeStyle = "#9b968c"; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(w * .12, h * .88); ctx.lineTo(w * .9, h * .88); ctx.stroke();
+    ctx.strokeStyle = "#c8a87e";
+    ctx.beginPath(); ctx.arc(w * .34, h * .78, 108, Math.PI, 0); ctx.stroke();
   });
   const calligraphyTexture = () => canvasTex("calligraphy", 512, 320, (ctx, w, h) => {
     ctx.fillStyle = "#f7efdb"; ctx.fillRect(0, 0, w, h);
@@ -590,47 +603,51 @@
     ctx.fillStyle = "#1c2126";
     for (let i = 0; i < 28; i++) if (![2, 6].includes(i % 7)) ctx.fillRect((i + .68) * w / 28, 0, w / 28 * .58, h * .62);
   });
-  const floorTexture = (kind) => canvasTex("floor-" + kind, 256, 256, (ctx, w, h) => {
+  const floorTexture = (kind) => canvasTex("floor-modern-" + kind, 256, 256, (ctx, w, h) => {
     if (kind === "kitchen" || kind === "bath") {
-      const a = kind === "kitchen" ? "#eef0e6" : "#dff0f2", b = kind === "kitchen" ? "#9db8a4" : "#7fb6c4";
-      for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
-        ctx.fillStyle = (x + y) % 2 ? a : b; ctx.fillRect(x * 64, y * 64, 64, 64);
-        diamond(ctx, x * 64 + 32, y * 64 + 32, 9, (x + y) % 2 ? b : a);
+      // large-format light stone tiles, hairline grout
+      ctx.fillStyle = kind === "kitchen" ? "#e9e4d8" : "#e4e8e6"; ctx.fillRect(0, 0, w, h);
+      for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
+        ctx.fillStyle = (x + y) % 2 ? "rgba(255,255,255,.35)" : "rgba(155,150,140,.12)";
+        ctx.fillRect(x * 128, y * 128, 128, 128);
       }
-      ctx.strokeStyle = "rgba(90,110,105,.45)"; ctx.lineWidth = 3;
-      for (let i = 0; i <= 4; i++) {
-        ctx.beginPath(); ctx.moveTo(i * 64, 0); ctx.lineTo(i * 64, h); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(0, i * 64); ctx.lineTo(w, i * 64); ctx.stroke();
+      ctx.strokeStyle = "rgba(155,150,140,.55)"; ctx.lineWidth = 3;
+      for (let i = 0; i <= 2; i++) {
+        ctx.beginPath(); ctx.moveTo(i * 128, 0); ctx.lineTo(i * 128, h); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i * 128); ctx.lineTo(w, i * 128); ctx.stroke();
       }
     } else {
-      const base = kind === "bedroom" ? "#c49a6c" : "#d2ab7d", line = kind === "bedroom" ? "#a67c52" : "#b08a5c";
-      ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
+      // light oak planks
+      ctx.fillStyle = kind === "bedroom" ? "#d8bd97" : "#dec39e"; ctx.fillRect(0, 0, w, h);
       for (let y = 0; y < 4; y++) {
-        ctx.fillStyle = y % 2 ? "rgba(255,240,214,.16)" : "rgba(120,80,40,.08)";
+        ctx.fillStyle = y % 2 ? "rgba(255,248,232,.22)" : "rgba(160,120,75,.07)";
         ctx.fillRect(0, y * 64, w, 64);
-        ctx.fillStyle = line; ctx.fillRect(0, y * 64, w, 4);
-        ctx.fillRect(((y * 97) % 200) + 20, y * 64, 4, 64);
-        ctx.strokeStyle = "rgba(140,95,55,.35)"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(0, y * 64 + 24);
-        ctx.bezierCurveTo(80, y * 64 + 16, 170, y * 64 + 34, w, y * 64 + 22); ctx.stroke();
+        ctx.fillStyle = "rgba(150,115,72,.5)"; ctx.fillRect(0, y * 64, w, 3);
+        ctx.fillRect(((y * 97) % 200) + 20, y * 64, 3, 64);
+        ctx.strokeStyle = "rgba(170,132,86,.28)"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, y * 64 + 26);
+        ctx.bezierCurveTo(80, y * 64 + 18, 170, y * 64 + 36, w, y * 64 + 24); ctx.stroke();
       }
     }
   });
-  const tileWallTexture = (kind) => canvasTex("tile-" + kind, 256, 256, (ctx, w, h) => {
-    ctx.fillStyle = kind === "bath" ? "#bfe0ea" : "#cfe3d2"; ctx.fillRect(0, 0, w, h);
-    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
-      ctx.fillStyle = (x + y) % 2 ? "rgba(255,255,255,.34)" : "rgba(46,125,116,.16)";
-      ctx.fillRect(x * 64 + 3, y * 64 + 3, 58, 58);
-      diamond(ctx, x * 64 + 32, y * 64 + 32, 10, kind === "bath" ? "#2e7d9e" : "#2e7d74");
+  const tileWallTexture = (kind) => canvasTex("tile-modern-" + kind, 256, 256, (ctx, w, h) => {
+    // matte large tiles with a single soft accent line
+    ctx.fillStyle = kind === "bath" ? "#e7ebe8" : "#ece7dc"; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "rgba(155,150,140,.5)"; ctx.lineWidth = 3;
+    for (let i = 0; i <= 2; i++) {
+      ctx.beginPath(); ctx.moveTo(i * 128, 0); ctx.lineTo(i * 128, h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i * 128); ctx.lineTo(w, i * 128); ctx.stroke();
     }
+    ctx.fillStyle = kind === "bath" ? "#8fae94" : "#c8a87e";
+    ctx.fillRect(0, h * .62, w, 7);
   });
-  const blanketTexture = () => canvasTex("blanket", 256, 256, (ctx, w, h) => {
-    ctx.fillStyle = "#5b7d99"; ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 6; i++) {
-      ctx.fillStyle = i % 2 ? "rgba(255,255,255,.2)" : "rgba(34,48,60,.14)";
-      ctx.fillRect(0, i * 44, w, 20);
+  const blanketTexture = () => canvasTex("blanket-modern", 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#e9e0cf"; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = i % 2 ? "rgba(143,174,148,.35)" : "rgba(255,255,255,.4)";
+      ctx.fillRect(0, i * 54, w, 24);
     }
-    for (let x = 32; x < w; x += 64) for (let y = 32; y < h; y += 64) diamond(ctx, x, y, 12, "#e8d9b0");
+    ctx.strokeStyle = "#b7ab94"; ctx.lineWidth = 4; ctx.strokeRect(8, 8, w - 16, h - 16);
   });
   function plane(g, w, h, mat, x, y, z, rx = 0, ry = 0) {
     const o = new T.Mesh(new T.PlaneGeometry(w, h), mat);
@@ -650,7 +667,7 @@
         const w = key === "armchair" ? 1.05 : 2.5;
         box(g, w, .42, .95, cloth, 0, .42, 0); box(g, w, .75, .2, cloth, 0, .95, -.4);
         box(g, .22, .62, .95, cloth, -w / 2 + .08, .72, 0); box(g, .22, .62, .95, cloth, w / 2 - .08, .72, 0);
-        const cush = M(0xd9a441, .95);
+        const cush = M(0xe6dbc8, .96);
         if (key === "sofa3") for (const x of [-.62, 0, .62]) box(g, .52, .34, .14, cush, x, .82, -.26);
         else box(g, .45, .32, .13, cush, 0, .8, -.26);
         for (const x of [-w / 2 + .15, w / 2 - .15]) for (const z of [-.35, .35]) box(g, .08, .22, .08, wood, x, .11, z);
@@ -675,6 +692,25 @@
         }
         cyl(g, .2, .14, .12, M(0xc96f4a), 0, .86, 0);
         for (const [x, z, c] of [[-.1, .05, 0xe23b3b], [.1, -.04, 0xf59e0b], [0, .12, 0x7cb342]]) sph(g, .09, M(c, .6), x, .98, z);
+        break;
+      }
+      case "sofa_l": {
+        // minimal L-shaped sofa with chaise, warm-grey fabric, oak legs
+        box(g, 2.7, .42, 1, cloth, 0, .42, 0);
+        box(g, 2.7, .72, .2, cloth, 0, .92, -.42);
+        box(g, .24, .6, 1, cloth, -1.24, .7, 0);
+        box(g, .95, .42, 1.85, cloth, .88, .42, .44);            // chaise
+        box(g, .24, .6, 1.85, cloth, 1.24, .7, .44);
+        for (const x of [-.78, .05]) box(g, .68, .3, .15, M(0xe6dbc8, .96), x, .8, -.28);
+        box(g, .55, .28, .15, M(0x8fae94, .96), .85, .78, -.28);
+        box(g, .8, .1, 1.1, M(0xd9cdb4, .98), .88, .66, .75);    // folded throw on chaise
+        for (const [x, z] of [[-1.2, -.4], [1.2, -.4], [-1.2, .4], [.5, 1.25], [1.2, 1.25]])
+          box(g, .07, .22, .07, wood, x, .11, z);
+        break;
+      }
+      case "rug_modern": {
+        box(g, 3.1, .03, 2.2, M(0xe9e0cf, .97), 0, .018, 0);
+        flatTop(g, 3.04, 2.14, texMat(rugTexture(), .97), 0, .036, 0);
         break;
       }
       case "rug_persian": {
@@ -703,15 +739,13 @@
         break;
       }
       case "painting": {
-        box(g, 1.15, .85, .07, wood, 0, 1.55, 0);
-        box(g, .98, .68, .03, M(0x87b5c9, .6), 0, 1.55, .045);
-        sph(g, .13, M(0xf5c542, .6), -.28, 1.72, .07);
-        box(g, .9, .22, .02, M(0x3e7d4e, .8), 0, 1.32, .07);
+        box(g, 1.2, .9, .05, dark, 0, 1.55, 0);                    // thin matte-black frame
+        box(g, 1.1, .8, .03, cream, 0, 1.55, .03);
         break;
       }
       case "plant": case "plant_big": case "vase": {
         const s = key === "plant_big" ? 1.5 : 1;
-        cyl(g, .24 * s, .17 * s, .42 * s, M(0xb56545, .85), 0, .21 * s, 0);
+        cyl(g, .24 * s, .17 * s, .42 * s, M(0xe3dccb, .85), 0, .21 * s, 0);   // matte ceramic pot
         if (key !== "vase") {
           cyl(g, .035, .05, .6 * s, M(0x5b4632), 0, .65 * s, 0);
           for (const [x, y, z, r] of [[0, 1.15, 0, .34], [.24, .95, .1, .24], [-.24, .98, -.08, .25], [0, .9, .24, .22]])
@@ -721,8 +755,8 @@
       }
       case "clock": cyl(g, .34, .34, .06, cream, 0, 2.1, 0, 24).rotation.x = Math.PI / 2;
         box(g, .04, .24, .03, dark, 0, 2.18, .05); box(g, .18, .04, .03, dark, .07, 2.1, .05); break;
-      case "curtain": box(g, 1.9, .07, .07, metal, 0, 2.65, 0);
-        for (const x of [-.62, .62]) box(g, .62, 2.2, .1, M(0x7d9b76, .95), x, 1.5, 0); break;
+      case "curtain": box(g, 1.9, .05, .05, dark, 0, 2.65, 0);
+        for (const x of [-.68, .68]) box(g, .5, 2.2, .09, M(0xe3dccb, .97), x, 1.5, 0); break;
       case "samovar": {
         box(g, .9, .72, .6, wood, 0, .36, 0);
         cyl(g, .17, .22, .5, metal, 0, 1.02, 0); cyl(g, .07, .1, .22, metal, 0, 1.38, 0);
@@ -754,14 +788,16 @@
         break;
       }
       case "sink_cabinet": case "kitchen_cabinet": {
-        box(g, 1.7, .88, .62, M(0x7d9b76, .7), 0, .44, 0);
-        box(g, 1.76, .06, .68, cream, 0, .91, 0);
-        for (const x of [-.42, .42]) box(g, .04, .3, .04, metal, x, .55, .33);
+        // matte handleless fronts, light stone worktop
+        box(g, 1.7, .88, .62, M(0xe8e2d4, .82), 0, .44, 0);
+        for (const x of [-.43, .43]) box(g, .8, .78, .025, M(0xded5c4, .85), x, .45, .315);
+        box(g, 1.7, .035, .03, dark, 0, .82, .32);               // shadow-gap line, no handles
+        box(g, 1.76, .06, .68, M(0xf4f0e6, .55), 0, .91, 0);
         if (key === "sink_cabinet") {
-          box(g, .8, .08, .45, metal, 0, .93, 0);
-          cyl(g, .035, .035, .34, metal, 0, 1.12, -.2);
-          const tap = cyl(g, .03, .03, .3, metal, 0, 1.28, -.06); tap.rotation.x = Math.PI / 2;
-        } else for (const x of [-.5, 0, .5]) cyl(g, .09, .09, .2, M(0xd9c9a8, .7), x, 1.05, 0);
+          box(g, .8, .08, .45, M(0x3a3a3e, .45), 0, .93, 0);     // undermount dark sink
+          cyl(g, .035, .035, .36, dark, 0, 1.13, -.2);           // matte-black faucet
+          const tap = cyl(g, .028, .028, .32, dark, 0, 1.3, -.05); tap.rotation.x = Math.PI / 2;
+        } else for (const x of [-.5, 0, .5]) cyl(g, .09, .09, .2, M(0xd9cdb4, .7), x, 1.05, 0);
         break;
       }
       case "washing_machine": {
@@ -774,10 +810,13 @@
         box(g, .8, .5, .55, wood, 0, .25, 0); break;
       case "double_bed": case "bed_single": {
         const w = key === "double_bed" ? 1.9 : 1.15;
-        box(g, w, .32, 2.2, wood, 0, .28, 0);
-        box(g, w - .12, .26, 2.05, cream, 0, .56, .02);
-        box(g, w - .12, .14, 1.35, M(0x5b7d99, .95), 0, .68, .36);
-        box(g, w, 1, .14, wood, 0, .75, -1.08);
+        box(g, w, .3, 2.2, wood, 0, .26, 0);
+        box(g, w - .12, .26, 2.05, cream, 0, .54, .02);
+        box(g, w - .12, .13, 1.3, M(0xdfe4d6, .96), 0, .66, .38);   // sage-cream duvet
+        box(g, w - .12, .05, .5, M(0xcbbfa5, .97), 0, .7, .82);     // folded throw
+        box(g, w, 1.05, .16, M(0xd8cfbc, .97), 0, .78, -1.1);       // upholstered headboard
+        for (let i = 0; i < 4; i++)
+          box(g, .035, .95, .03, M(0xc4b89e, .97), -w / 2 + (i + .5) * w / 4, .78, -1.01);
         const px = key === "double_bed" ? [-.45, .45] : [0];
         for (const x of px) box(g, .62, .16, .42, M(0xffffff, .95), x, .74, -.78);
         break;
@@ -793,21 +832,29 @@
       case "bathtub": {
         box(g, 1.8, .58, .85, cream, 0, .32, 0);
         box(g, 1.6, .1, .66, M(0x9fd4e8, .25), 0, .56, 0);
-        cyl(g, .035, .035, .4, metal, -.78, .8, 0);
+        cyl(g, .035, .035, .4, dark, -.78, .8, 0);   // matte-black tub filler
         break;
       }
       case "shower": {
         box(g, .95, .08, .95, cream, 0, .04, 0);
         const glass = box(g, .95, 2, .04, new T.MeshPhysicalMaterial({ color: 0xbfe3f2, transparent: true, opacity: .4, roughness: .1 }), 0, 1.05, .46);
         glass.castShadow = false;
-        cyl(g, .03, .03, 1.9, metal, -.35, 1, -.35);
-        cyl(g, .16, .2, .06, metal, -.35, 1.98, -.2);
+        cyl(g, .03, .03, 1.9, dark, -.35, 1, -.35);   // matte-black rain shower
+        cyl(g, .17, .21, .05, dark, -.35, 1.98, -.2);
         break;
       }
       case "toilet": cyl(g, .24, .17, .42, cream, 0, .24, .08); box(g, .52, .55, .2, cream, 0, .72, -.24);
         cyl(g, .27, .27, .06, M(0xffffff, .6), 0, .48, .08); break;
-      case "washbasin": box(g, .85, .75, .5, M(0x7d9b76, .7), 0, .38, 0);
-        cyl(g, .3, .2, .16, cream, 0, .84, 0); box(g, .6, .8, .04, M(0xbfe0ea, .15), 0, 1.65, -.26); break;
+      case "washbasin": {
+        box(g, .9, .42, .5, M(0xe8e2d4, .82), 0, .55, 0);          // floating matte vanity
+        box(g, .94, .05, .54, M(0xf4f0e6, .55), 0, .79, 0);
+        cyl(g, .27, .2, .15, cream, 0, .89, .02);                   // vessel basin
+        cyl(g, .028, .028, .3, dark, 0, 1.02, -.18);                // matte-black tap
+        const ring = new T.Mesh(new T.TorusGeometry(.34, .028, 10, 32), dark);
+        ring.position.set(0, 1.62, -.24); ring.castShadow = true; g.add(ring);   // round mirror
+        cyl(g, .33, .33, .025, M(0xd8e8ec, .12), 0, 1.62, -.25).rotation.x = Math.PI / 2;
+        break;
+      }
       case "television": case "computer": case "console": {
         box(g, 1.6, .45, .45, wood, 0, .23, 0);
         if (key === "television") {
@@ -1013,7 +1060,7 @@
         if (o.material.map) o.material.color.lerp(new T.Color(0xffffff), .35);
       });
       // form: proportions + a visible trim band in the variant colour
-      const forms = [[1, 1, 1], [.92, 1.12, .92], [1.1, .88, 1.05], [1.04, 1.04, 1.1]];
+      const forms = [[.92, 1.12, .92], [1.1, .88, 1.05], [1, 1, 1], [1.04, 1.04, 1.1]]; // مدرن، مینیمال، کلاسیک، سنتی
       const f = forms[variant.form];
       g.scale.set(f[0], f[1], f[2]);
       const band = box(g, 1.02, .07, 1.02, M(VARIANT_COLORS[variant.colorIndex][1], .8), 0, .035, 0);
@@ -1040,26 +1087,26 @@
     };
     const glow = (c, e, i = .7) => new T.MeshStandardMaterial({ color: c, emissive: e, emissiveIntensity: i, roughness: .5 });
     switch (key) {
-      case "sofa3": case "armchair": {
+      case "sofa3": case "armchair": case "sofa_l": {
         const w = key === "armchair" ? 1.05 : 2.5;
         const seats = key === "sofa3" ? [-.78, 0, .78] : [0];
         for (const x of seats) {
-          cushion(.72, .3, .78, M(0x6b8cae, .98), x, .66, .06);            // soft seat cushion
-          const back = cushion(.7, .62, .26, M(0x64829f, .98), x, .98, -.3); back.rotation.x = -.14;
+          cushion(.72, .3, .78, M(0xcac3b6, .98), x, .66, .06);            // soft seat cushion
+          const back = cushion(.7, .62, .26, M(0xc2bbae, .98), x, .98, -.3); back.rotation.x = -.14;
         }
         for (const s of [-1, 1]) {                                          // rolled arms
-          const arm = C(.15, .15, .9, M(0x5b7d99, .98), s * (w / 2 - .08), 1.02, 0);
+          const arm = C(.15, .15, .9, M(0xb8b2a7, .98), s * (w / 2 - .08), 1.02, 0);
           arm.rotation.x = Math.PI / 2;
         }
-        const throwCols = [0xc96f4a, 0xe8d9b0, 0x2e7d74];
+        const throwCols = [0xe6dbc8, 0x8fae94, 0xd9cdb4];
         seats.forEach((x, i) => {
           const p = cushion(.42, .42, .16, M(throwCols[i % 3], .98), x + .12, .88, -.14);
           p.rotation.set(-.18, .2, .12);                                    // throw pillow
           S(.035, M(0xf3ead9, .9), x + .12, .9, -.05);                      // button
         });
-        const blanket = B(.5, .05, .95, M(0xb84a5e, .98), -w / 2 + .1, 1.06, .12);
+        const blanket = B(.5, .05, .95, M(0xd9cdb4, .98), -w / 2 + .1, 1.06, .12);
         blanket.rotation.z = .1;                                            // folded throw
-        B(.5, .34, .04, M(0xa63a4e, .98), -w / 2 + .1, .88, .58);
+        B(.5, .34, .04, M(0xcbbfa5, .98), -w / 2 + .1, .88, .58);
         break;
       }
       case "coffee_table": {
@@ -1100,7 +1147,7 @@
         break;
       }
       case "rug_persian":
-        flatTop(g, 2.94, 2.04, texMat(rugTexture(), .98), 0, .052, 0);
+        flatTop(g, 2.94, 2.04, texMat(persianRugTexture(), .98), 0, .052, 0);
         for (const s of [-1, 1]) B(.16, .014, 1.95, cream, s * 1.56, .012, 0); // fringe
         break;
       case "rug_round": {
@@ -1141,7 +1188,7 @@
       case "painting":
         plane(g, .98, .68, texMat(paintingTexture(), .85), 0, 1.55, .062);
         for (const [w, h, x, y] of [[1.06, .045, 0, 1.915], [1.06, .045, 0, 1.185], [.045, .73, -.53, 1.55], [.045, .73, .53, 1.55]])
-          B(w, h, .03, M(0xd9a441, .45), x, y, .05);                        // gilt inner frame
+          B(w, h, .03, M(0x2b2b2e, .5), x, y, .05);                         // matte-black inner frame
         break;
       case "plant": case "plant_big": case "vase": {
         const s = key === "plant_big" ? 1.5 : 1;
@@ -1175,10 +1222,10 @@
       case "curtain": {
         for (const s of [-1, 1]) {
           for (let i = 0; i < 5; i++)                                       // pleats
-            B(.09, 2.2, .05 + (i % 2) * .07, M(i % 2 ? 0x6f8f6a : 0x87a982, .98),
+            B(.09, 2.2, .05 + (i % 2) * .07, M(i % 2 ? 0xd9d0bc : 0xe9e2d2, .98),
               s * .62 + (i - 2) * .115, 1.5, .03);
           S(.07, M(0xd9a441, .45), s * 1.02, 2.65, 0);                      // rod finial
-          const tie = B(.5, .07, .16, M(0xd9a441, .8), s * .62, 1.05, .05); tie.rotation.z = s * .18;
+          const tie = B(.5, .07, .16, M(0x2b2b2e, .8), s * .62, 1.05, .05); tie.rotation.z = s * .18;
         }
         const sheer = B(.66, 2.15, .02,
           new T.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .38, roughness: .9 }), 0, 1.52, -.04);
@@ -1897,10 +1944,10 @@
         { id: nextId(), x: 6.75, z: -2.5, len: 2.5, rot: 0 },
       ],
       placements: [
-        place("rug_persian", 2.6, 1.6), place("sofa3", 2.6, 3.1, 180), place("coffee_table", 2.6, 1.7),
+        place("rug_modern", 2.6, 1.6), place("sofa_l", 2.6, 3.1, 180), place("coffee_table", 2.3, 1.7),
         place("television", 2.6, -.4), place("armchair", .2, 1.8, 90), place("floor_lamp", 4.6, 3.2),
-        place("plant_big", -.6, 4.9), place("painting", 2.6, -.75), place("clock", -.9, 2.5, 90),
-        place("bookshelf", 7.3, 1.5, -90), place("dining_table", 5.9, 4.3), place("samovar", -.7, -.2),
+        place("plant_big", -.6, 4.9), place("plant", 4.7, -.6), place("painting", 2.6, -.75),
+        place("bookshelf", 7.3, 1.5, -90), place("dining_table", 5.9, 4.3),
         place("fridge", -7.3, -5.2), place("stove", -5.6, -5.4), place("sink_cabinet", -3.7, -5.5),
         place("kitchen_cabinet", -7.5, -3.2, 90), place("washing_machine", -2.4, -5.4),
         place("double_bed", -5.6, 3.4), place("wardrobe", -7.4, .6, 90), place("desk", -3.2, 5.2, 180),
@@ -1924,13 +1971,13 @@
 
   /* ================= fullscreen Sims scene ================= */
   const VENUES = {
-    cafe: { title: "کافهٔ شهر ☕", wall: 0xf3e3cf, floor: 0x9a6b4f, accent: 0xc96f4a, action: ["eat", "چای و کیک سفارش بده ☕"], staff: { name: "خانم احمدی", role: "کافه‌دار", scarf: 0xc96f4a, top: 0x8a4b2a }, lines: ["چای تازه دم کردم، بفرما!", "کیک هویج امروز عالیه.", "بنشین، خستگی در کن."] },
-    library: { title: "کتابخانهٔ شهر 📚", wall: 0xe8e0cf, floor: 0x8a6f52, accent: 0x54758b, action: ["research", "تحقیق کن و کردیت بگیر 🔎"], staff: { name: "آقای کریمی", role: "کتابدار", top: 0x54758b }, lines: ["کتاب تازه رسیده، ببین!", "آروم بخون، لذت ببر.", "داستان‌های ایرانی این قفسه‌ان."] },
-    hospital: { title: "درمانگاه شهر 🏥", wall: 0xeef4f2, floor: 0xb9c8c4, accent: 0x3e9d8f, action: ["hygiene", "معاینه شو 🩺"], staff: { name: "دکتر موسوی", role: "پزشک", scarf: 0xe8f4f2, top: 0xffffff }, lines: ["حالت چطوره؟", "آب زیاد بخور و استراحت کن.", "همه‌چیز خوبه، نگران نباش."] },
-    shop: { title: "فروشگاه بزرگ خانه و زندگی 🛋️", wall: 0xf0e9dc, floor: 0xa08b6d, accent: 0x246a83, action: ["fun", "در فروشگاه بگرد 🛍️"], staff: { name: "خانم رضایی", role: "فروشنده", scarf: 0x246a83, top: 0x33566b }, lines: ["برای خونه‌ات چی لازم داری؟", "فرش‌های ایرانی اون‌طرفن.", "گلدون‌های تازه رسیدن!"] },
+    cafe: { title: "کافهٔ شهر ☕", wall: 0xf4efe4, floor: 0xd8bd97, accent: 0x2b2b2e, action: ["eat", "قهوه و کیک سفارش بده ☕"], staff: { name: "خانم احمدی", role: "کافه‌دار", scarf: 0xc96f4a, top: 0x8a4b2a }, lines: ["قهوهٔ تازه دم کردم، بفرما!", "کیک هویج امروز عالیه.", "بنشین، خستگی در کن."] },
+    library: { title: "کتابخانهٔ شهر 📚", wall: 0xf2efe9, floor: 0xdcc39e, accent: 0x9b968c, action: ["research", "تحقیق کن و کردیت بگیر 🔎"], staff: { name: "آقای کریمی", role: "کتابدار", top: 0x54758b }, lines: ["کتاب تازه رسیده، ببین!", "آروم بخون، لذت ببر.", "داستان‌های ایرانی این قفسه‌ان."] },
+    hospital: { title: "درمانگاه شهر 🏥", wall: 0xf4f6f4, floor: 0xe4e8e6, accent: 0x8fae94, action: ["hygiene", "معاینه شو 🩺"], staff: { name: "دکتر موسوی", role: "پزشک", scarf: 0xe8f4f2, top: 0xffffff }, lines: ["حالت چطوره؟", "آب زیاد بخور و استراحت کن.", "همه‌چیز خوبه، نگران نباش."] },
+    shop: { title: "فروشگاه بزرگ خانه و زندگی 🛋️", wall: 0xf4efe4, floor: 0xd8bd97, accent: 0x2b2b2e, action: ["fun", "در فروشگاه بگرد 🛍️"], staff: { name: "خانم رضایی", role: "فروشنده", scarf: 0x246a83, top: 0x33566b }, lines: ["برای خونه‌ات چی لازم داری؟", "مبل‌های مینیمال اون‌طرفن.", "گلدون‌های تازه رسیدن!"] },
   };
   const FAMILY = [
-    { id: "mother", name: "مامان سارا", role: "مادر", x: -5, z: -3.6, look: { scarf: 0xb84a5e, top: 0x7d3b4d, pants: 0x4a3b52, scale: .97 }, lines: ["غذا حاضره، بیا سر سفره!", "اتاقت رو مرتب کردی؟", "چای می‌خوری عزیزم؟"] },
+    { id: "mother", name: "مامان سارا", role: "مادر", x: -5, z: -3.6, look: { scarf: 0xb84a5e, top: 0x7d3b4d, pants: 0x4a3b52, scale: .97 }, lines: ["غذا حاضره، بیا سر میز!", "اتاقت رو مرتب کردی؟", "چای می‌خوری عزیزم؟"] },
     { id: "father", name: "بابا رضا", role: "پدر", x: 3.4, z: 2.4, look: { top: 0x33566b, pants: 0x3a3f4a, hair: 0x3a3a3a }, lines: ["امروز تو شهر چی ساختی؟", "آفرین، ادامه بده!", "بیا با هم کتاب بخونیم."] },
     { id: "sister", name: "نیکا", role: "خواهر", x: -3.4, z: 4.2, look: { scarf: 0xf2b134, top: 0xd95f76, pants: 0x5b7d99, scale: .88 }, lines: ["بیا بازی کنیم!", "نقاشی جدیدم رو دیدی؟", "منم می‌خوام اتاقم رو بچینم."] },
   ];
@@ -2053,17 +2100,17 @@
       }
       return f;
     }
-    function wallMesh(len, color = 0xf3ead9) {
+    function wallMesh(len, color = 0xf5f1e8) {
       const g = new T.Group();
       const body = box(g, len, 1, .18, M(color, .94), 0, .5, 0);
       body.name = "wallBody";
-      const trim = box(g, len, .07, .24, M(0x9b785e, .7), 0, 1.0, 0);
+      const trim = box(g, len, .07, .24, M(0xc8a87e, .72), 0, 1.0, 0);   // light-oak cap
       trim.name = "wallTrim";
       // skirting board (قرنیز) + soft wainscot stripe, both sides
       for (const s of [-1, 1]) {
         const skirt = box(g, len, .15, .035, M(0xffffff, .85), 0, .075, s * .105);
         skirt.castShadow = false;
-        const stripe = box(g, len, .045, .02, M(0xe3d3b8, .9), 0, .82, s * .1);
+        const stripe = box(g, len, .045, .02, M(0xe9e2d2, .9), 0, .82, s * .1);
         stripe.castShadow = false;
       }
       return g;
@@ -2078,7 +2125,7 @@
       };
       const windowUnit = (x, z, rotY, w = 2.6) => {
         const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rotY;
-        const frame = M(0xffffff, .8), wood = WOOD();
+        const frame = M(0x2b2b2e, .55), wood = WOOD();   // slim matte-black frame
         const glass = box(g, w, 1.5, .05,
           new T.MeshPhysicalMaterial({ color: 0xbfe3f2, transparent: true, opacity: .45, roughness: .12 }), 0, 1.7, 0);
         glass.castShadow = false; glass.userData.windowGlass = true;
@@ -2087,17 +2134,17 @@
         for (const s of [-1, 1]) noCast(box(g, .1, 1.66, .14, frame, s * (w / 2 + .03), 1.7, 0));
         noCast(box(g, .06, 1.5, .08, frame, 0, 1.7, .01));              // mullions
         noCast(box(g, w, .06, .08, frame, 0, 1.7, .01));
-        const rod = cyl(g, .028, .028, w + .7, M(0xb08a3e, .45), 0, 2.66, .18);
+        const rod = cyl(g, .024, .024, w + .7, M(0x2b2b2e, .5), 0, 2.66, .18);
         rod.rotation.z = Math.PI / 2; noCast(rod);
         for (const s of [-1, 1]) {
-          noCast(sph(g, .06, M(0xd9a441, .45), s * (w / 2 + .38), 2.66, .18));
+          noCast(sph(g, .05, M(0x2b2b2e, .5), s * (w / 2 + .38), 2.66, .18));
           for (let i = 0; i < 4; i++)                                   // pleated curtains
-            noCast(box(g, .1, 1.95, .05 + (i % 2) * .06, M(i % 2 ? 0x7d9b76 : 0x93b18c, .98),
+            noCast(box(g, .1, 1.95, .05 + (i % 2) * .06, M(i % 2 ? 0xd9d0bc : 0xe9e2d2, .98),
               s * (w / 2 - .08) + (i - 1.5) * .1, 1.62, .16));
-          const tie = noCast(box(g, .42, .06, .14, M(0xd9a441, .8), s * (w / 2 - .08), 1.18, .17));
+          const tie = noCast(box(g, .42, .06, .14, M(0x2b2b2e, .8), s * (w / 2 - .08), 1.18, .17));
           tie.rotation.z = s * .16;
           // flower pot on the sill
-          noCast(cyl(g, .09, .07, .13, M(0xb56545, .9), s * (w / 2 - .3), 1.02, .1));
+          noCast(cyl(g, .09, .07, .13, M(0xe3dccb, .9), s * (w / 2 - .3), 1.02, .1));
           noCast(sph(g, .11, GREEN(), s * (w / 2 - .3), 1.16, .1));
           noCast(sph(g, .045, M(0xd95f76, .75), s * (w / 2 - .24), 1.24, .16));
         }
@@ -2183,7 +2230,7 @@
         for (const x of [-2.2, -1.1, 0, 1.1, 2.2])                        // counter display jars
           noCast(cyl(worldGroup, .11, .13, .3, M([0xd95f76, 0xf2b134, 0x2e7d74, 0xe8862e, 0x87b5c9][x + 2.2 | 0] || 0xd95f76, .55), x, 1.3, -4.55));
         windowUnit(-6.2, -5.88, 0, 2.2); windowUnit(6.2, -5.88, 0, 2.2);
-        const art = model(venueKey === "library" ? "calligraphy" : "painting");
+        const art = model("painting");   // minimal abstract art
         art.position.set(0, .35, -5.82); worldGroup.add(art);
         for (const x of [-4.4, 0, 4.4]) {                                 // pendant lamps
           noCast(cyl(worldGroup, .018, .018, .85, DARK(), x, 2.95, .6));
@@ -2191,20 +2238,20 @@
             new T.MeshStandardMaterial({ color: 0xffd9a1, emissive: 0xffb84d, emissiveIntensity: .55, roughness: .8 }), x, 2.42, .6);
           shade.castShadow = false;
         }
-        const rug = model("kilim_rug"); rug.position.set(0, 0, 3.4); worldGroup.add(rug);
+        const rug = model("rug_modern"); rug.position.set(0, 0, 3.4); worldGroup.add(rug);
         if (venueKey === "cafe") {
           for (const x of [-5.5, -2.5, 2.5, 5.5]) for (const z of [-1, 2.6]) {
             const t = model("dining_table"); t.position.set(x, 0, z); worldGroup.add(t);
           }
-          const s = model("samovar"); s.position.set(-2, 0, -5.2); worldGroup.add(s);
+          const s = model("plant_big"); s.position.set(-2, 0, -5.2); worldGroup.add(s);
           const p = model("plant_big"); p.position.set(7.8, 0, 4.8); worldGroup.add(p);
-          const board = model("calligraphy"); board.position.set(-8.82, .3, .4); board.rotation.y = Math.PI / 2; worldGroup.add(board);
+          const board = model("painting"); board.position.set(-8.82, .3, .4); board.rotation.y = Math.PI / 2; worldGroup.add(board);
         } else if (venueKey === "library") {
           for (const z of [-2.6, .4, 3.2]) for (const x of [-7.8, 7.8]) {
             const sh = model("bookshelf"); sh.position.set(x, 0, z); sh.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; worldGroup.add(sh);
           }
           for (const x of [-3.4, 3.4]) { const t = model("dining_table"); t.position.set(x, 0, 1.4); worldGroup.add(t); }
-          const rug2 = model("rug_persian"); rug2.position.set(0, 0, 1.4); worldGroup.add(rug2);
+          const rug2 = model("rug_modern"); rug2.position.set(0, 0, 1.4); worldGroup.add(rug2);
           const lamp = model("floor_lamp"); lamp.position.set(6.9, 0, 4.9); worldGroup.add(lamp);
         } else {
           for (const x of [-6, 6]) for (const z of [-2.4, .8, 4]) {
@@ -2216,10 +2263,10 @@
         return;
       }
       // ---- home: patterned floors per room ----
-      floorZone(3.25, 0, 9.5, 12, 0xc9a877, "پذیرایی");
-      floorZone(-4.75, -3.5, 6.5, 5, 0xb9c4c0, "آشپزخانه");
-      floorZone(-4.75, 2.5, 6.5, 7, 0xb08a68, "اتاق خواب");
-      floorZone(6.75, -4.25, 2.5, 3.5, 0xa9c8cf, "حمام");
+      floorZone(3.25, 0, 9.5, 12, 0xdec39e, "پذیرایی");
+      floorZone(-4.75, -3.5, 6.5, 5, 0xe9e4d8, "آشپزخانه");
+      floorZone(-4.75, 2.5, 6.5, 7, 0xd8bd97, "اتاق خواب");
+      floorZone(6.75, -4.25, 2.5, 3.5, 0xe4e8e6, "حمام");
       patternedFloor(3.25, 0, 9.44, 11.94, "living", 5, 6);
       patternedFloor(-4.75, -3.5, 6.44, 4.94, "kitchen", 4, 3);
       patternedFloor(-4.75, 2.5, 6.44, 6.94, "bedroom", 4, 4);
@@ -2242,19 +2289,19 @@
       // open front door with a round window, porch roof and steps
       {
         const doorG = new T.Group(); doorG.position.set(1.02, 0, 6); doorG.rotation.y = -.85;
-        box(doorG, .96, 2.15, .07, M(0x2e7d74, .7), .48, 1.08, 0);
+        box(doorG, .96, 2.15, .07, M(0x2b2b2e, .6), .48, 1.08, 0);   // matte charcoal door
         const porthole = cyl(doorG, .2, .2, .09, M(0xbfe3f2, .2), .48, 1.55, 0);
         porthole.rotation.x = Math.PI / 2; porthole.castShadow = false;
         noCast(sph(doorG, .05, M(0xd9a441, .4), .86, 1.05, .07));
-        noCast(box(doorG, .7, .8, .03, M(0x35907f, .75), .48, .55, .045));
+        noCast(box(doorG, .7, .8, .03, M(0x3a3a3e, .65), .48, .55, .045));
         worldGroup.add(doorG);
-        const porch = box(worldGroup, 3.4, .09, 1.7, M(0xb84a3a, .85), 2, 2.62, 6.95);
+        const porch = box(worldGroup, 3.4, .09, 1.7, M(0x4a4a4e, .85), 2, 2.62, 6.95);
         porch.rotation.x = .3;
         for (const x of [.55, 3.45]) cyl(worldGroup, .06, .07, 2.35, M(0xf3ead9, .9), x, 1.18, 7.6);
         box(worldGroup, 2.6, .14, 1.1, M(0xd8cfbc, .92), 2, .07, 6.75);
         box(worldGroup, 2.2, .14, .8, M(0xe4dbc6, .92), 2, .2, 6.5);
         noCast(sph(worldGroup, .09, new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .9, roughness: .4 }), 3.3, 2.15, 6.25));
-        flatTop(worldGroup, 1.5, .85, texMat(kilimTexture(), .98), 2, .03, 5.35); // doormat
+        noCast(box(worldGroup, 1.5, .025, .85, M(0xd9d0bc, .97), 2, .02, 5.35)); // plain linen doormat
       }
       // entry: shoe rack + umbrella stand
       {
@@ -2278,12 +2325,10 @@
         const tileTex = tileWallTexture("kitchen").clone();
         tileTex.wrapS = tileTex.wrapT = T.RepeatWrapping; tileTex.repeat.set(6, 1); tileTex.needsUpdate = true;
         plane(worldGroup, 6.3, .95, texMat(tileTex, .65), -4.75, 1.42, -5.89);
-        for (const x of [-7.05, -3.15]) {                               // wall cabinets
-          box(worldGroup, 1.55, .95, .38, M(0x87a982, .8), x, 2.28, -5.72);
-          for (const dx of [-.39, .39]) {
-            noCast(box(worldGroup, .68, .8, .03, M(0x7d9b76, .85), x + dx, 2.28, -5.52));
-            noCast(sph(worldGroup, .03, METAL(), x + dx * .35, 2.05, -5.49));
-          }
+        for (const x of [-7.05, -3.15]) {                               // matte handleless wall cabinets
+          box(worldGroup, 1.55, .95, .38, M(0xe8e2d4, .82), x, 2.28, -5.72);
+          for (const dx of [-.39, .39])
+            noCast(box(worldGroup, .72, .86, .025, M(0xded5c4, .85), x + dx, 2.28, -5.52));
           noCast(box(worldGroup, 1.45, .035, .05,
             new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .9, roughness: .5 }), x, 1.79, -5.58));
         }
@@ -2297,9 +2342,19 @@
           pan.rotation.x = Math.PI / 2; noCast(pan);
           noCast(box(worldGroup, .045, .22, .03, DARK(), x, 1.72, -5.8));
         }
-        flatTop(worldGroup, 3.6, 1.05, texMat(kilimTexture(), .98), -4.7, .02, -3.55); // kitchen runner
-        cyl(worldGroup, .2, .17, .52, M(0x9db8a4, .8), -1.95, .27, -5.45); // bin
-        noCast(cyl(worldGroup, .21, .21, .05, M(0x87a982, .8), -1.95, .55, -5.45));
+        noCast(box(worldGroup, 3.6, .025, 1.05, M(0xe9e2d2, .97), -4.7, .02, -3.55)); // plain runner
+        // slim kitchen island with stone top and two stools
+        box(worldGroup, 2.3, .86, .8, M(0xe8e2d4, .82), -4.7, .44, -2.35);
+        box(worldGroup, 2.5, .06, .95, M(0xf4f0e6, .55), -4.7, .9, -2.35);
+        noCast(box(worldGroup, 2.3, .03, .03, DARK(), -4.7, .78, -1.94));
+        for (const x of [-5.35, -4.05]) {
+          cyl(worldGroup, .24, .24, .06, WOOD(), x, .64, -1.55);
+          cyl(worldGroup, .035, .035, .62, DARK(), x, .32, -1.55);
+        }
+        noCast(cyl(worldGroup, .11, .09, .16, M(0xe3dccb, .85), -4.7, 1.0, -2.35));
+        noCast(sph(worldGroup, .16, GREEN(), -4.7, 1.2, -2.35));
+        cyl(worldGroup, .2, .17, .52, M(0x9b968c, .8), -1.95, .27, -5.45); // bin
+        noCast(cyl(worldGroup, .21, .21, .05, M(0x2b2b2e, .7), -1.95, .55, -5.45));
       }
       // ---- bathroom: wall tiles, towels, bath mat, laundry ----
       {
@@ -2309,22 +2364,33 @@
         plane(worldGroup, 3.44, 1.9, texMat(tileTex, .6), 7.89, 1.35, -4.25, 0, -Math.PI / 2);
         const rail = cyl(worldGroup, .02, .02, 1.1, METAL(), 6.1, 1.62, -5.8);
         rail.rotation.z = Math.PI / 2; noCast(rail);
-        for (const [x, c] of [[5.85, 0x87b5c9], [6.35, 0xf2b8c6]]) {
+        for (const [x, c] of [[5.85, 0xe9e2d2], [6.35, 0x8fae94]]) {
           noCast(box(worldGroup, .4, .72, .035, M(c, .98), x, 1.24, -5.78));
           noCast(box(worldGroup, .4, .09, .04, M(0xffffff, .98), x, .95, -5.78));
         }
-        flatTop(worldGroup, 1.5, .62, texMat(kilimTexture(), .98), 6.75, .02, -4.35); // bath mat
+        noCast(box(worldGroup, 1.5, .025, .62, M(0xf0ead9, .97), 6.75, .02, -4.35)); // plain bath mat
         cyl(worldGroup, .27, .22, .5, M(0xe8d9b0, .9), 5.85, .26, -5.5);
-        noCast(sph(worldGroup, .2, M(0x87b5c9, .98), 5.85, .54, -5.5)).scale.y = .6;
+        noCast(sph(worldGroup, .2, M(0xe9e2d2, .98), 5.85, .54, -5.5)).scale.y = .6;
         noCast(box(worldGroup, .7, .045, .22, WOOD(), 7.55, 1.95, -5.8));   // shelf
         noCast(cyl(worldGroup, .08, .065, .13, M(0xb56545, .9), 7.4, 2.04, -5.8));
         noCast(sph(worldGroup, .13, GREEN(), 7.4, 2.2, -5.8));
         for (const [x, c] of [[7.62, 0xd95f76], [7.76, 0x2e7d74]])
           noCast(cyl(worldGroup, .04, .045, .17, M(c, .55), x, 2.06, -5.8));
       }
-      // ---- living: sconces, radiator, poufs ----
+      // ---- living: oak-slat accent wall, linear LED cove, sconces ----
+      {
+        noCast(box(worldGroup, 3.6, 2.9, .06, M(0xe9e2d2, .94), 2.6, 1.45, -5.92));
+        for (let i = 0; i < 13; i++)
+          noCast(box(worldGroup, .09, 2.9, .05, M(0xc8a87e, .75), 1.0 + i * .27, 1.45, -5.87));
+        const led = noCast(box(worldGroup, 3.6, .035, .035,
+          new T.MeshStandardMaterial({ color: 0xfff2d8, emissive: 0xffd9a1, emissiveIntensity: 1.1, roughness: .4 }), 2.6, 2.94, -5.84));
+        led.castShadow = false;
+        const led2 = noCast(box(worldGroup, 9.2, .03, .03,
+          new T.MeshStandardMaterial({ color: 0xfff2d8, emissive: 0xffd9a1, emissiveIntensity: .9, roughness: .4 }), 3.25, 3.06, -5.86));
+        led2.castShadow = false;
+      }
       for (const x of [-.2, 6.9]) {
-        noCast(box(worldGroup, .16, .34, .05, M(0xb08a3e, .5), x, 2.1, -5.88));
+        noCast(box(worldGroup, .16, .34, .05, M(0x2b2b2e, .5), x, 2.1, -5.88));
         const shade = cyl(worldGroup, .09, .17, .22,
           new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .65, roughness: .8 }), x, 2.14, -5.72);
         shade.castShadow = false;
@@ -2333,15 +2399,15 @@
         noCast(box(worldGroup, 1.9, .62, .14, M(0xf4f6f7, .7), 3, .45, -5.8)); // radiator
         for (let i = 0; i < 9; i++) noCast(box(worldGroup, .07, .54, .05, M(0xd7dde3, .7), 2.2 + i * .2, .45, -5.71));
       }
-      for (const [x, z, c] of [[.55, 3.5, 0xc96f4a], [4.85, .15, 0x2e7d74]]) {
+      for (const [x, z, c] of [[.55, 3.5, 0xd9cdb4], [4.85, .15, 0x8fae94]]) {
         const pouf = sph(worldGroup, .42, M(c, .98), x, .3, z);
         pouf.scale.set(1, .72, 1);
         noCast(sph(worldGroup, .05, M(0xf3ead9, .9), x, .6, z));
       }
       // ---- bedroom: toy box, star decals, reading nook cushion ----
       {
-        box(worldGroup, 1.05, .52, .55, M(0x2e5f8a, .85), -6.95, .27, 5.35);
-        box(worldGroup, 1.12, .07, .6, M(0xf2b134, .85), -6.95, .56, 5.35);
+        box(worldGroup, 1.05, .52, .55, M(0xe8e2d4, .85), -6.95, .27, 5.35);
+        box(worldGroup, 1.12, .07, .6, M(0xc8a87e, .85), -6.95, .56, 5.35);
         for (const [x, c] of [[-7.25, 0xc23b4e], [-6.95, 0x7cb342], [-6.65, 0xd95f76]])
           noCast(sph(worldGroup, .13, M(c, .7), x, .68, 5.35));
         for (let i = 0; i < 8; i++) {
@@ -2350,14 +2416,14 @@
             -7.88, 2.05 + (i % 3) * .32, 1.6 + i * .34);
           star.scale.x = .35; star.castShadow = false;
         }
-        const cushionSeat = sph(worldGroup, .5, M(0x8d7bb8, .98), -2.35, .28, 4.35);
+        const cushionSeat = sph(worldGroup, .5, M(0xd9cdb4, .98), -2.35, .28, 4.35);
         cushionSeat.scale.set(1, .55, 1);
       }
       // ---- pitched suburban roof, cut away so the plan stays open:
       // gable ends, ridge, eave strips with shingles, chimney ----
       for (const x of [-8, 8]) box(worldGroup, .22, .22, 12.4, WOOD(), x, 3.25, 0);
       for (const z of [-6, 6]) box(worldGroup, 16.4, .22, .22, WOOD(), 0, 3.25, z);
-      const ridge = cyl(worldGroup, .13, .13, 16.6, M(0x9c4a3a, .85), 0, 4.62, 0, 14);
+      const ridge = cyl(worldGroup, .13, .13, 16.6, M(0x3a3a3e, .8), 0, 4.62, 0, 14);
       ridge.rotation.z = Math.PI / 2;
       for (const s of [-1, 1]) {
         const shape = new T.Shape();
@@ -2371,15 +2437,15 @@
         const atticRing = new T.Mesh(new T.TorusGeometry(.36, .045, 8, 24), M(0xffffff, .85));
         atticRing.position.set(s * 8.08, 3.85, 0); atticRing.rotation.y = Math.PI / 2; worldGroup.add(atticRing);
         for (const e of [-1, 1]) {                                      // gable rafter edges
-          const rafter = box(worldGroup, .14, .16, 6.9, M(0xb84a3a, .85), s * 8.05, 3.9, e * 3.02);
+          const rafter = box(worldGroup, .14, .16, 6.9, M(0x4a4a4e, .82), s * 8.05, 3.9, e * 3.02);
           rafter.rotation.x = e * .235;
         }
       }
       for (const e of [-1, 1]) {                                        // eave strips + shingle lines
-        const eave = box(worldGroup, 16.7, .09, 1.55, M(0xb84a3a, .88), 0, 3.32, e * 6.62);
+        const eave = box(worldGroup, 16.7, .09, 1.55, M(0x4a4a4e, .85), 0, 3.32, e * 6.62);
         eave.rotation.x = e * .235;
         for (let i = 0; i < 3; i++) {
-          const line = box(worldGroup, 16.7, .035, .09, M(0x9c4a3a, .9), 0, 3.42 - i * .11, e * (6.25 + i * .42));
+          const line = box(worldGroup, 16.7, .035, .09, M(0x3a3a3e, .88), 0, 3.42 - i * .11, e * (6.25 + i * .42));
           line.rotation.x = e * .235; line.castShadow = false;
         }
         const gutter = cyl(worldGroup, .07, .07, 16.7, M(0xe8edf0, .6), 0, 3.08, e * 7.32, 12);
@@ -2688,12 +2754,15 @@
         }
         panelEl.append(cats);
         const list = el("div", "simsShopList");
-        for (const item of catalog().filter((i) => i.category === shopCat && !i.variant)) {
+        const TRADITIONAL = ["samovar", "kilim_rug", "sofre", "calligraphy", "rug_persian"];
+        const shopItems = catalog().filter((i) => i.category === shopCat && !i.variant)
+          .sort((a, b) => (TRADITIONAL.includes(a.key) ? 1 : 0) - (TRADITIONAL.includes(b.key) ? 1 : 0));
+        for (const item of shopItems) {
           const card = el("article", "simsCard");
           card.dataset.key = item.item_key;
           card.append(el("span", "simsCardIcon", item.icon || "🛋️"),
             el("b", "", item.name_fa),
-            el("small", "", item.local ? "کردیت محلی" : "کردیت حساب"));
+            el("small", "", (TRADITIONAL.includes(item.key) ? "سنتی · " : "") + (item.local ? "کردیت محلی" : "کردیت حساب")));
           const buy = btn(fa(item.price_credits) + " کردیت · خرید", () => buyItem(item, buy), "simsBuy");
           card.append(buy);
           if (item.local) card.append(btn("🎨 مدل‌های " + typeOf(item.key), () => openTypeShop(item.key)));

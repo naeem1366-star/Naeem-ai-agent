@@ -6,10 +6,12 @@
   "use strict";
 
   const STORAGE_KEY = "emaJunior.greeted.v1";
-  const NEAR = 7.5;      // world units: close enough to say hello
-  const FAR = 9.5;       // hysteresis so the card does not flicker
-  const GREET_COOLDOWN = 10 * 60 * 1000;
-  const DISMISS_COOLDOWN = 2 * 60 * 1000;
+  const NEAR = 6;      // world units: close enough to say hello
+  const FAR = 7.5;       // hysteresis so the card does not flicker
+  const GREET_COOLDOWN = 15 * 60 * 1000;
+  const DISMISS_COOLDOWN = 10 * 60 * 1000;
+  const SHOW_GAP = 45 * 1000;   // at most one small toast every 45s
+  const AUTO_HIDE = 4000;
 
   const faNum = (n) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
   const todayKey = () => {
@@ -34,33 +36,37 @@
   root.hidden = true;
   root.setAttribute("aria-label", "سلام به شهروند نزدیک");
   root.innerHTML = `
-    <span class="greetWave" aria-hidden="true">👋</span>
-    <span class="greetText" aria-live="polite"><b></b><small></small></span>
-    <button id="greetSay" type="button">سلام کن 💬</button>
+    <span class="greetText" aria-live="polite"><b></b></span>
+    <button id="greetSay" type="button">سلام کن</button>
     <button id="greetClose" type="button" aria-label="الان نه">✕</button>`;
   (document.getElementById("studio") || document.body).append(root);
 
   const title = root.querySelector(".greetText b");
-  const sub = root.querySelector(".greetText small");
   const sayButton = root.querySelector("#greetSay");
 
   const cooldownUntil = new Map();
   let current = null; // { name, role }
+  let lastShownAt = 0;
+  let autoHideTimer = 0;
 
   function hide() {
     current = null;
     root.hidden = true;
+    clearTimeout(autoHideTimer);
   }
 
   function show(person) {
     if (current?.name === person.name) return;
+    if (Date.now() - lastShownAt < SHOW_GAP) return;   // stay rare, never nag
     current = person;
-    title.textContent = `${person.name} اینجاست!`;
-    const count = greeted.names.length;
-    sub.textContent = count > 0
-      ? `${person.role ? person.role + " · " : ""}امروز به ${faNum(count)} شهروند سلام کردی`
-      : `${person.role ? person.role + " · " : ""}یک سلام مهربانانه بگو`;
+    lastShownAt = Date.now();
+    title.textContent = `👋 ${person.name} اینجاست`;
     root.hidden = false;
+    clearTimeout(autoHideTimer);
+    autoHideTimer = setTimeout(() => {
+      if (current) cooldownUntil.set(current.name, Date.now() + DISMISS_COOLDOWN);
+      hide();
+    }, AUTO_HIDE);
   }
 
   sayButton.addEventListener("click", () => {
