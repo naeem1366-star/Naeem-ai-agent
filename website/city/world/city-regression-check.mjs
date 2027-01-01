@@ -252,7 +252,7 @@ for (const marker of ['EXT_color_buffer_half_float', 'EXT_float_blend',
 const sims = fs.readFileSync('website/city/world/city-sims.js', 'utf8');
 const simsCss = fs.readFileSync('website/city/world/city-sims.css', 'utf8');
 new vm.Script(sims, { filename: 'city-sims.js' });
-if (!html.includes('./city-sims.css?v=6') || !html.includes('./city-sims.js?v=10') ||
+if (!html.includes('./city-sims.css?v=7') || !html.includes('./city-sims.js?v=11') ||
     !sims.includes('window.emaJuniorFurnitureStoreScene = function') ||
     !sims.includes('ema.sims.home.v2') || !sims.includes('emaJunior.localCredits.v1') ||
     !sims.includes('window.emaJuniorLocalCredits') ||
@@ -348,7 +348,7 @@ if (!js.includes('m.studyWeek=Array.isArray(m.studyWeek)?m.studyWeek:[]') ||
     !js.includes('گوشی و شهر فعلاً باز نشد') ||
     !js.includes('برگشت به شهر') ||
     !js.includes('function A2(){') ||
-    !html.includes('./city-v51.js?v=123') || !html.includes('./city-sims.js?v=10')) {
+    !html.includes('./city-v51.js?v=123') || !html.includes('./city-sims.js?v=11')) {
   throw new Error('Life (گوشی و شهر) error resilience is not wired');
 }
 
@@ -390,7 +390,7 @@ if (!sims.includes('openFoodMenu') || !sims.includes('چلوکباب') ||
     !sims.includes('previewFor(item.item_key)') || !sims.includes('simsCardPreview') ||
     !sims.includes('"dishwasher"') || !sims.includes('"coffee_maker"') ||
     !sims.includes('tickActivity(now)') ||
-    !html.includes('./city-sims.js?v=10')) {
+    !html.includes('./city-sims.js?v=11')) {
   throw new Error('Life-mode actions / shop previews are not wired');
 }
 
@@ -439,4 +439,42 @@ if (!sims.includes('const PERSON_SCALE = .8') ||
     !sims.includes('planDist: 23.5') ||
     !sims.includes('personHeight: 2.13 * PERSON_SCALE')) {
   throw new Error('Real person scale / roomy house not wired');
+}
+
+// Blue home store, green action menu, garden and delicate icon UI:
+// reference-style categories/cards with quality stars, ready rooms,
+// move & sell, per-item green actions, seed packets with age locks,
+// watering/harvest credit, tiny mode-only icon buttons.
+for (const marker of ['اتاق خواب', 'حمام', 'غذاخوری', 'تزئینات', 'فرش', 'الکترونیک',
+                      'حیوانات', 'سرگرمی و شغل', 'حیاط و باغچه', 'اتاق‌ها',
+                      'جابه‌جایی و فروش', 'وسایل من', 'qualityStars', 'starsText',
+                      'shopCatOf', 'ROOM_PACKS', 'buyRoomPack', 'sellPlacement',
+                      '"canopy_bed"', '"kitchen_island"', '"guitar"', '"football"',
+                      '"easel"', '"camera_item"', '"dog_bed"', '"rabbit"',
+                      '"seed_tomato"', '"seed_sunflower"', '"garden_tools"',
+                      '"wheelbarrow"', '"water_tank"', '"garden_shed"', '"market_stall"',
+                      'ACTION_MENUS', 'openActionMenu', 'simsActionMenu',
+                      'ema.sims.garden.v1', 'CROPS', 'plantSeed', 'waterPlot',
+                      'harvestPlot', 'simsSeedBar', 'unlockAge', 'dataset.garden',
+                      'simsDock', 'simsIconBtn', 'simsMoreMenu', 'simsAvatarBadge',
+                      'dataset.ui = "delicate"', 'focusGarden']) {
+  if (!sims.includes(marker)) throw new Error('Blue shop / action menu / garden / delicate UI missing: ' + marker);
+}
+for (const marker of ['.simsShopBlue', '.simsStars', '.simsPrice', '.simsActionMenu',
+                      '.simsActionItem', '.simsSeedBar', '.simsSeedPacket',
+                      '.simsDock', '.simsIconBtn', '.simsAvatarBadge',
+                      ".simsRoot[data-mode='build'] .simsNeeds"]) {
+  if (!simsCss.includes(marker)) throw new Error('Blue shop / garden / delicate UI CSS missing: ' + marker);
+}
+if (sims.includes('openTypeShop(placement.key, placement.id); return;')) {
+  throw new Error('Tapping an item in life mode must open its green action menu, never the shop');
+}
+for (const marker of ['notifySims', '__emaSimsNotify', 'simsNotifyStack', 'notifyQueue',
+                      'آمادهٔ برداشت است', 'پیام داد', 'تولدت مبارک', 'درس تمام شد',
+                      'کم شده!', 'کردیت محلی گرفتی']) {
+  if (!sims.includes(marker)) throw new Error('Delicate notification system missing: ' + marker);
+}
+for (const marker of ['.simsNotifyStack', '.simsNotify-credit', '.simsNotify-garden',
+                      '.simsNotify-warn', 'prefers-reduced-motion']) {
+  if (!simsCss.includes(marker)) throw new Error('Notification CSS missing: ' + marker);
 }

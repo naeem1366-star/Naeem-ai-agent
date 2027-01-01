@@ -307,3 +307,246 @@ body.simsOpen #content { padding: 0; margin: 0; height: 100%; overflow: hidden; 
 .simsField { display: block; font-size: 13px; margin: 8px 0; }
 .simsInput { display: block; width: 100%; margin-top: 4px; padding: 10px; border-radius: 12px; border: 1px solid rgba(43,43,46,.2); font: inherit; box-sizing: border-box; }
 .simsLessonQ { font-size: 17px; font-weight: 700; }
+
+/* --- delicate Sims-like UI: tiny icon buttons, only when needed --- */
+.simsTop { padding: 6px 10px; gap: 6px; background: linear-gradient(180deg, rgba(246,241,232,.55), rgba(246,241,232,0)); pointer-events: none; }
+.simsTop > * { pointer-events: auto; }
+.simsTitle { font-size: 13px; }
+.simsClock, .simsWallet, .simsAgeBadge {
+  color: #2b2b2e; background: rgba(255,255,255,.78); border: 1px solid rgba(43,43,46,.12);
+  border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 800; white-space: nowrap;
+  backdrop-filter: blur(8px);
+}
+.simsAgeBadge { color: #8a5a12; }
+.simsIconBtn {
+  width: 46px; height: 46px; padding: 3px 1px !important; border-radius: 12px !important;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  background: rgba(255,255,255,.9); color: #2b2b2e; line-height: 1.05;
+}
+.simsIconGlyph { font-size: 19px; line-height: 1.1; }
+.simsIconLabel { font-size: 8.5px; font-weight: 800; white-space: nowrap; }
+.simsTopIcon { width: 40px; height: 36px; border-radius: 999px !important; }
+.simsTopIcon .simsIconGlyph { font-size: 14px; }
+.simsTopIcon .simsIconLabel { display: none; }
+.simsDock {
+  position: absolute; bottom: 12px; right: 12px; z-index: 7;
+  display: flex; gap: 4px; padding: 4px;
+  background: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.8);
+  border-radius: 16px; backdrop-filter: blur(8px);
+  box-shadow: 0 8px 22px rgba(20,35,60,.22);
+}
+.simsDock .simsIconBtn { color: #fff; border-color: rgba(255,255,255,.65); }
+.simsDockBuild { background: linear-gradient(180deg, #3d9be9, #1d6fb8) !important; }
+.simsDockCity { background: linear-gradient(180deg, #3d9be9, #1d6fb8) !important; }
+.simsDockMail { background: linear-gradient(180deg, #4aa8e8, #2a7fc4) !important; }
+.simsDockShop { background: linear-gradient(180deg, #9b4dca, #6d28a8) !important; }
+.simsDockMore { background: linear-gradient(180deg, #8fd14f, #5da82e) !important; }
+.simsDock .simsIconBtn.active { outline: 2px solid #fff; outline-offset: -4px; }
+.simsDock .simsIconBtn[hidden] { display: none; }
+.simsMoreMenu {
+  position: absolute; bottom: 70px; right: 12px; z-index: 7;
+  display: flex; gap: 4px; padding: 4px;
+  background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.85);
+  border-radius: 16px; backdrop-filter: blur(8px);
+  box-shadow: 0 8px 22px rgba(20,35,60,.22);
+}
+.simsMoreMenu[hidden] { display: none; }
+.simsMoreMenu .simsIconBtn[hidden] { display: none; }
+/* life mode shows life buttons; build mode shows build tools only */
+.simsRoot[data-mode='build'] .simsNeeds,
+.simsRoot[data-mode='build'] .simsDockMail,
+.simsRoot[data-mode='build'] .simsDockMore { display: none !important; }
+.simsRoot[data-mode='life'] .simsBuildBar { display: none !important; }
+.simsZoom { bottom: 72px; right: 14px; gap: 6px; }
+.simsZoomBtn { width: 38px !important; height: 38px !important; font-size: 18px !important; }
+/* avatar circle + green need squares, right of the ring joystick */
+.simsNeeds {
+  top: auto; bottom: 16px; right: auto; left: 158px; z-index: 6;
+  flex-direction: row; align-items: flex-end; gap: 5px;
+  background: transparent; border: 0; padding: 0; backdrop-filter: none;
+}
+.simsAvatarBadge {
+  width: 52px; height: 52px; border-radius: 50%; flex: 0 0 auto;
+  background: radial-gradient(circle at 35% 30%, #6ec3f7, #1d6fb8);
+  border: 2.5px solid #fff; color: #fff; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; line-height: 1;
+  box-shadow: 0 6px 16px rgba(20,35,60,.35);
+}
+.simsAvatarBadge b { font-size: 20px; }
+.simsAvatarBadge small { font-size: 8px; font-weight: 800; max-width: 46px; overflow: hidden; white-space: nowrap; }
+.simsNeedBtn {
+  width: 46px; height: 46px; border-radius: 11px; padding: 4px 5px;
+  background: linear-gradient(180deg, #7ed957, #4da832); color: #fff;
+  border: 1.5px solid rgba(255,255,255,.75); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 3px;
+  box-shadow: 0 4px 12px rgba(30,80,30,.3);
+}
+.simsNeedIcon { font-size: 18px; line-height: 1; }
+.simsNeedTrack { width: 34px; height: 5px; background: rgba(0,0,0,.28); }
+.simsNeedTrack b { background: #fff; }
+.simsNeedTrack b[data-level='mid'] { background: #ffe278; }
+.simsNeedTrack b[data-level='low'] { background: #ff8a8a; }
+.simsAction { bottom: 74px; font-size: 13px !important; padding: 9px 18px !important;
+  background: linear-gradient(180deg, #7ed957, #4da832) !important; color: #fff !important;
+  border-color: rgba(255,255,255,.8) !important; }
+.simsBuildBar { bottom: 70px; right: 12px; left: 158px; transform: none; justify-content: flex-start; }
+.simsRoot:has(.simsPanel:not([hidden])) .simsDock,
+.simsRoot:has(.simsPanel:not([hidden])) .simsMoreMenu,
+.simsRoot:has(.simsPanel:not([hidden])) .simsNeeds,
+.simsRoot:has(.simsPanel:not([hidden])) .simsZoom { display: none !important; }
+@media (max-width: 700px) {
+  .simsNeeds { left: 140px; bottom: 12px; }
+  .simsNeedBtn { width: 42px; height: 42px; }
+  .simsAvatarBadge { width: 46px; height: 46px; }
+  .simsIconBtn { width: 43px; height: 43px; }
+  .simsBuildBar { left: 12px; }
+}
+
+/* --- blue home store like the reference --- */
+.simsPanel.simsShopBlue {
+  width: min(580px, 96vw); top: 52px; left: 10px; bottom: 12px;
+  background: linear-gradient(180deg, #2a7fc4, #7fc4ee 130px, #bfe3f7);
+  border: 2px solid #eaf7ff; color: #123a5c; direction: rtl;
+  box-shadow: 0 18px 44px rgba(10,50,90,.4);
+}
+.simsShopBlue .simsPanelHead b { color: #fff; font-size: 16px; text-shadow: 0 1px 3px rgba(0,40,80,.4); }
+.simsShopBlue .simsPanelNote { color: #1d4e79; }
+.simsShopBlue .simsCats { gap: 5px; }
+.simsShopBlue .simsCatBtn {
+  background: rgba(255,255,255,.85); color: #1d4e79; border: 1px solid #fff;
+  padding: 5px 10px; font-size: 11.5px; border-radius: 999px;
+}
+.simsShopBlue .simsCatBtn.active { background: #1d6fb8; color: #fff; border-color: #bfe3f7; }
+.simsShopBlue .simsShopList { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 560px) { .simsShopBlue .simsShopList { grid-template-columns: 1fr 1fr; } }
+.simsShopBlue .simsCard {
+  background: #fff; border: 1.5px solid #a8d8f5; border-radius: 14px; padding: 7px; gap: 3px;
+  box-shadow: 0 3px 10px rgba(20,80,140,.15);
+}
+.simsShopBlue .simsCard b { font-size: 12px; color: #123a5c; }
+.simsShopBlue .simsCard small { color: #5b7d99; font-size: 10px; }
+.simsShopBlue .simsCardPreview { height: 72px; background: linear-gradient(180deg, #eaf7ff, #d6eefc); }
+.simsStars { color: #f5a623; font-size: 13px; letter-spacing: 2px; line-height: 1; }
+.simsPrice { color: #2e8b3a; font-weight: 900; font-size: 12.5px; }
+.simsShopBlue .simsBuy {
+  background: linear-gradient(180deg, #7ed957, #4da832) !important; color: #fff !important;
+  border-color: #d9f2c8 !important; padding: 6px 10px; font-size: 12px;
+}
+.simsModelsBtn, .simsSellBtn { padding: 5px 10px; font-size: 11px; }
+.simsSellBtn { background: #fff3e0 !important; color: #8a5a12 !important; border-color: #f2c98a !important; }
+
+/* --- green action menu --- */
+.simsActionMenu {
+  position: absolute; bottom: 74px; left: 50%; transform: translateX(-50%); z-index: 8;
+  width: min(320px, 92vw); direction: rtl;
+  background: rgba(255,255,255,.94); border: 2px solid #bfe8a8; border-radius: 18px;
+  padding: 10px; box-shadow: 0 16px 40px rgba(20,60,30,.35);
+}
+.simsActionMenu[hidden] { display: none; }
+.simsActionMenuHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.simsActionMenuHead b { font-size: 15px; color: #1d4e2a; }
+.simsActionClose {
+  width: 30px; height: 30px; padding: 0 !important; border-radius: 50% !important;
+  background: #eef6e8 !important; color: #2e6b34 !important; font-size: 14px !important;
+}
+.simsActionItem {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; margin-top: 6px; padding: 10px 14px; cursor: pointer;
+  background: linear-gradient(180deg, #7ed957, #4da832); color: #fff;
+  border: 1.5px solid rgba(255,255,255,.8); border-radius: 12px;
+  font: inherit; font-size: 13.5px; font-weight: 800; text-align: right;
+  box-shadow: 0 4px 12px rgba(30,80,30,.3);
+}
+.simsActionItem small { font-size: 10.5px; font-weight: 700; opacity: .92; white-space: nowrap; }
+.simsActionItem:active { transform: scale(.98); }
+
+/* --- seed packet bar along the bottom (garden) --- */
+.simsSeedBar {
+  position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 8;
+  width: min(680px, 96vw); direction: rtl;
+  background: rgba(30,45,35,.55); border: 1px solid rgba(255,255,255,.5);
+  border-radius: 18px; padding: 8px 10px; backdrop-filter: blur(8px);
+  box-shadow: 0 14px 36px rgba(10,40,20,.4);
+}
+.simsSeedBar[hidden] { display: none; }
+.simsSeedHead { display: flex; align-items: center; justify-content: space-between; color: #fff; margin-bottom: 6px; }
+.simsSeedHead b { font-size: 13.5px; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.simsSeedRow { display: flex; gap: 7px; justify-content: center; flex-wrap: wrap; }
+.simsSeedPacket {
+  --packet: #7cb342;
+  width: 86px; padding: 8px 4px 7px; cursor: pointer; font: inherit;
+  background: linear-gradient(180deg, var(--packet), color-mix(in srgb, var(--packet) 72%, #1d4e2a));
+  color: #fff; border: 2px solid rgba(255,255,255,.85);
+  border-radius: 8px 14px 8px 8px; display: flex; flex-direction: column;
+  align-items: center; gap: 2px; box-shadow: 0 6px 16px rgba(10,40,20,.35);
+}
+.simsSeedPacket b { font-size: 12px; }
+.simsSeedPacket small { font-size: 10px; font-weight: 700; opacity: .95; text-align: center; }
+.simsSeedIcon {
+  font-size: 30px; line-height: 1.15; background: rgba(255,255,255,.92);
+  border-radius: 8px; padding: 2px 10px;
+}
+.simsSeedPacket.locked { filter: grayscale(.85); opacity: .75; }
+.simsSeedNote { color: #eaf7e0; font-size: 11.5px; margin: 0; align-self: center; max-width: 300px; line-height: 1.7; }
+.simsGardenTag { background: rgba(30,80,40,.78); }
+@media (max-width: 700px) {
+  .simsSeedPacket { width: 74px; }
+  .simsSeedIcon { font-size: 24px; }
+  .simsActionMenu { bottom: 66px; }
+}
+
+/* --- delicate queued notifications, top-centre, never covering play --- */
+.simsNotifyStack {
+  position: fixed; top: 54px; left: 50%; transform: translateX(-50%); z-index: 120;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  pointer-events: none; width: min(420px, 94vw); direction: rtl;
+}
+.simsRoot .simsNotifyStack { position: absolute; }
+.simsNotify {
+  display: flex; align-items: center; gap: 9px; max-width: 100%;
+  background: rgba(255,255,255,.94); color: #22303c;
+  border: 1.5px solid rgba(43,43,46,.1); border-radius: 999px;
+  padding: 6px 14px 6px 8px; box-shadow: 0 10px 28px rgba(20,35,60,.25);
+  opacity: 0; transform: translateY(-14px) scale(.96);
+  transition: opacity .32s ease, transform .32s cubic-bezier(.2,1.4,.4,1);
+  backdrop-filter: blur(8px);
+}
+.simsNotify.show { opacity: 1; transform: translateY(0) scale(1); }
+.simsNotify.hide { opacity: 0; transform: translateY(-10px) scale(.97); }
+.simsNotifyIcon {
+  width: 34px; height: 34px; flex: 0 0 auto; border-radius: 50%;
+  display: grid; place-items: center; font-size: 18px; background: #eef4fa;
+}
+.simsNotifyBody { display: flex; flex-direction: column; line-height: 1.45; min-width: 0; }
+.simsNotifyBody b { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.simsNotifyBody small { font-size: 10.5px; color: #6f7a85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.simsNotify-credit .simsNotifyIcon { background: #fff3cf; }
+.simsNotify-success .simsNotifyIcon, .simsNotify-garden .simsNotifyIcon { background: #dff3d2; }
+.simsNotify-warn .simsNotifyIcon { background: #ffe3d6; }
+.simsNotify-friend .simsNotifyIcon { background: #d9ecfc; }
+.simsNotify-party .simsNotifyIcon { background: #f6dcf2; }
+.simsNotify-credit { border-color: #f2d98a; }
+.simsNotify-garden, .simsNotify-success { border-color: #a8d98a; }
+.simsNotify-warn { border-color: #f2b98a; }
+.simsNotify-friend { border-color: #9ecdf2; }
+.simsNotify-party { border-color: #e8a8dd; }
+@media (prefers-reduced-motion: reduce) {
+  .simsNotify { transition: opacity .2s ease; transform: none; }
+}
+
+/* overlap fixes seen in screenshots: panel covers build bar, seed bar
+   sits above needs/dock and clear of the joystick */
+.simsRoot:has(.simsPanel:not([hidden])) .simsBuildBar { display: none !important; }
+.simsSeedBar { bottom: 74px; width: fit-content; max-width: min(640px, 96vw); }
+.simsSeedRow { flex-wrap: nowrap; }
+.simsSeedPacket { width: 80px; }
+.simsSeedNote { max-width: 230px; }
+.simsShopBlue { top: 46px; }
+.simsShopBlue .simsCardPreview { height: 60px; }
+.simsShopBlue .simsCatBtn { padding: 4px 8px; font-size: 11px; }
+@media (max-width: 700px) {
+  .simsSeedBar { bottom: 66px; max-width: 96vw; }
+  .simsSeedRow { flex-wrap: wrap; }
+  .simsSeedPacket { width: 68px; }
+}
+.simsSeedNote { white-space: normal; overflow-wrap: anywhere; line-height: 1.7; font-size: 11px; }

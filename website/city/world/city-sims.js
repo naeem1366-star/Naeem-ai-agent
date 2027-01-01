@@ -45,6 +45,70 @@
   };
   window.emaJuniorLocalCredits = wallet;
 
+  /* Delicate on-screen notifications: small animated cards top-centre,
+     icon + colour by kind, queued so they never overlap, auto-fade.
+     Used for credit, lessons, harvest-ready, friend messages,
+     birthdays/growth, finished missions and urgent needs. Every
+     existing toast in the home scene is routed through here. */
+  const notifyQueue = [];
+  let notifyActive = 0, notifySeq = 0;
+  const notifyRecent = new Map();
+  function notifyStackEl() {
+    const host = document.querySelector(".simsRoot") || document.body;
+    let stack = host.querySelector(":scope > .simsNotifyStack");
+    if (!stack) {
+      stack = document.createElement("div");
+      stack.className = "simsNotifyStack";
+      stack.setAttribute("aria-live", "polite");
+      host.append(stack);
+    }
+    return stack;
+  }
+  function pumpNotify() {
+    while (notifyActive < 3 && notifyQueue.length) {
+      const item = notifyQueue.shift();
+      notifyActive++;
+      const card = document.createElement("div");
+      card.className = "simsNotify simsNotify-" + (item.tone || "info");
+      card.dataset.notifyId = String(++notifySeq);
+      const icon = document.createElement("span");
+      icon.className = "simsNotifyIcon"; icon.textContent = item.icon || "✨";
+      const body = document.createElement("span");
+      body.className = "simsNotifyBody";
+      const title = document.createElement("b"); title.textContent = item.title || "";
+      body.append(title);
+      if (item.text) {
+        const small = document.createElement("small"); small.textContent = item.text;
+        body.append(small);
+      }
+      card.append(icon, body);
+      notifyStackEl().append(card);
+      const root = document.querySelector(".simsRoot");
+      if (root) {
+        root.dataset.notify = item.title || "";
+        root.dataset.notifyCount = String(notifySeq);
+      }
+      requestAnimationFrame(() => card.classList.add("show"));
+      setTimeout(() => {
+        card.classList.remove("show"); card.classList.add("hide");
+        setTimeout(() => { card.remove(); notifyActive--; pumpNotify(); }, 380);
+      }, item.ms || 3600);
+    }
+  }
+  function notifySims({ icon = "✨", title = "", text = "", tone = "info", ms = 3600 } = {}) {
+    const key = tone + "|" + title;
+    const now = Date.now();
+    if (now - (notifyRecent.get(key) || 0) < 1200) return false; // dedupe bursts
+    notifyRecent.set(key, now);
+    notifyQueue.push({ icon, title, text, tone, ms });
+    pumpNotify();
+    return true;
+  }
+  window.__emaSimsNotify = notifySims;
+  const toneForToast = (msg) =>
+    /کردیت|برداشت|فروخته|خریداری|تمام شد|آفرین|ساخته شد|دوست شدی|بزرگ‌تر شد/.test(msg) ? "success"
+    : /کافی نیست|لازم است|نداری|قفل|خسته|دوش بگیری|ناهار|شام/.test(msg) ? "warn" : "info";
+
   /* Credit comes from positive daily activity: daily missions (quests),
      studying at school and research. Local wallet only, daily caps,
      never fake account credit. */
@@ -382,22 +446,30 @@
   setInterval(installSchoolCredit, 1500);
 
   /* ================= catalog ================= */
-  const CATS = { living: "پذیرایی", kitchen: "آشپزخانه", bedroom: "اتاق خواب", bath: "حمام", decor: "دکور", outdoor: "حیاط و فضای باز", electronics: "برقی" };
+  /* Shop categories exactly like the reference home store: blue panel,
+     room-by-room tabs, then rooms / move & sell / my items. */
+  const CATS = {
+    bedroom: "🛏️ اتاق خواب", bath: "🛁 حمام", kitchen: "🍳 آشپزخانه",
+    living: "🛋️ پذیرایی", dining: "🍽️ غذاخوری", decor: "🖼️ تزئینات",
+    rugs: "🧶 فرش", electronics: "📺 الکترونیک", pets: "🐾 حیوانات",
+    fun: "🎸 سرگرمی و شغل", garden: "🌱 حیاط و باغچه", rooms: "🏠 اتاق‌ها",
+    move: "🔀 جابه‌جایی و فروش", mine: "🎒 وسایل من",
+  };
   const CATALOG = [
     ["sofa3", "مبل سه‌نفره", "living", 240, "🛋️"], ["armchair", "مبل تک‌نفره", "living", 120, "🪑"],
-    ["coffee_table", "میز جلو مبلی", "living", 70, "🪵"], ["dining_table", "میز غذاخوری و صندلی", "living", 160, "🍽️"],
-    ["rug_modern", "فرش مینیمال روشن", "living", 170, "▭"], ["sofa_l", "مبل ال مینیمال", "living", 320, "🛋️"],
-    ["rug_persian", "فرش ایرانی", "living", 180, "🧶"], ["rug_round", "فرش گرد", "decor", 90, "⭕"],
+    ["coffee_table", "میز جلو مبلی", "living", 70, "🪵"], ["dining_table", "میز غذاخوری و صندلی", "dining", 160, "🍽️"],
+    ["rug_modern", "فرش مینیمال روشن", "rugs", 170, "▭"], ["sofa_l", "مبل ال مینیمال", "living", 320, "🛋️"],
+    ["rug_persian", "فرش ایرانی", "rugs", 180, "🧶"], ["rug_round", "فرش گرد", "rugs", 90, "⭕"],
     ["bookshelf", "کتابخانه", "living", 140, "📚"], ["floor_lamp", "آباژور ایستاده", "decor", 60, "💡"],
     ["painting", "تابلو نقاشی", "decor", 80, "🖼️"], ["plant", "گلدان", "decor", 35, "🪴"],
     ["plant_big", "گلدان بزرگ", "decor", 65, "🌿"], ["vase", "گلدان سفالی", "decor", 30, "🏺"],
     ["clock", "ساعت دیواری", "decor", 45, "🕐"], ["curtain", "پرده", "decor", 55, "🪟"],
-    ["samovar", "سماور و چای", "kitchen", 85, "🫖"], ["aquarium", "آکواریوم", "decor", 150, "🐠"],
+    ["samovar", "سماور و چای", "kitchen", 85, "🫖"], ["aquarium", "آکواریوم", "pets", 150, "🐠"],
     ["fridge", "یخچال", "kitchen", 260, "🧊"], ["stove", "اجاق گاز", "kitchen", 220, "🔥"],
     ["sink_cabinet", "سینک و کابینت", "kitchen", 170, "🚰"], ["kitchen_cabinet", "کابینت آشپزخانه", "kitchen", 190, "🗄️"],
     ["washing_machine", "ماشین لباسشویی", "kitchen", 210, "🧺"], ["dishwasher", "ماشین ظرفشویی", "kitchen", 230, "🍽️"],
     ["coffee_maker", "قهوه‌ساز", "kitchen", 95, "☕"], ["oven", "فر توکار", "kitchen", 240, "♨️"],
-    ["toaster", "توستر", "kitchen", 55, "🍞"], ["dining_chair", "صندلی غذاخوری", "living", 65, "🪑"],
+    ["toaster", "توستر", "kitchen", 55, "🍞"], ["dining_chair", "صندلی غذاخوری", "dining", 65, "🪑"],
     ["microwave", "مایکروویو", "electronics", 110, "📦"],
     ["double_bed", "تخت دونفره", "bedroom", 280, "🛏️"], ["bed_single", "تخت یک‌نفره", "bedroom", 170, "🛏️"],
     ["wardrobe", "کمد لباس", "bedroom", 200, "🚪"], ["desk", "میز کار", "bedroom", 130, "💻"],
@@ -406,15 +478,26 @@
     ["toilet", "توالت فرنگی", "bath", 120, "🚽"], ["washbasin", "روشویی", "bath", 95, "🪥"],
     ["television", "تلویزیون", "electronics", 300, "📺"], ["computer", "کامپیوتر", "electronics", 320, "🖥️"],
     ["console", "کنسول بازی", "electronics", 240, "🎮"], ["ac", "کولر گازی", "electronics", 260, "❄️"],
-    ["heater", "بخاری", "electronics", 130, "♨️"], ["piano", "پیانو", "living", 420, "🎹"],
-    ["bench", "نیمکت حیاط", "outdoor", 80, "🪑"], ["fountain", "حوض و فواره", "outdoor", 260, "⛲"],
-    ["bicycle", "دوچرخه", "outdoor", 180, "🚲"], ["swing", "تاب حیاط", "outdoor", 150, "🎠"],
+    ["heater", "بخاری", "electronics", 130, "♨️"], ["piano", "پیانو", "fun", 420, "🎹"],
+    ["bench", "نیمکت حیاط", "garden", 80, "🪑"], ["fountain", "حوض و فواره", "garden", 260, "⛲"],
+    ["bicycle", "دوچرخه", "garden", 180, "🚲"], ["swing", "تاب حیاط", "garden", 150, "🎠"],
     ["table_lamp", "چراغ رومیزی", "decor", 40, "🛋️"], ["wall_lamp", "چراغ دیواری", "decor", 45, "💡"],
-    ["kilim_rug", "قالیچهٔ گلیم", "living", 95, "🧶"], ["vanity", "میز آرایش", "bedroom", 170, "💄"],
-    ["rocking_chair", "صندلی راک", "living", 110, "🪑"], ["yard_tree", "درختچهٔ حیاط", "outdoor", 70, "🌳"],
+    ["kilim_rug", "قالیچهٔ گلیم", "rugs", 95, "🧶"], ["vanity", "میز آرایش", "bedroom", 170, "💄"],
+    ["rocking_chair", "صندلی راک", "living", 110, "🪑"], ["yard_tree", "درختچهٔ حیاط", "garden", 70, "🌳"],
     ["calligraphy", "تابلوخط خوشنویسی", "decor", 85, "✒️"], ["radio", "رادیو", "electronics", 55, "📻"],
-    ["vacuum", "جاروبرقی", "electronics", 140, "🧹"], ["sofre", "سفرهٔ ایرانی", "living", 60, "🍞"],
-    ["cat_bed", "گربه و جای خوابش", "decor", 90, "🐱"],
+    ["vacuum", "جاروبرقی", "electronics", 140, "🧹"], ["sofre", "سفرهٔ ایرانی", "dining", 60, "🍞"],
+    ["cat_bed", "گربه و جای خوابش", "pets", 90, "🐱"],
+    ["canopy_bed", "تخت پرده‌دار", "bedroom", 380, "🛏️"],
+    ["kitchen_island", "جزیرهٔ آشپزخانه با سینک", "kitchen", 340, "🍳"],
+    ["guitar", "گیتار", "fun", 160, "🎸"], ["football", "توپ فوتبال", "fun", 45, "⚽"],
+    ["easel", "بوم نقاشی", "fun", 120, "🎨"], ["camera_item", "دوربین عکاسی", "fun", 210, "📷"],
+    ["dog_bed", "سگ و جای خوابش", "pets", 110, "🐶"], ["rabbit", "خرگوش و خانه‌اش", "pets", 130, "🐰"],
+    ["seed_lettuce", "بذر کاهو", "garden", 8, "🥬"], ["seed_tomato", "بذر گوجه", "garden", 12, "🍅"],
+    ["seed_carrot", "بذر هویج", "garden", 10, "🥕"], ["seed_strawberry", "بذر توت‌فرنگی", "garden", 18, "🍓"],
+    ["seed_sunflower", "بذر گل آفتابگردان", "garden", 22, "🌻"], ["seed_peas", "بذر نخودفرنگی", "garden", 16, "🫛"],
+    ["garden_tools", "ابزار باغچه", "garden", 70, "🧰"], ["watering_can", "آبپاش باغچه", "garden", 35, "💧"],
+    ["wheelbarrow", "فرغون باغ", "garden", 95, "🛒"], ["water_tank", "مخزن آب باغ", "garden", 180, "🛢️"],
+    ["garden_shed", "انبار باغچه", "garden", 320, "🏚️"], ["market_stall", "غرفهٔ بازارچه", "garden", 260, "🧺"],
   ].map(([key, name_fa, category, price_credits, icon]) => ({ key, item_key: key, name_fa, category, price_credits, icon, local: true }));
 
   const ACTIONS = {
@@ -429,7 +512,37 @@
     cat_bed: ["social", "گربه را ناز کن 🐱"], kilim_rug: ["energy", "روی گلیم بنشین و استراحت کن 🧶"],
     fountain: ["fun", "کنار حوض بازی کن ⛲"], swing: ["fun", "تاب بخور 🎠"],
     bicycle: ["fun", "دوچرخه‌سواری کن 🚲"], yard_tree: ["hygiene", "به درختچه آب بده 🌳"],
+    canopy_bed: ["sleep", "در تخت پرده‌دار بخواب 😴"], kitchen_island: ["eat", "کنار جزیره غذا بخور 🍽️"],
+    guitar: ["fun", "گیتار بزن 🎸"], football: ["fun", "فوتبال بازی کن ⚽"],
+    easel: ["fun", "نقاشی بکش 🎨"], camera_item: ["fun", "عکس بگیر 📷"],
+    dog_bed: ["social", "سگ را ناز کن 🐶"], rabbit: ["social", "خرگوش را ناز کن 🐰"],
+    aquarium: ["fun", "ماهی‌ها را تماشا کن 🐠"], wardrobe: ["fun", "لباس عوض کن 👕"],
+    toilet: ["hygiene", "دست‌ها را بشور 🧼"], watering_can: ["hygiene", "گل‌ها را آب بده 💧"],
+    garden_tools: ["fun", "در باغچه کار کن 🌱"], wheelbarrow: ["fun", "فرغون را بچرخان 🛒"],
+    market_stall: ["social", "از غرفه خرید کن 🧺"],
   };
+  /* quality stars 1-3 from price (and model form for variants) */
+  const qualityStars = (item) => {
+    let n = item.price_credits >= 300 ? 3 : item.price_credits >= 140 ? 2 : 1;
+    if (item.variant && item.form >= 2) n = Math.min(3, n + 1);
+    return n;
+  };
+  const starsText = (item) => "★★★".slice(0, qualityStars(item)) + "☆☆☆".slice(0, 3 - qualityStars(item));
+  /* map any catalog entry (incl. account API items) to a shop tab */
+  const CAT_OF_KEY = {
+    dining_table: "dining", dining_chair: "dining", sofre: "dining",
+    rug_modern: "rugs", rug_persian: "rugs", rug_round: "rugs", kilim_rug: "rugs",
+    aquarium: "pets", cat_bed: "pets", dog_bed: "pets", rabbit: "pets",
+    piano: "fun", guitar: "fun", football: "fun", easel: "fun", camera_item: "fun", desk: "fun",
+    bench: "garden", fountain: "garden", bicycle: "garden", swing: "garden", yard_tree: "garden",
+  };
+  const shopCatOf = (item) => {
+    const key = baseKeyOf(item.key || item.item_key);
+    if (CAT_OF_KEY[key]) return CAT_OF_KEY[key];
+    if (CATS[item.category]) return item.category;
+    return { outdoor: "garden", decor: "decor", living: "living" }[item.category] || "living";
+  };
+  window.__emaSimsShop = { CATS, shopCatOf, qualityStars };
 
   /* ---- model variants: every main type has many real models ----
      5 colourways x 4 forms = 20 models per base item; each variant is
@@ -450,7 +563,10 @@
     plant: "گلدان", plant_big: "گلدان", vase: "گلدان", yard_tree: "گلدان",
     painting: "تابلو", calligraphy: "تابلو", clock: "تابلو", mirror: "تابلو",
     bookshelf: "کتابخانه", wardrobe: "کمد", fridge: "یخچال", stove: "اجاق گاز",
-    television: "تلویزیون", piano: "پیانو",
+    television: "تلویزیون", piano: "پیانو", canopy_bed: "تخت", kitchen_island: "جزیرهٔ آشپزخانه",
+    guitar: "گیتار", football: "توپ", easel: "بوم نقاشی", camera_item: "دوربین",
+    dog_bed: "سگ", rabbit: "خرگوش", garden_shed: "انبار", market_stall: "غرفه",
+    wheelbarrow: "فرغون", water_tank: "مخزن آب",
   };
   const baseKeyOf = (key) => String(key || "").split("~")[0];
   const typeOf = (key) => TYPE_OF[baseKeyOf(key)] || (CATALOG.find((c) => c.key === baseKeyOf(key))?.name_fa || "وسیله");
@@ -517,6 +633,8 @@
     ctx.beginPath(); ctx.arc(w * .3, h * .62, 92, Math.PI, 0); ctx.stroke();
     ctx.strokeStyle = "#c8a87e";
     ctx.beginPath(); ctx.arc(w * .3, h * .62, 64, Math.PI, 0); ctx.stroke();
+    for (let ry = 0; ry < 4; ry++) for (let rx = 0; rx < 6; rx++)
+      diamond(ctx, 62 + rx * 78, 52 + ry * 84, 13, (rx + ry) % 2 ? "#c8a87e" : "#8fae94");
     ctx.fillStyle = "#8fae94"; ctx.beginPath(); ctx.arc(w * .72, h * .36, 44, 0, 7); ctx.fill();
     ctx.fillStyle = "#2b2b2e"; ctx.beginPath(); ctx.arc(w * .72, h * .36, 15, 0, 7); ctx.fill();
     ctx.strokeStyle = "#b7ab94"; ctx.lineWidth = 5;
@@ -725,12 +843,30 @@
       }
       case "rug_round": cyl(g, 1, 1, .035, M(0x2e7d74, .95), 0, .02, 0, 26); cyl(g, .65, .65, .04, M(0xe8dcc4, .95), 0, .025, 0, 26); break;
       case "bookshelf": {
-        box(g, 1.5, 2, .36, wood, 0, 1, 0);
-        const cols = [0xc96f4a, 0x54758b, 0x7d9b76, 0xd9a441, 0x8d7bb8, 0xb84a5e];
-        for (const y of [.35, .85, 1.35, 1.82]) {
-          box(g, 1.38, .05, .4, cream, 0, y, .02);
-          for (let i = 0; i < 7; i++) box(g, .13, .34, .24, M(cols[(i + y * 4 | 0) % 6], .85), -.58 + i * .19, y + .2, .05);
-        }
+        // tall library wall: frame, dividers and rows of colourful books
+        box(g, 1.5, 2.05, .05, M(0x8a5a3b, .85), 0, 1.02, -.16);
+        for (const x of [-.73, -.25, .25, .73]) box(g, .06, 2.05, .38, wood, x, 1.02, 0);
+        box(g, 1.52, .07, .4, wood, 0, 2.06, 0); box(g, 1.52, .09, .4, wood, 0, .05, 0);
+        const cols = [0xc96f4a, 0x54758b, 0x7d9b76, 0xd9a441, 0x8d7bb8, 0xb84a5e, 0x2e7d74, 0xe8d9b0, 0x33566b];
+        [.12, .6, 1.08, 1.56].forEach((y, row) => {
+          box(g, 1.44, .045, .38, wood, 0, y, 0);
+          for (const cx of [-.49, 0, .49]) {
+            if ((row + (cx > 0 ? 1 : 0)) % 3 === 2) {           // lying stack + vase
+              for (let i = 0; i < 3; i++)
+                box(g, .34, .055, .25, M(cols[(row * 3 + i) % 9], .85), cx - .04, y + .05 + i * .058, .02);
+              cyl(g, .05, .07, .2, M(0x7fb6c4, .55), cx + .16, y + .12, .02);
+              sph(g, .07, green, cx + .16, y + .28, .02);
+            } else {
+              let x = cx - .2;
+              for (let i = 0; i < 6 && x < cx + .18; i++) {
+                const bw = .045 + ((i * 7 + row * 3) % 3) * .018;
+                const bh = .3 + ((i * 5 + row) % 3) * .045;
+                box(g, bw, bh, .25, M(cols[(i + row * 2 + (cx > 0 ? 4 : 0)) % 9], .85), x + bw / 2, y + .025 + bh / 2, .02);
+                x += bw + .012;
+              }
+            }
+          }
+        });
         break;
       }
       case "floor_lamp": case "bedside": {
@@ -813,11 +949,11 @@
         break;
       }
       case "sink_cabinet": case "kitchen_cabinet": {
-        // matte handleless fronts, light stone worktop
-        box(g, 1.7, .88, .62, M(0xe8e2d4, .82), 0, .44, 0);
-        for (const x of [-.43, .43]) box(g, .8, .78, .025, M(0xded5c4, .85), x, .45, .315);
-        box(g, 1.7, .035, .03, dark, 0, .82, .32);               // shadow-gap line, no handles
-        box(g, 1.76, .06, .68, M(0xf4f0e6, .55), 0, .91, 0);
+        // matte black handleless fronts, pale stone worktop (U kitchen)
+        box(g, 1.7, .88, .62, M(0x232326, .62), 0, .44, 0);
+        for (const x of [-.43, .43]) box(g, .8, .78, .025, M(0x2e2e33, .6), x, .45, .315);
+        for (const x of [-.43, .43]) box(g, .55, .03, .03, metal, x, .78, .335);
+        box(g, 1.78, .07, .7, M(0xe9e6de, .38), 0, .915, 0);     // stone slab
         if (key === "sink_cabinet") {
           box(g, .8, .08, .45, M(0x3a3a3e, .45), 0, .93, 0);     // undermount dark sink
           cyl(g, .035, .035, .36, dark, 0, 1.13, -.2);           // matte-black faucet
@@ -885,9 +1021,36 @@
         break;
       }
       case "wardrobe": {
-        box(g, 1.5, 2.15, .62, wood, 0, 1.08, 0);
-        box(g, .04, 1.9, .04, dark, 0, 1.08, .33);
-        for (const x of [-.12, .12]) box(g, .05, .4, .05, metal, x, 1.1, .35);
+        // open wardrobe like the reference: rail of colourful clothes,
+        // shelf boxes above, shoe row below, one mirrored door ajar
+        box(g, 1.5, 2.15, .05, M(0x4a4238, .85), 0, 1.08, -.29);
+        for (const x of [-.73, .73]) box(g, .06, 2.15, .62, M(0x2e2a26, .7), x, 1.08, 0);
+        box(g, 1.52, .07, .64, M(0x2e2a26, .7), 0, 2.16, 0);
+        box(g, 1.44, .05, .56, wood, 0, 1.86, 0);                 // top shelf
+        for (const [x, c] of [[-.48, 0xd9cdb4], [0, 0x8fae94], [.48, 0xc9a0a8]])
+          box(g, .4, .24, .42, M(c, .9), x, 2.0, 0);              // storage boxes
+        const rail = cyl(g, .022, .022, 1.36, metal, 0, 1.78, .02); rail.rotation.z = Math.PI / 2;
+        const clothCols = [0x87b5c9, 0xf2f2f2, 0xd95f76, 0xe8862e, 0x7d9b76, 0xf2b134, 0x8d7bb8, 0xb84a5e, 0x33566b];
+        clothCols.forEach((c, i) => {
+          const x = -.58 + i * .145;
+          const hanger = cyl(g, .008, .008, .12, metal, x, 1.72, .02); hanger.castShadow = false;
+          const garment = box(g, .125, .78 + (i % 3) * .14, .07, M(c, .96), x, 1.24 - (i % 3) * .07, .02);
+          garment.rotation.z = (i % 2 ? 1 : -1) * .03;
+          box(g, .13, .16, .075, M(c, .96), x, 1.6, .02);        // shoulders
+        });
+        box(g, 1.44, .05, .56, wood, 0, .52, 0);                  // drawer shelf
+        for (const x of [-.36, .36]) {
+          box(g, .66, .4, .5, M(0x3a3630, .75), x, .28, .02);
+          sph(g, .032, metal, x, .3, .29);
+        }
+        const shoeCols = [0xc23b4e, 0x2e5f8a, 0xf2b134, 0x2e7d74, 0xe8e2d4];
+        shoeCols.forEach((c, i) => {
+          const shoe = sph(g, .085, M(c, .8), -.52 + i * .26, .58, .14);
+          shoe.scale.set(.75, .45, 1.5); shoe.castShadow = false;
+        });
+        const door = new T.Group(); door.position.set(.76, 0, .3); door.rotation.y = -.7; g.add(door);
+        box(door, .68, 2.05, .045, M(0x2e2a26, .65), .34, 1.06, 0);
+        box(door, .54, 1.7, .02, M(0xcfe9f2, .14), .34, 1.12, .035); // mirror
         break;
       }
       case "mirror": box(g, .72, 1.8, .07, wood, 0, .95, 0);
@@ -1105,6 +1268,259 @@
         sph(g, .09, M(0xa9743f, .9), .68, .08, .34).scale.y = .5;
         break;
       }
+
+      case "canopy_bed": {
+        // four-poster bed with sheer curtains + bedside lamps
+        box(g, 1.9, .3, 2.2, wood, 0, .26, 0);
+        box(g, 1.78, .26, 2.05, cream, 0, .54, .02);
+        box(g, 1.78, .13, 1.3, M(0x5a5e66, .96), 0, .66, .38);   // charcoal duvet
+        box(g, 1.78, .05, .5, M(0xd9cdb4, .97), 0, .7, .82);
+        box(g, 1.9, 1.0, .16, M(0x3a3a3e, .9), 0, .8, -1.08);
+        for (const x of [-.45, .45]) box(g, .62, .16, .42, M(0xffffff, .95), x, .74, -.78);
+        for (const x of [-.92, .92]) for (const z of [-1.08, 1.08]) {
+          box(g, .09, 2.25, .09, M(0x6e452a, .7), x, 1.12, z);
+          sph(g, .07, M(0x8a5a3b, .7), x, 2.3, z);
+        }
+        for (const z of [-1.08, 1.08]) box(g, 1.93, .09, .09, M(0x6e452a, .7), 0, 2.22, z);
+        for (const x of [-.92, .92]) box(g, .09, .09, 2.25, M(0x6e452a, .7), x, 2.22, 0);
+        const sheer = new T.MeshStandardMaterial({ color: 0xf4f6f8, transparent: true, opacity: .5, roughness: .95, side: T.DoubleSide });
+        for (const x of [-.92, .92]) for (let i = 0; i < 4; i++) {
+          const drape = box(g, .03, 1.75, .3, sheer, x, 1.3, -.85 + i * .55);
+          drape.castShadow = false; drape.rotation.y = (i % 2 ? 1 : -1) * .12;
+        }
+        for (const x of [-.7, .7]) {
+          const drape = box(g, .34, 1.6, .03, sheer, x, 1.38, 1.08);
+          drape.castShadow = false;
+        }
+        for (const s of [-1, 1]) {                                 // bedside tables + lamps
+          cyl(g, .27, .27, .05, wood, s * 1.32, .58, -.85);
+          cyl(g, .04, .05, .56, dark, s * 1.32, .28, -.85);
+          cyl(g, .05, .07, .3, metal, s * 1.32, .78, -.85);
+          const shade = cyl(g, .15, .2, .26,
+            new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .65, roughness: .8 }), s * 1.32, 1.02, -.85);
+          shade.castShadow = false;
+        }
+        break;
+      }
+      case "kitchen_island": {
+        // black island, stone top, inset sink, stools, pendant lamps
+        box(g, 2.4, .86, .85, M(0x232326, .62), 0, .44, 0);
+        box(g, 2.56, .07, 1.0, M(0xe9e6de, .38), 0, .915, 0);
+        for (const x of [-.8, 0, .8]) box(g, .68, .7, .025, M(0x2e2e33, .6), x, .44, .435);
+        box(g, .72, .05, .46, M(0xb9c2cb, .35), -.55, .94, 0);    // inset sink
+        box(g, .62, .04, .38, M(0x8f979e, .4), -.55, .945, 0);
+        cyl(g, .028, .028, .34, metal, -.55, 1.12, -.22);
+        const tap = cyl(g, .022, .022, .3, metal, -.55, 1.28, -.08); tap.rotation.x = Math.PI / 2;
+        cyl(g, .2, .14, .1, M(0xc96f4a, .7), .62, 1.0, .05);      // fruit bowl
+        for (const [x, z, c] of [[.54, .02, 0xe8862e], [.7, .1, 0xe23b3b], [.62, -.04, 0x7cb342]])
+          sph(g, .075, M(c, .6), x, 1.09, z);
+        for (const x of [-.75, 0, .75]) {                          // stools
+          cyl(g, .24, .24, .06, wood, x, .66, .78);
+          cyl(g, .035, .035, .64, dark, x, .33, .78);
+          cyl(g, .18, .2, .04, dark, x, .03, .78);
+        }
+        for (const x of [-.75, .75]) {                             // pendant lamps
+          cyl(g, .014, .014, .95, dark, x, 2.55, 0).castShadow = false;
+          const shade = cyl(g, .1, .24, .28,
+            new T.MeshStandardMaterial({ color: 0x2b2b2e, emissive: 0xffb84d, emissiveIntensity: .35, roughness: .6 }), x, 2.0, 0);
+          shade.castShadow = false;
+          sph(g, .055, new T.MeshStandardMaterial({ color: 0xfff2c4, emissive: 0xffd97a, emissiveIntensity: 1 }), x, 1.88, 0).castShadow = false;
+        }
+        break;
+      }
+      case "guitar": {
+        const bodyM = M(0xc98a4a, .6);
+        const lower = sph(g, .34, bodyM, 0, .42, 0); lower.scale.set(1, 1.15, .42);
+        const upper = sph(g, .26, bodyM, 0, .78, 0); upper.scale.set(1, 1.1, .42);
+        cyl(g, .11, .11, .03, M(0x3a2c1c, .8), 0, .72, .15).rotation.x = Math.PI / 2;
+        const neck = box(g, .09, .85, .05, M(0x6e452a, .7), .16, 1.32, .02); neck.rotation.z = -.22;
+        const head = box(g, .13, .24, .05, M(0x4a3423, .7), .26, 1.78, .02); head.rotation.z = -.22;
+        for (let i = 0; i < 3; i++) {
+          const str = box(g, .012, 1.15, .01, metal, -.03 + i * .03 + .08, 1.05, .16);
+          str.rotation.z = -.1; str.castShadow = false;
+        }
+        for (const x of [-.3, .3]) { const leg = cyl(g, .025, .025, .5, dark, x, .22, -.12); leg.rotation.z = x * 1.2; }
+        break;
+      }
+      case "football": {
+        cyl(g, .55, .6, .04, green, 0, .02, 0, 22);               // grass patch
+        const ball = sph(g, .27, M(0xffffff, .55), -.1, .3, .05);
+        for (let i = 0; i < 9; i++) {
+          const a = i * 2.4, y = .18 + (i % 3) * .13;
+          const patch = sph(g, .075, dark, -.1 + Math.sin(a) * .23, y, .05 + Math.cos(a) * .23);
+          patch.scale.set(1, .7, 1); patch.castShadow = false;
+        }
+        for (const x of [.32, .62]) cyl(g, .09, .12, .28, M(0xe8734a, .8), x, .14, -.25); // cones
+        break;
+      }
+      case "easel": {
+        for (const x of [-.42, .42]) { const leg = box(g, .06, 1.7, .06, wood, x, .85, 0); leg.rotation.z = x * .22; }
+        const back = box(g, .06, 1.6, .06, wood, 0, .8, -.34); back.rotation.x = .34;
+        box(g, .95, .06, .08, wood, 0, .62, .06);
+        box(g, .86, 1.05, .04, cream, 0, 1.18, .03);
+        plane(g, .76, .94, texMat(paintingTexture(), .85), 0, 1.18, .06);
+        const pal = cyl(g, .2, .2, .025, M(0xd9b98a, .85), .52, .72, .18); pal.rotation.z = .25;
+        [0xe23b3b, 0xf2b134, 0x2e7d74, 0x2e5f8a].forEach((c, i) =>
+          sph(g, .04, M(c, .6), .44 + (i % 2) * .15, .76, .12 + Math.floor(i / 2) * .13).castShadow = false);
+        for (let i = 0; i < 3; i++) cyl(g, .045, .05, .13, M([0xe23b3b, 0xf2b134, 0x2e7d74][i], .6), -.5 + i * .16, .07, .3);
+        break;
+      }
+      case "camera_item": {
+        for (let i = 0; i < 3; i++) {
+          const a = i * Math.PI * 2 / 3;
+          const leg = cyl(g, .028, .028, 1.15, dark, Math.sin(a) * .3, .55, Math.cos(a) * .3);
+          leg.rotation.set(Math.cos(a) * .42, 0, -Math.sin(a) * .42);
+        }
+        box(g, .62, .42, .4, dark, 0, 1.32, 0);
+        const lens = cyl(g, .15, .17, .34, M(0x1c2126, .35), 0, 1.32, .34); lens.rotation.x = Math.PI / 2;
+        const glass = cyl(g, .11, .11, .03, M(0x7fc4d8, .15), 0, 1.32, .52); glass.rotation.x = Math.PI / 2;
+        box(g, .2, .12, .1, M(0x3a3f4a, .5), 0, 1.62, 0);         // flash / mic
+        sph(g, .035, M(0xe23b3b, .4), .24, 1.48, .21).castShadow = false;
+        box(g, .3, .2, .02, M(0x87b5c9, .3), -.42, 1.36, -.1).rotation.y = .5; // flip screen
+        break;
+      }
+      case "dog_bed": {
+        cyl(g, .56, .62, .18, M(0x2e7d74, .95), 0, .1, 0, 22);
+        cyl(g, .45, .45, .1, M(0xd9efe9, .95), 0, .18, 0, 22);
+        const dog = M(0xb98a5e, .9), dogCream = M(0xf3e3c8, .9);
+        const body = sph(g, .32, dog, -.06, .36, 0); body.scale.set(1.25, .75, .95);
+        sph(g, .21, dog, .34, .54, .04);
+        sph(g, .12, dogCream, .5, .46, .04).scale.set(1.1, .7, .8); // muzzle
+        sph(g, .04, dark, .6, .5, .04).castShadow = false;
+        for (const dz of [-.14, .14]) {
+          const ear = sph(g, .1, M(0x8a6238, .95), .28, .62, .04 + dz);
+          ear.scale.set(.7, 1.25, .45); ear.rotation.x = dz * 2;
+        }
+        for (const dz of [-.08, .08]) sph(g, .03, dark, .5, .6, .04 + dz).castShadow = false;
+        const tail = cyl(g, .04, .025, .42, dog, -.48, .48, -.1); tail.rotation.z = -.8;
+        for (const dz of [-.18, .18]) sph(g, .1, dogCream, .3, .24, dz).scale.set(1.4, .5, .7);
+        cyl(g, .14, .11, .08, M(0xc23b4e, .7), .72, .04, .36);
+        sph(g, .1, M(0xa9743f, .9), .72, .09, .36).scale.y = .5;
+        break;
+      }
+      case "rabbit": {
+        box(g, .95, .7, .7, wood, -.25, .36, -.1);                 // hutch
+        const roof = box(g, 1.05, .07, .82, M(0xb84a3a, .85), -.25, .76, -.1); roof.rotation.z = .1;
+        box(g, .5, .45, .04, M(0x3a2c1c, .9), -.25, .34, .27);
+        const bun = M(0xe8e2d8, .95), pink = M(0xf2b8c6, .9);
+        const body = sph(g, .26, bun, .42, .3, .18); body.scale.set(1.15, .9, .95);
+        sph(g, .18, bun, .66, .52, .2);
+        for (const dz of [-.08, .08]) {
+          const ear = sph(g, .07, bun, .62, .86, .2 + dz);
+          ear.scale.set(.55, 2.1, .4); ear.rotation.z = dz * 1.4;
+          const inner = sph(g, .04, pink, .65, .86, .2 + dz);
+          inner.scale.set(.4, 1.8, .3); inner.castShadow = false;
+        }
+        for (const dz of [-.07, .07]) sph(g, .026, dark, .8, .56, .2 + dz).castShadow = false;
+        sph(g, .032, pink, .83, .49, .2).castShadow = false;
+        sph(g, .09, bun, .16, .36, .18);                           // fluffy tail
+        const carrot = new T.Mesh(new T.ConeGeometry(.07, .3, 12), M(0xe8862e, .7));
+        carrot.position.set(.78, .1, .48); carrot.rotation.z = 1.9; carrot.castShadow = true; g.add(carrot);
+        sph(g, .07, green, .66, .16, .48);
+        break;
+      }
+      case "seed_lettuce": case "seed_tomato": case "seed_carrot":
+      case "seed_strawberry": case "seed_sunflower": case "seed_peas": {
+        const conf = {
+          seed_lettuce: [0x7cb342, 0x95d5b2], seed_tomato: [0xe23b3b, 0xe8734a],
+          seed_carrot: [0xe8862e, 0xf2b134], seed_strawberry: [0xd95f76, 0xe23b3b],
+          seed_sunflower: [0xf2b134, 0x8a5a3b], seed_peas: [0x4c9455, 0x7cb342],
+        }[key];
+        const packet = box(g, .52, .72, .1, M(conf[0], .85), -.18, .5, 0); packet.rotation.z = -.08;
+        box(g, .4, .42, .03, cream, -.18, .46, .06);
+        sph(g, .13, M(conf[1], .7), -.18, .46, .1);
+        box(g, .52, .1, .11, M(0xffffff, .9), -.18, .88, 0);
+        cyl(g, .3, .23, .36, M(0xb56545, .9), .42, .18, .05);     // pot with sprout
+        cyl(g, .27, .27, .05, M(0x4a3423, .98), .42, .37, .05);
+        cyl(g, .025, .035, .34, green, .42, .55, .05);
+        for (const s of [-1, 1]) {
+          const leaf = sph(g, .13, green, .42 + s * .13, .72, .05);
+          leaf.scale.set(1.3, .45, .8); leaf.rotation.z = s * .5;
+        }
+        sph(g, .07, M(conf[1], .65), .42, .82, .05);
+        break;
+      }
+      case "garden_tools": {
+        box(g, .95, .42, .55, wood, 0, .21, 0);
+        box(g, 1.0, .07, .6, M(0x8a5a3b, .85), 0, .45, 0);
+        for (const [x, c] of [[-.28, 0xc23b4e], [0, 0x2e7d74], [.28, 0xf2b134]]) {
+          const handle = cyl(g, .03, .03, .85, M(0xd9b98a, .8), x, .85, 0);
+          handle.rotation.z = x * .7;
+          box(g, .16, .22, .03, M(c, .55), x * 1.5, 1.32, 0);
+        }
+        cyl(g, .16, .13, .24, M(0x87b5c9, .6), .62, .12, .2);
+        break;
+      }
+      case "watering_can": {
+        cyl(g, .34, .38, .52, M(0x2e9db8, .55), 0, .3, 0, 20);
+        cyl(g, .16, .16, .08, M(0x1d7d94, .55), 0, .59, 0);
+        const spout = cyl(g, .045, .07, .72, M(0x2e9db8, .55), .48, .42, 0); spout.rotation.z = -1.0;
+        const rose = cyl(g, .13, .09, .12, M(0xf2b134, .6), .78, .62, 0); rose.rotation.z = -1.0;
+        const handle = new T.Mesh(new T.TorusGeometry(.3, .04, 10, 22, Math.PI), M(0x1d7d94, .55));
+        handle.position.set(-.1, .56, 0); handle.rotation.z = .5; handle.castShadow = true; g.add(handle);
+        for (let i = 0; i < 6; i++)
+          sph(g, .035, M(0x9fd4e8, .25), .86 + (i % 3) * .09, .42 - Math.floor(i / 3) * .16, -.06 + (i % 2) * .12).castShadow = false;
+        break;
+      }
+      case "wheelbarrow": {
+        const tray = box(g, 1.25, .34, .72, M(0x3e7d4e, .6), 0, .58, 0); tray.rotation.z = -.06;
+        box(g, 1.1, .12, .58, M(0x4a3423, .98), -.02, .78, 0);    // soil
+        for (const [x, z] of [[-.3, .1], [.05, -.12], [.34, .08]]) sph(g, .14, green, x, .9, z);
+        const wheel = cyl(g, .21, .21, .09, dark, .68, .21, 0); wheel.rotation.x = Math.PI / 2;
+        cyl(g, .08, .08, .11, metal, .68, .21, 0).rotation.x = Math.PI / 2;
+        for (const s of [-1, 1]) {
+          const handle = cyl(g, .028, .028, .85, wood, -.72, .48, s * .26);
+          handle.rotation.z = Math.PI / 2 - .18;
+          box(g, .06, .42, .06, dark, -.42, .21, s * .26);
+        }
+        break;
+      }
+      case "water_tank": {
+        cyl(g, .78, .82, 1.5, M(0x2e6b4f, .6), 0, .78, 0, 24);
+        cyl(g, .8, .8, .14, cream, 0, 1.58, 0, 24);
+        for (const y of [.4, .85, 1.3]) {
+          const band = new T.Mesh(new T.TorusGeometry(.8, .035, 8, 28), metal);
+          band.position.y = y; band.rotation.x = Math.PI / 2; g.add(band);
+        }
+        cyl(g, .05, .05, .3, metal, .55, .22, .55);
+        sph(g, .07, M(0xc23b4e, .6), .55, .4, .55);
+        cyl(g, .2, .16, .3, M(0x87b5c9, .6), .78, .15, .78);
+        break;
+      }
+      case "garden_shed": {
+        box(g, 1.9, 1.7, 1.4, M(0xa83a34, .85), 0, .85, 0);
+        for (const s of [-1, 1]) {
+          const roof = box(g, 2.15, .08, .95, M(0x3c4652, .7), 0, 1.98, s * .38);
+          roof.rotation.x = s * -.55;
+        }
+        box(g, .72, 1.3, .05, M(0xf2d492, .85), -.35, .68, .72);
+        box(g, .5, .42, .05, M(0xbfe3f2, .3), .5, 1.25, .72);
+        for (const [x, c] of [[.78, 0xd9b98a], [1.12, 0xc9a06a]]) {
+          const sack = sph(g, .26, M(c, .98), x, .24, .55); sack.scale.y = .95;
+          sph(g, .17, M(0xe8862e, .8), x, .46, .55).scale.y = .5;
+        }
+        box(g, .55, .38, .45, wood, -.95, .2, .55);
+        for (let i = 0; i < 4; i++) sph(g, .09, M([0xe23b3b, 0xf2b134, 0xe8862e, 0x7cb342][i], .65), -1.08 + (i % 2) * .24, .44, .46 + Math.floor(i / 2) * .2);
+        break;
+      }
+      case "market_stall": {
+        box(g, 2.2, .85, 1.0, wood, 0, .43, 0);
+        box(g, 2.3, .07, 1.1, M(0xc23b4e, .85), 0, .9, 0);
+        for (const x of [-1.05, 1.05]) for (const z of [-.48, .48])
+          cyl(g, .04, .04, 2.2, M(0x5b4632, .8), x, 1.1, z);
+        for (let i = 0; i < 7; i++) {                              // striped awning
+          const stripe = box(g, .36, .05, 1.5, M(i % 2 ? 0x2b2b2e : 0xf7f3e8, .9), -1.08 + i * .36, 2.28, 0);
+          stripe.rotation.x = .22;
+        }
+        const fruit = [0xe8734a, 0xf2b84b, 0xc22e35, 0x7ab648, 0xc86dd7, 0xf7e3a8];
+        for (let c = 0; c < 4; c++) {
+          box(g, .46, .16, .6, M(0xa9743f, .9), -.82 + c * .55, 1.0, .12);
+          for (let i = 0; i < 4; i++)
+            sph(g, .085, M(fruit[(c + i) % 6], .6), -.92 + c * .55 + (i % 2) * .2, 1.13, .0 + Math.floor(i / 2) * .24);
+        }
+        for (const x of [-.7, .7]) cyl(g, .14, .11, .34, M(0xd9b98a, .95), x, .17, .72);
+        break;
+      }
       default: { // sofa_corner, kitchen_set, tv stand etc. from the account catalog
         box(g, 1.6, .75, .8, cloth, 0, .42, 0);
         box(g, 1.6, .5, .16, cloth, 0, .95, -.34);
@@ -1234,6 +1650,9 @@
         C(.09, .07, .14, M(0xb56545, .85), .45, 2.08, 0);                   // plant on top
         S(.15, green, .45, 2.3, 0); S(.11, green, .58, 2.2, .06);
         C(.07, .1, .24, M(0x7fb6c4, .5), -.45, 2.13, 0);                     // vase on top
+        S(.14, M(0x87b5c9, .6), .05, 2.28, 0);                               // globe
+        S(.09, M(0x7cb342, .8), .0, 2.32, .1).scale.set(1, .7, .5);
+        C(.03, .05, .14, wood, .05, 2.1, 0);
         break;
       }
       case "floor_lamp": case "bedside": {
@@ -1388,10 +1807,10 @@
       }
       case "sink_cabinet": case "kitchen_cabinet": {
         for (const x of [-.43, .43]) {                                      // door frames
-          B(.72, .62, .025, M(0x6f8f6a, .75), x, .46, .315);
-          B(.58, .48, .02, M(0x87a982, .8), x, .46, .325);
+          B(.72, .62, .025, M(0x34343a, .6), x, .46, .315);
+          B(.58, .48, .02, M(0x3d3d44, .58), x, .46, .325);
         }
-        B(1.6, .12, .03, M(0x5f7f5c, .8), 0, .08, .315);                    // plinth
+        B(1.6, .12, .03, M(0x17171a, .7), 0, .08, .315);                    // plinth
         if (key === "sink_cabinet") {
           for (let i = 0; i < 3; i++) {                                     // dish rack plates
             const plate = C(.11, .11, .018, cream, .52 + i * .09, 1.04, -.05);
@@ -1464,15 +1883,11 @@
         break;
       }
       case "wardrobe": {
-        for (const x of [-.38, .38]) {
-          B(.66, 1.7, .025, M(0x9a6a44, .8), x, 1.22, .315);
-          B(.52, 1.54, .02, M(0xa9743f, .85), x, 1.22, .325);
-        }
-        plane(g, .44, 1.3, M(0xcfe9f2, .14), .38, 1.28, .34);               // mirror door
-        B(1.34, .34, .03, M(0x6e452a, .85), 0, .2, .315);                   // drawer
-        for (const x of [-.3, .3]) S(.032, metal, x, .2, .34);
-        B(.5, .3, .44, M(0x2e7d74, .9), -.4, 2.32, 0);                      // storage boxes on top
-        B(.42, .24, .4, M(0xd95f76, .9), .35, 2.29, 0);
+        // folded clothes stack + handbag beside the hanging rail
+        for (let i = 0; i < 3; i++) B(.34, .07, .3, M([0xe8d9b0, 0x87b5c9, 0xd95f76][i], .98), -.5, .6 + i * .075, -.12);
+        B(.26, .3, .12, M(0xb84a5e, .8), .55, .72, -.1);
+        const strap = new T.Mesh(new T.TorusGeometry(.11, .018, 8, 18, Math.PI), M(0x6e452a, .8));
+        strap.position.set(.55, .87, -.1); g.add(strap);
         break;
       }
       case "mirror": {
@@ -1677,6 +2092,33 @@
           S(.07, green, x, 2.12, .06);
           if (i % 2) S(.045, M(0xd95f76, .75), x, 2.2, .1);
         }
+        break;
+      }
+      case "canopy_bed": {
+        B(.34, .05, .26, M(0xb84a5e, .85), .25, .79, .1);                    // book
+        for (const s of [-1, 1]) C(.3, .3, .012, new T.MeshBasicMaterial({ color: 0xffd97a, transparent: true, opacity: .2 }), s * 1.32, .015, -.85, 22);
+        const rug = C(.85, .85, .025, M(0x7cb342, .98), 0, .015, 1.55, 26);  // green round rug
+        C(.6, .6, .028, M(0x95c96a, .98), 0, .017, 1.55, 26);
+        break;
+      }
+      case "kitchen_island": {
+        for (const x of [-.15, .18]) C(.13, .1, .025, cream, x, .97, -.18);  // plates
+        B(.4, .04, .3, M(0xd9b98a, .85), .95, .97, -.2);                     // chopping board
+        S(.07, M(0xe23b3b, .6), .9, 1.03, -.2); S(.06, M(0x7cb342, .6), 1.02, 1.02, -.14);
+        B(.3, .22, .03, M(0x2e5f8a, .85), -1.0, 1.06, .18).rotation.x = -.4; // cookbook
+        break;
+      }
+      case "guitar": case "easel": case "camera_item": {
+        C(.5, .5, .012, new T.MeshBasicMaterial({ color: 0xffd97a, transparent: true, opacity: .16 }), 0, .012, .1, 24);
+        break;
+      }
+      case "dog_bed": case "rabbit": {
+        for (const [x, z, c] of [[-.6, .45, 0xd95f76], [.65, -.4, 0xf2b134], [.1, .62, 0xffffff]])
+          S(.055, M(c, .75), x, .06, z);
+        break;
+      }
+      case "garden_shed": case "market_stall": case "water_tank": case "wheelbarrow": {
+        for (let i = 0; i < 5; i++) S(.06, M([0xd95f76, 0xf2b134, 0xffffff][i % 3], .75), -1 + i * .5, .07, .95);
         break;
       }
       default: break;
@@ -2058,8 +2500,8 @@
         place("plant_big", -.6, 4.9), place("plant", 4.7, -.6), place("painting", 2.6, -.75),
         place("bookshelf", 7.3, 1.5, -90), place("dining_table", 5.9, 4.3),
         place("fridge", -7.3, -5.2), place("stove", -5.6, -5.4), place("sink_cabinet", -3.7, -5.5),
-        place("kitchen_cabinet", -7.5, -3.2, 90), place("washing_machine", -2.4, -5.4),
-        place("double_bed", -5.6, 3.4), place("wardrobe", -7.4, .6, 90), place("desk", -3.2, 5.2, 180),
+        place("kitchen_cabinet", -7.5, -3.2, 90), place("washing_machine", -2.4, -5.4), place("kitchen_island", -4.7, -2.35),
+        place("canopy_bed", -5.6, 3.4), place("wardrobe", -7.4, .6, 90), place("desk", -3.2, 5.2, 180),
         place("bedside", -4.2, 2.2), place("mirror", -2.2, .4, -90), place("rug_round", -5.4, 1.2),
         place("bathtub", 6.8, -5.3), place("shower", 5.9, -3.4), place("toilet", 7.4, -3.3), place("washbasin", 6.6, -2.9, 180),
         place("heater", -1.05, -4.95), place("ac", 4.5, -.8), place("curtain", -4.5, -5.75),
@@ -2137,7 +2579,7 @@
     let wallsUp = false;
     let speed = 1;                     // 0 pause, 1 play, 3 fast
     let panel = initial === "furnitureStore" && !isVenue && !visit ? "shop" : null; // shop | inventory | null
-    let shopCat = "living";
+    let shopCat = "bedroom";
     let selected = null;               // {type:'wall'|'item', id}
     let pendingKey = null;             // item being placed
     let apiItems = [], apiBalance = null;
@@ -2167,7 +2609,7 @@
       setPanel("shop");
     });
     const invBtn = btn("🎒 وسایل من", () => setPanel(panel === "inventory" ? null : "inventory"));
-    const wallBtn = btn("🧱 دیوارها: کوتاه", () => { wallsUp = !wallsUp; wallBtn.textContent = wallsUp ? "🧱 دیوارها: بلند" : "🧱 دیوارها: کوتاه"; });
+    const wallBtn = btn("🧱 دیوارها: کوتاه", () => { wallsUp = !wallsUp; iconBtn(wallBtn, "🧱", wallsUp ? "دیوار بلند" : "دیوار کوتاه"); });
     const speedBtn = btn("▶️ سرعت: عادی", () => setSpeed(speed === 1 ? 3 : speed === 3 ? 0 : 1));
     speedBtn.title = "سرعت بازی: عادی، تند، توقف";
     root.dataset.speed = "1";
@@ -2175,7 +2617,46 @@
     const friendsBtn = btn("👥 دوستان", () => openFriends());
     const classesBtn = btn("🎓 کلاس‌ها", () => openClasses());
     if (isVenue || visit) { buildBtn.hidden = true; shopBtn.hidden = true; invBtn.hidden = true; }
-    top.append(title, clockEl, walletEl, camBtn, buildBtn, shopBtn, invBtn, friendsBtn, classesBtn, wallBtn, speedBtn, exitBtn);
+    /* Delicate Sims-like UI: tiny icon buttons with a micro label under
+       the glyph, shown only in the mode that needs them. Top bar keeps
+       just title / clock / credits / age / speed. */
+    const iconBtn = (b, icon, label, cls = "") => {
+      b.className = "simsBtn simsIconBtn " + cls;
+      b.innerHTML = "";
+      const i = el("span", "simsIconGlyph", icon), t = el("span", "simsIconLabel", label);
+      b.append(i, t); b.title = label; b.setAttribute("aria-label", label);
+      b.dataset.icon = icon; b.dataset.label = label;
+      return b;
+    };
+    const ageBadge = el("span", "simsAgeBadge", "⭐");
+    const avatarBadge = el("div", "simsAvatarBadge");
+    avatarBadge.innerHTML = "<b></b><small></small>";
+    iconBtn(speedBtn, "▶️", "سرعت", "simsTopIcon");
+    iconBtn(camBtn, "📷", "دوربین");
+    iconBtn(wallBtn, "🧱", "دیوارها");
+    iconBtn(classesBtn, "🎓", "کلاس‌ها");
+    iconBtn(invBtn, "🎒", "وسایل من");
+    iconBtn(buildBtn, "🪑", "ساختن", "simsDockBuild");
+    iconBtn(shopBtn, "🛒", "فروشگاه", "simsDockShop");
+    iconBtn(friendsBtn, "✉️", "دوستان", "simsDockMail");
+    iconBtn(exitBtn, isVenue || visit ? "🏠" : "🏙️", visit ? "خانهٔ من" : isVenue ? "شهر" : "شهر", "simsDockCity");
+    const familyBtn = btn("", () => openFamilyBuilder());
+    iconBtn(familyBtn, "👨‍👩‍👧", "خانواده");
+    const gardenBtn = btn("", () => focusGarden());
+    iconBtn(gardenBtn, "🌱", "باغچه");
+    const moreBtn = btn("", () => {
+      moreMenu.hidden = !moreMenu.hidden;
+      root.dataset.more = moreMenu.hidden ? "" : "1";
+    });
+    iconBtn(moreBtn, "•••", "بیشتر", "simsDockMore");
+    const dock = el("nav", "simsDock");
+    dock.setAttribute("aria-label", "دکمه‌های اصلی");
+    dock.append(buildBtn, exitBtn, friendsBtn, shopBtn, moreBtn);
+    const moreMenu = el("div", "simsMoreMenu"); moreMenu.hidden = true;
+    moreMenu.append(camBtn, wallBtn, classesBtn, invBtn, familyBtn, gardenBtn);
+    if (isVenue || visit) { gardenBtn.hidden = true; familyBtn.hidden = true; }
+    top.append(title, clockEl, walletEl, ageBadge, speedBtn);
+    root.dataset.ui = "delicate"; root.dataset.mode = "life";
     const panelEl = el("aside", "simsPanel"); panelEl.hidden = true;
     const buildBar = el("div", "simsBuildBar"); buildBar.hidden = true;
     const actionBtn = btn("", () => doContextAction(), "simsAction"); actionBtn.hidden = true;
@@ -2189,21 +2670,35 @@
     const zoomResetBtn = btn("⌂", () => resetView(), "simsZoomBtn");
     zoomResetBtn.title = "نمای کامل خانه"; zoomResetBtn.setAttribute("aria-label", "نمای کامل خانه");
     zoomBar.append(zoomInBtn, zoomOutBtn, zoomResetBtn);
-    root.append(canvas, labels, top, needsEl, panelEl, buildBar, actionBtn, toastEl, stick, zoomBar);
+    const actionMenuEl = el("div", "simsActionMenu"); actionMenuEl.hidden = true;
+    const seedBarEl = el("div", "simsSeedBar"); seedBarEl.hidden = true;
+    root.append(canvas, labels, top, needsEl, panelEl, buildBar, actionBtn, toastEl, stick, zoomBar, dock, moreMenu, actionMenuEl, seedBarEl);
     host.append(root); // inside the dialog top layer so it truly covers the screen
     document.body.classList.add("simsOpen");
 
-    let toastTimer = 0;
     const toast = (msg) => {
-      toastEl.textContent = msg; toastEl.hidden = false;
-      clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastEl.hidden = true; }, 2600);
-      ctl.toast?.(msg);
+      const text = String(msg || "");
+      const m = text.match(/^(\p{Extended_Pictographic}(?:\uFE0F)?)\s*/u);
+      notifySims({
+        icon: m ? m[1] : "✨",
+        title: m ? text.slice(m[0].length) : text,
+        tone: toneForToast(text),
+      });
+      root.dataset.toast = text;
     };
     const refreshWallet = () => {
       walletEl.textContent = "🪙 " + fa(wallet.get()) + " کردیت محلی" +
         (apiBalance !== null ? " · حساب: " + fa(apiBalance) + " کردیت" : "");
     };
-    const offWallet = wallet.onChange(refreshWallet);
+    let lastBalance = wallet.get();
+    const offWallet = wallet.onChange((balance) => {
+      refreshWallet();
+      if (balance > lastBalance) {
+        notifySims({ icon: "🪙", title: "+" + fa(balance - lastBalance) + " کردیت محلی گرفتی",
+          text: "موجودی: " + fa(balance) + " کردیت", tone: "credit" });
+      }
+      lastBalance = balance;
+    });
     refreshWallet();
 
     /* ----- three setup ----- */
@@ -2508,6 +3003,17 @@
           for (const x of [-4.5, -3, 3, 4.5]) { const ch = model("dining_chair"); ch.position.set(x, 0, 2.8); ch.rotation.y = Math.PI; worldGroup.add(ch); }
           const plant = model("plant_big"); plant.position.set(7.8, 0, 4.6); worldGroup.add(plant);
         } else if (venueKey === "market") {
+          const stall = model("market_stall"); stall.position.set(0, 0, 4.4); stall.rotation.y = Math.PI;
+          stall.scale.setScalar(1.25); worldGroup.add(stall);
+          for (const x of [-5.5, 5.5]) {                                 // picnic tables
+            box(worldGroup, 2.0, .08, .9, cream, x, .76, 4.6);
+            for (const dz of [-.72, .72]) box(worldGroup, 2.0, .07, .34, wood, x, .46, 4.6 + dz);
+            for (const dx of [-.85, .85]) box(worldGroup, .08, .76, .8, wood, x + dx, .38, 4.6);
+          }
+          for (const x of [-3.4, 3.4]) {                                 // string-light poles
+            cyl(worldGroup, .035, .045, 2.6, M(0x5b4632, .8), x, 1.3, 3.2);
+            noCast(sph(worldGroup, .07, new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .9 }), x, 2.62, 3.2));
+          }
           const fruit = [0xe8734a, 0xf2b84b, 0xc22e35, 0x7ab648, 0xc86dd7, 0xf7e3a8];
           for (const x of [-6, -3.6, 3.6, 6]) for (const z of [-2.2, .6, 3.2]) {
             box(worldGroup, 1.9, .75, 1.1, wood, x, .38, z);
@@ -2623,9 +3129,9 @@
         tileTex.wrapS = tileTex.wrapT = T.RepeatWrapping; tileTex.repeat.set(6, 1); tileTex.needsUpdate = true;
         plane(worldGroup, 6.3, .95, texMat(tileTex, .65), -4.75, 1.42, -5.89);
         for (const x of [-7.05, -3.15]) {                               // matte handleless wall cabinets
-          box(worldGroup, 1.55, .95, .38, M(0xe8e2d4, .82), x, 2.28, -5.72);
+          box(worldGroup, 1.55, .95, .38, M(0x232326, .62), x, 2.28, -5.72);
           for (const dx of [-.39, .39])
-            noCast(box(worldGroup, .72, .86, .025, M(0xded5c4, .85), x + dx, 2.28, -5.52));
+            noCast(box(worldGroup, .72, .86, .025, M(0x2e2e33, .6), x + dx, 2.28, -5.52));
           noCast(box(worldGroup, 1.45, .035, .05,
             new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .9, roughness: .5 }), x, 1.79, -5.58));
         }
@@ -2640,16 +3146,8 @@
           noCast(box(worldGroup, .045, .22, .03, DARK(), x, 1.72, -5.8));
         }
         noCast(box(worldGroup, 3.6, .025, 1.05, M(0xe9e2d2, .97), -4.7, .02, -3.55)); // plain runner
-        // slim kitchen island with stone top and two stools
-        box(worldGroup, 2.3, .86, .8, M(0xe8e2d4, .82), -4.7, .44, -2.35);
-        box(worldGroup, 2.5, .06, .95, M(0xf4f0e6, .55), -4.7, .9, -2.35);
-        noCast(box(worldGroup, 2.3, .03, .03, DARK(), -4.7, .78, -1.94));
-        for (const x of [-5.35, -4.05]) {
-          cyl(worldGroup, .24, .24, .06, WOOD(), x, .64, -1.55);
-          cyl(worldGroup, .035, .035, .62, DARK(), x, .32, -1.55);
-        }
-        noCast(cyl(worldGroup, .11, .09, .16, M(0xe3dccb, .85), -4.7, 1.0, -2.35));
-        noCast(sph(worldGroup, .16, GREEN(), -4.7, 1.2, -2.35));
+        // kitchen island is a real placeable model (kitchen_island);
+        // wall cabinets go matte black to match the U-shaped kitchen
         cyl(worldGroup, .2, .17, .52, M(0x9b968c, .8), -1.95, .27, -5.45); // bin
         noCast(cyl(worldGroup, .21, .21, .05, M(0x2b2b2e, .7), -1.95, .55, -5.45));
       }
@@ -2953,12 +3451,19 @@
         (age !== null && Number.isFinite(age) ? " · " + fa(Math.floor(age)) + " ساله" : "");
       root.dataset.playerAge = age === null ? "" : String(Math.floor(age));
       root.dataset.playerName = creator.name;
+      ageBadge.textContent = age !== null && Number.isFinite(age) ? "⭐ سن " + fa(Math.floor(age)) : "⭐";
+      avatarBadge.querySelector("b").textContent = (creator.name || "من").slice(0, 1);
+      avatarBadge.querySelector("small").textContent = creator.name || "";
+      avatarBadge.title = creator.name || "";
     };
     renderPlayerLabel();
     const onAgeEvent = () => {
       playerAge = ageInfo();
       avatar.scale.setScalar(playerScale());
       renderPlayerLabel();
+      if (playerAge.age !== null) notifySims({ icon: "🎂",
+        title: "تولدت مبارک! حالا " + fa(Math.floor(playerAge.age)) + " ساله‌ای",
+        text: "بزرگ‌تر شدی؛ بذرها و کارهای تازه‌ای باز می‌شود ⭐", tone: "party" });
     };
     window.addEventListener("ema-junior-age", onAgeEvent);
     const myBubble = myTag.querySelector("em");
@@ -2966,13 +3471,16 @@
     const sayMine = (text) => { myBubble.textContent = text; myBubble.hidden = false; myBubbleUntil = performance.now() + 2400; };
 
     /* ----- needs / clock ----- */
-    const NEEDS = [["hunger", "🍎 گرسنگی"], ["energy", "⚡ انرژی"], ["hygiene", "🚿 بهداشت"], ["social", "💬 اجتماعی"], ["fun", "🎮 سرگرمی"]];
+    const NEEDS = [["hunger", "🍎", "گرسنگی"], ["energy", "💤", "انرژی"], ["hygiene", "🚿", "بهداشت"], ["social", "💬", "اجتماعی"], ["fun", "🎮", "سرگرمی"]];
     const needRows = {};
-    for (const [key, label] of NEEDS) {
+    needsEl.append(avatarBadge);
+    for (const [key, icon, label] of NEEDS) {
       const row = el("button", "simsNeed simsNeedBtn");
-      row.type = "button"; row.title = "بزن تا انجامش بده";
+      row.type = "button"; row.title = label + "؛ بزن تا انجامش بده";
+      row.setAttribute("aria-label", label);
+      row.dataset.need = key;
       row.onclick = () => needAction(key);
-      row.append(el("span", "", label));
+      row.append(el("span", "simsNeedIcon", icon));
       const track = el("i", "simsNeedTrack"); const fill = el("b", ""); track.append(fill); row.append(track);
       needsEl.append(row); needRows[key] = fill;
     }
@@ -2980,8 +3488,15 @@
       const vals = NEEDS.map(([k]) => home.needs[k]);
       return vals.reduce((a, b) => a + b, 0) / vals.length;
     }
+    const needWarnedAt = {};
     function renderNeeds() {
-      for (const [k] of NEEDS) {
+      for (const [k, icon, label] of NEEDS) {
+        if (home.needs[k] < 25 && Date.now() - (needWarnedAt[k] || 0) > 60000 && !buildMode) {
+          needWarnedAt[k] = Date.now();
+          notifySims({ icon, title: label + " کم شده!", text: "روی دکمهٔ سبز " + label + " بزن تا انجامش بدهی", tone: "warn" });
+        }
+      }
+      for (const [k] of NEEDS) { // green need squares
         const v = Math.max(0, Math.min(100, home.needs[k]));
         needRows[k].style.width = v + "%";
         needRows[k].dataset.level = v < 25 ? "low" : v < 50 ? "mid" : "high";
@@ -3109,10 +3624,10 @@
         sayMine("سیر شدم! 😋"); renderNeeds(); save();
       });
     }
-    function lifeAction(placement) {
+    function lifeAction(placement, chosen = null) {
       const key = baseKeyOf(placement.key);
-      const act = ACTIONS[key]?.[0];
-      if (!act) { toast("این وسیله کنشی ندارد؛ برای خرید و تعویض، از بالای صفحه فروشگاه را بزن 🛍️"); return; }
+      const act = chosen?.kind || ACTIONS[key]?.[0] || "fun";
+      if (chosen?.say) sayMine(chosen.say);
       if (act === "eat") { openFoodMenu(); return; }
       const x = placement.x * HS, z = placement.z * HS + 1.05;
       if (act === "hygiene") {
@@ -3133,12 +3648,323 @@
       } else if (act === "energy") {
         sayMine("استراحت می‌کنم 🛋️");
         startActivity("sit", placement.x * HS, placement.z * HS + .15, 0, 4200, null, () => doAction("energy"));
-      } else if (key === "piano") {
-        sayMine("پیانو می‌زنم 🎹");
-        startActivity("piano", x, z, Math.PI, 5200, null, () => doAction("fun"));
+      } else if (["piano", "guitar", "easel", "camera_item", "football"].includes(key) || chosen?.mode === "stand") {
+        if (!chosen?.say) sayMine(ACTIONS[key]?.[1] || "انجامش می‌دهم ✨");
+        startActivity("piano", x, z, Math.PI, 5200, null, () => doAction(act));
+      } else if (chosen?.mode === "sleep") {
+        startActivity("sleep", placement.x * HS, placement.z * HS, 0, 5200, null, () => doAction("sleep"));
       } else {
         startActivity("sit", x, z, Math.PI, 4200, null, () => doAction(act));
       }
+      root.dataset.lastAction = key + ":" + act;
+    }
+    /* ----- green action menu (like tapping a wardrobe in the reference):
+       title, a few green actions with time + effect, close with ✕.
+       The shop never opens from here. ----- */
+    const ACTION_MENUS = {
+      wardrobe: [["👕 لباس عوض کن", 5, "fun", "سرگرمی +۴۲", "لباس تازه پوشیدم! 👕"],
+        ["🧺 لباس‌ها را مرتب کن", 10, "energy", "انرژی +۳۴", "کمد مرتب شد ✨"],
+        ["🪞 جلوی آینه آماده شو", 5, "social", "اجتماعی +۴۲", "آماده‌ام! 🪞"]],
+      bookshelf: [["📖 کتاب داستان بخوان", 15, "fun", "سرگرمی +۴۲", "چه داستان قشنگی! 📖"],
+        ["📚 درس بخوان", 20, "fun", "سرگرمی +۴۲", "یاد گرفتم! 📚"],
+        ["🗂️ کتاب‌ها را مرتب کن", 10, "energy", "انرژی +۳۴", "کتابخانه مرتب شد ✨"]],
+      television: [["📺 کارتون ببین", 20, "fun", "سرگرمی +۴۲", "کارتون شروع شد! 📺"],
+        ["🎬 فیلم خانوادگی ببین", 30, "social", "اجتماعی +۴۲", "با خانواده فیلم می‌بینیم 🎬"],
+        ["📰 اخبار شهر را ببین", 10, "fun", "سرگرمی +۴۲", "اخبار شهر ایما 📰"]],
+      piano: [["🎹 آهنگ شاد بزن", 15, "fun", "سرگرمی +۴۲", "پیانو می‌زنم 🎹"],
+        ["🎼 تمرین پیانو کن", 20, "fun", "سرگرمی +۴۲", "تمرین می‌کنم 🎼"],
+        ["💛 برای خانواده بزن", 15, "social", "اجتماعی +۴۲", "این آهنگ برای شماست 💛"]],
+      guitar: [["🎸 آهنگ بزن", 15, "fun", "سرگرمی +۴۲", "گیتار می‌زنم 🎸"],
+        ["🎵 تمرین کن", 20, "fun", "سرگرمی +۴۲", "تمرین گیتار 🎵"]],
+      double_bed: [["😴 خواب کامل", 90, "sleep", "انرژی +۵۵", "می‌خوابم 😴"],
+        ["💤 چرت کوتاه", 20, "energy", "انرژی +۳۴", "یه چرت کوتاه 💤"],
+        ["📖 در تخت کتاب بخوان", 15, "fun", "سرگرمی +۴۲", "کتاب می‌خوانم 📖"]],
+      bed_single: [["😴 خواب کامل", 90, "sleep", "انرژی +۵۵", "می‌خوابم 😴"],
+        ["💤 چرت کوتاه", 20, "energy", "انرژی +۳۴", "یه چرت کوتاه 💤"]],
+      canopy_bed: [["😴 خواب کامل", 90, "sleep", "انرژی +۵۵", "در تخت پرده‌دار می‌خوابم 😴"],
+        ["💤 چرت کوتاه", 20, "energy", "انرژی +۳۴", "یه چرت کوتاه 💤"],
+        ["📖 در تخت کتاب بخوان", 15, "fun", "سرگرمی +۴۲", "کتاب می‌خوانم 📖"]],
+      shower: [["🚿 دوش سریع", 10, "hygiene", "بهداشت +۵۵", "دوش می‌گیرم 🚿"],
+        ["🫧 دوش کامل", 20, "hygiene", "بهداشت +۵۵", "تمیز و تازه! 🫧"],
+        ["🎤 زیر دوش آواز بخوان", 10, "fun", "سرگرمی +۴۲", "آواز می‌خوانم 🎤"]],
+      bathtub: [["🛁 حمام کن", 25, "hygiene", "بهداشت +۵۵", "حمام می‌کنم 🛁"],
+        ["🫧 کف‌بازی کن", 15, "fun", "سرگرمی +۴۲", "حباب‌ها! 🫧"]],
+      fridge: [["🍎 غذا بخور", 15, "eat", "گرسنگی +", "چی بخورم؟ 🍎"],
+        ["🥤 میان‌وعده بردار", 5, "eat", "گرسنگی +", "میان‌وعده می‌خورم 🥤"]],
+      sofa3: [["🛋️ استراحت کن", 20, "energy", "انرژی +۳۴", "استراحت می‌کنم 🛋️"],
+        ["💬 با خانواده حرف بزن", 15, "social", "اجتماعی +۴۲", "گفت‌وگو می‌کنیم 💬"]],
+      sofa_l: [["🛋️ استراحت کن", 20, "energy", "انرژی +۳۴", "استراحت می‌کنم 🛋️"],
+        ["💬 با خانواده حرف بزن", 15, "social", "اجتماعی +۴۲", "گفت‌وگو می‌کنیم 💬"]],
+      cat_bed: [["🐱 گربه را ناز کن", 10, "social", "اجتماعی +۴۲", "گربهٔ مهربان 🐱"],
+        ["🧶 با گربه بازی کن", 15, "fun", "سرگرمی +۴۲", "بازی می‌کنیم 🧶"]],
+      dog_bed: [["🐶 سگ را ناز کن", 10, "social", "اجتماعی +۴۲", "سگ مهربان 🐶"],
+        ["⚽ با سگ بازی کن", 15, "fun", "سرگرمی +۴۲", "بازی می‌کنیم ⚽"]],
+      rabbit: [["🐰 خرگوش را ناز کن", 10, "social", "اجتماعی +۴۲", "خرگوش کوچولو 🐰"],
+        ["🥕 به خرگوش هویج بده", 5, "social", "اجتماعی +۴۲", "هویج می‌خوری؟ 🥕"]],
+      easel: [["🎨 نقاشی بکش", 25, "fun", "سرگرمی +۴۲", "نقاشی می‌کشم 🎨"]],
+      camera_item: [["📷 عکس بگیر", 10, "fun", "سرگرمی +۴۲", "عکس می‌گیرم 📷"]],
+      football: [["⚽ فوتبال بازی کن", 20, "fun", "سرگرمی +۴۲", "فوتبال بازی می‌کنم ⚽"]],
+      computer: [["💻 کار کن", 25, "fun", "سرگرمی +۴۲", "کار می‌کنم 💻"],
+        ["🎮 بازی کن", 20, "fun", "سرگرمی +۴۲", "بازی می‌کنم 🎮"]],
+      console: [["🎮 بازی کن", 25, "fun", "سرگرمی +۴۲", "بازی می‌کنم 🎮"]],
+    };
+    function hideActionMenu() {
+      actionMenuEl.hidden = true; root.dataset.actionMenu = "";
+    }
+    function openActionMenu(placement) {
+      if (buildMode) return;
+      const key = baseKeyOf(placement.key);
+      const item = itemOf(placement.key);
+      const menu = ACTION_MENUS[key] || [
+        [ACTIONS[key]?.[1] || "✨ نگاه کن", 10, ACTIONS[key]?.[0] || "fun",
+         "حال بهتر +", ""],
+        ["🧹 تمیز و مرتب کن", 10, "energy", "انرژی +۳۴", "مرتبش کردم ✨"],
+      ];
+      actionMenuEl.replaceChildren();
+      const head = el("div", "simsActionMenuHead");
+      head.append(el("b", "", (item?.icon || "✨") + " " + (item?.name_fa || "وسیله")));
+      head.append(btn("✕", () => hideActionMenu(), "simsActionClose"));
+      actionMenuEl.append(head);
+      for (const [label, mins, kind, effect, say] of menu) {
+        const b = el("button", "simsActionItem");
+        b.type = "button"; b.dataset.kind = kind;
+        b.append(el("span", "simsActionLabel", label),
+          el("small", "", "⏱ " + fa(mins) + " دقیقه · " + effect));
+        b.onclick = () => {
+          hideActionMenu();
+          lifeAction(placement, { kind, say, mode: kind === "sleep" ? "sleep" : undefined });
+        };
+        actionMenuEl.append(b);
+      }
+      actionMenuEl.hidden = false;
+      root.dataset.actionMenu = key;
+    }
+
+    /* ----- garden: 6 planting plots in the front yard, seed packets
+       along the bottom (locked ones open with age), watering grows,
+       harvest pays local credit. State persists in localStorage. ----- */
+    const GARDEN_KEY = "ema.sims.garden.v1";
+    const CROPS = {
+      lettuce:    { name: "کاهو", icon: "🥬", seedPrice: 8,  reward: 20, unlockAge: 0,  color: 0x95d5b2, packet: "#7cb342" },
+      tomato:     { name: "گوجه", icon: "🍅", seedPrice: 12, reward: 36, unlockAge: 0,  color: 0xe23b3b, packet: "#e8734a" },
+      carrot:     { name: "هویج", icon: "🥕", seedPrice: 10, reward: 30, unlockAge: 0,  color: 0xe8862e, packet: "#f2b134" },
+      strawberry: { name: "توت‌فرنگی", icon: "🍓", seedPrice: 18, reward: 52, unlockAge: 11, color: 0xd95f76, packet: "#d95f76" },
+      sunflower:  { name: "گل آفتابگردان", icon: "🌻", seedPrice: 22, reward: 64, unlockAge: 12, color: 0xf2b134, packet: "#f7c948" },
+      peas:       { name: "نخودفرنگی", icon: "🫛", seedPrice: 16, reward: 46, unlockAge: 13, color: 0x4c9455, packet: "#4c9455" },
+    };
+    const PLOT_POS = [[-6.8, 8.7], [-4.6, 8.7], [-2.4, 8.7], [-6.8, 10.7], [-4.6, 10.7], [-2.4, 10.7]];
+    const STAGE_NAMES = ["بذر", "جوانه", "بوته", "آمادهٔ برداشت"];
+    function loadGarden() {
+      const fresh = () => ({
+        seeds: { lettuce: 2, tomato: 2, carrot: 1, strawberry: 0, sunflower: 0, peas: 0 },
+        plots: [null, null, null, null, null, null],
+      });
+      try {
+        const raw = JSON.parse(localStorage.getItem(GARDEN_KEY) || "null");
+        if (raw && raw.seeds && Array.isArray(raw.plots)) {
+          const g = fresh();
+          g.seeds = { ...g.seeds, ...raw.seeds };
+          g.plots = PLOT_POS.map((_, i) => raw.plots[i] || null);
+          return g;
+        }
+      } catch { /* fresh garden */ }
+      return fresh();
+    }
+    const garden = loadGarden();
+    const saveGarden = () => { try { localStorage.setItem(GARDEN_KEY, JSON.stringify(garden)); } catch { /* ignore */ } };
+    saveGarden();
+    let gardenGroup = null;
+    const gardenMeshes = [];
+    function cropVisual(plot) {
+      const g = new T.Group();
+      if (!plot) return g;
+      const crop = CROPS[plot.crop];
+      const stage = Math.min(3, Math.floor(plot.g || 0));
+      const spots = [[-.45, -.28], [0, -.3], [.45, -.26], [-.42, .28], [.02, .3], [.46, .26]];
+      if (stage === 0) {
+        for (const [x, z] of spots) sph(g, .045, M(0xf3ead9, .9), x, .16, z).castShadow = false;
+      } else if (stage === 1) {
+        for (const [x, z] of spots) {
+          cyl(g, .016, .024, .22, GREEN(), x, .24, z).castShadow = false;
+          const leaf = sph(g, .09, M(0x7cb342, .95), x, .38, z);
+          leaf.scale.set(1.25, .5, .85); leaf.castShadow = false;
+        }
+      } else {
+        for (const [x, z] of spots) {
+          sph(g, .21, M(0x4c9455, .95), x, .34, z);
+          sph(g, .15, M(0x5da354, .95), x + .1, .46, z - .05);
+          if (stage === 3) {
+            if (plot.crop === "sunflower") {
+              cyl(g, .025, .035, .85, GREEN(), x, .75, z).castShadow = false;
+              const head = cyl(g, .17, .17, .05, M(0xf2b134, .8), x, 1.22, z, 18);
+              head.rotation.x = .5; head.castShadow = false;
+              sph(g, .09, M(0x6e452a, .9), x, 1.24, z + .05).castShadow = false;
+            } else if (plot.crop === "carrot") {
+              sph(g, .07, M(crop.color, .7), x, .22, z + .12).castShadow = false;
+            } else if (plot.crop === "lettuce") {
+              sph(g, .14, M(crop.color, .95), x, .4, z).scale.y = .75;
+            } else {
+              for (const [dx, dz] of [[-.1, .14], [.12, .1], [0, -.14]])
+                sph(g, .065, M(crop.color, .6), x + dx, .44, z + dz).castShadow = false;
+            }
+          }
+        }
+      }
+      return g;
+    }
+    function buildGarden() {
+      if (gardenGroup) { worldGroup.remove(gardenGroup); gardenGroup = null; }
+      gardenMeshes.length = 0;
+      for (const tag of labels.querySelectorAll(".simsGardenTag")) tag.remove();
+      if (isVenue || visit) { root.dataset.garden = ""; return; }
+      gardenGroup = new T.Group(); worldGroup.add(gardenGroup);
+      // shed + wheelbarrow + water tank beside the plots (reference yard)
+      for (const [key, x, z, rot] of [["garden_shed", -9.6, 9.6, .35], ["water_tank", -8.9, 7.2, 0],
+                                      ["wheelbarrow", -1.1, 9.7, -.6], ["garden_tools", -8.6, 11.3, .4]]) {
+        const m = model(key);
+        m.scale.set(1 / HS, 1, 1 / HS); m.position.set(x, 0, z); m.rotation.y = rot;
+        gardenGroup.add(m);
+      }
+      // lanterns + flower border around the garden
+      for (const [x, z] of [[-7.9, 7.9], [-1.3, 7.9], [-7.9, 11.5], [-1.3, 11.5]]) {
+        const lamp = new T.Group(); lamp.position.set(x, 0, z); lamp.scale.set(1 / HS, 1, 1 / HS);
+        box(lamp, .3, .5, .3, CREAM(), 0, .28, 0);
+        box(lamp, .36, .07, .36, M(0x8a5a3b, .8), 0, .57, 0);
+        sph(lamp, .09, new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .9 }), 0, .3, 0).castShadow = false;
+        gardenGroup.add(lamp);
+      }
+      for (let i = 0; i < 12; i++) {
+        const x = -7.7 + i * .58;
+        sph(gardenGroup, .16 / HS + .05, GREEN(), x, .14, 11.75).castShadow = false;
+        if (i % 2 === 0) sph(gardenGroup, .07, M([0xd95f76, 0xffffff, 0xf2b134][i % 3], .75), x + .1, .26, 11.7).castShadow = false;
+      }
+      PLOT_POS.forEach(([x, z], i) => {
+        const plot = garden.plots[i];
+        const g = new T.Group();
+        g.position.set(x, 0, z); g.scale.set(1 / HS, 1, 1 / HS);
+        const soil = box(g, 1.8, .16, 1.35, M(0x5b4632, .98), 0, .07, 0);
+        soil.userData.plotIndex = i;
+        for (let r = 0; r < 3; r++)
+          box(g, 1.66, .05, .16, M(0x4a3423, .98), 0, .16, -.42 + r * .42).castShadow = false;
+        for (const s of [-1, 1]) {
+          box(g, 1.95, .2, .09, WOOD(), 0, .1, s * .72);
+          box(g, .09, .2, 1.5, WOOD(), s * .95, .1, 0);
+        }
+        const visual = cropVisual(plot);
+        visual.traverse((o) => { o.userData.plotIndex = i; });
+        g.add(visual);
+        g.traverse((o) => { if (o.isMesh && o.userData.plotIndex === undefined) o.userData.plotIndex = i; });
+        gardenGroup.add(g); gardenMeshes.push(g);
+        const stage = plot ? Math.min(3, Math.floor(plot.g || 0)) : -1;
+        const tag = el("span", "simsRoomTag simsGardenTag",
+          plot ? CROPS[plot.crop].icon + " " + STAGE_NAMES[stage] : "🌱 کرت خالی");
+        tag.dataset.x = x; tag.dataset.z = z; tag.dataset.plot = String(i);
+        labels.append(tag);
+      });
+      const ready = garden.plots.filter((p) => p && (p.g || 0) >= 3).length;
+      const planted = garden.plots.filter(Boolean).length;
+      root.dataset.garden = "plots:6,planted:" + planted + ",ready:" + ready;
+      root.dataset.gardenPlots = garden.plots.map((p) =>
+        p ? p.crop + ":" + Math.min(3, Math.floor(p.g || 0)) : "empty").join(",");
+    }
+    function hideSeedBar() { seedBarEl.hidden = true; root.dataset.seedBar = ""; }
+    function openGardenMenu(i) {
+      if (isVenue || visit) return;
+      hideActionMenu();
+      const plot = garden.plots[i];
+      seedBarEl.replaceChildren();
+      const head = el("div", "simsSeedHead");
+      head.append(el("b", "", plot
+        ? CROPS[plot.crop].icon + " " + CROPS[plot.crop].name + " · " + STAGE_NAMES[Math.min(3, Math.floor(plot.g || 0))]
+        : "🌱 کرت خالی؛ بذر انتخاب کن"));
+      head.append(btn("✕", () => hideSeedBar(), "simsActionClose"));
+      seedBarEl.append(head);
+      const row = el("div", "simsSeedRow");
+      if (!plot) {
+        const age = playerAge.age ?? 12;
+        for (const [key, crop] of Object.entries(CROPS)) {
+          const locked = age < crop.unlockAge;
+          const count = garden.seeds[key] || 0;
+          const card = el("button", "simsSeedPacket" + (locked ? " locked" : ""));
+          card.type = "button"; card.dataset.crop = key;
+          card.style.setProperty("--packet", crop.packet);
+          card.append(el("span", "simsSeedIcon", locked ? "🔒" : crop.icon),
+            el("b", "", crop.name),
+            el("small", "", locked ? "از سن " + fa(crop.unlockAge) + " باز می‌شود"
+              : count > 0 ? "بذر داری: " + fa(count) : fa(crop.seedPrice) + " کردیت"));
+          card.onclick = () => plantSeed(i, key);
+          row.append(card);
+        }
+      } else if ((plot.g || 0) >= 3) {
+        const b = el("button", "simsSeedPacket simsHarvest");
+        b.type = "button";
+        b.append(el("span", "simsSeedIcon", "🧺"), el("b", "", "برداشت کن"),
+          el("small", "", "+" + fa(CROPS[plot.crop].reward) + " کردیت"));
+        b.onclick = () => harvestPlot(i);
+        row.append(b);
+      } else {
+        const b = el("button", "simsSeedPacket simsWater");
+        b.type = "button";
+        b.append(el("span", "simsSeedIcon", "💧"), el("b", "", "آبیاری کن"),
+          el("small", "", "رشد جلو می‌افتد"));
+        b.onclick = () => { waterPlot(i); openGardenMenu(i); };
+        row.append(b);
+        row.append(el("p", "simsSeedNote", "با گذشت زمان بازی هم رشد می‌کند؛ چند بار آبیاری محصول را آماده می‌کند."));
+      }
+      seedBarEl.append(row);
+      seedBarEl.hidden = false;
+      root.dataset.seedBar = String(i);
+    }
+    function plantSeed(i, key) {
+      const crop = CROPS[key];
+      const age = playerAge.age ?? 12;
+      if (age < crop.unlockAge) { toast("🔒 بذر " + crop.name + " از سن " + fa(crop.unlockAge) + " باز می‌شود."); return; }
+      if (garden.plots[i]) return;
+      if ((garden.seeds[key] || 0) > 0) garden.seeds[key]--;
+      else if (!wallet.spend(crop.seedPrice)) {
+        toast("کردیت کافی برای بذر " + crop.name + " نداری؛ مأموریت یا درس انجام بده 🪙"); return;
+      }
+      garden.plots[i] = { crop: key, g: 0, plantedAt: Date.now() };
+      saveGarden(); buildGarden(); refreshWallet();
+      toast(crop.icon + " بذر " + crop.name + " کاشته شد؛ آبیاری کن تا رشد کند 💧");
+      sayMine(crop.name + " کاشتم 🌱");
+      openGardenMenu(i);
+    }
+    function waterPlot(i) {
+      const plot = garden.plots[i];
+      if (!plot || (plot.g || 0) >= 3) return false;
+      plot.g = Math.min(3, (plot.g || 0) + 1);
+      saveGarden(); buildGarden();
+      if (plot.g >= 3) notifySims({ icon: CROPS[plot.crop].icon,
+        title: CROPS[plot.crop].name + " آمادهٔ برداشت است!",
+        text: "روی کرت بزن و برداشت کن 🧺", tone: "garden" });
+      sayMine("آبیاری کردم 💧");
+      root.dataset.lastWater = String(i);
+      return true;
+    }
+    function harvestPlot(i) {
+      const plot = garden.plots[i];
+      if (!plot || (plot.g || 0) < 3) return 0;
+      const reward = CROPS[plot.crop].reward;
+      garden.plots[i] = null;
+      wallet.add(reward);
+      saveGarden(); buildGarden(); refreshWallet(); hideSeedBar();
+      toast("🧺 برداشت شد! +" + fa(reward) + " کردیت محلی · موجودی: " + fa(wallet.get()));
+      sayMine("محصولم آماده شد! 🧺");
+      root.dataset.lastHarvest = String(reward);
+      return reward;
+    }
+    function focusPoint(x, z, zoomLevel = 2) {
+      setCamera("plan");
+      cam.planX = x * HS; cam.planZ = z * HS;
+      setZoom(zoomLevel);
+    }
+    function focusGarden() {
+      setCamera("plan");
+      cam.planX = -4.6 * HS; cam.planZ = 9.7 * HS;
+      setZoom(1.7);
+      toast("🌱 باغچهٔ خانه؛ روی کرت خالی بزن و بذر بکار");
+      root.dataset.focus = "garden";
     }
     /* ----- school: short interactive lessons with credit ----- */
     const LESSONS = [
@@ -3232,8 +4058,10 @@
             lessonRound = 0;
             setPanel(null);
             doAction("fun");
-            toast("🏫 درس تمام شد · امتیاز " + fa(lessonScore) + " از ۳" +
-              (r.ok ? " · +" + fa(gain) + " کردیت محلی · موجودی: " + fa(r.balance) : " · سقف کردیت درس امروز پر شده"));
+            notifySims({ icon: "🎓", title: "درس تمام شد · امتیاز " + fa(lessonScore) + " از ۳",
+              text: r.ok ? "+" + fa(gain) + " کردیت محلی · موجودی: " + fa(r.balance)
+                         : "سقف کردیت درس امروز پر شده؛ فردا دوباره بیا",
+              tone: "party" });
             lessonScore = 0;
             refreshWallet();
           } else openLesson();
@@ -3268,7 +4096,8 @@
           if (!known.includes(f.name)) {
             known.push(f.name);
             try { localStorage.setItem("ema.junior.friends.v1", JSON.stringify(known)); } catch {}
-            toast("با " + f.name + " دوست شدی! 💛");
+            notifySims({ icon: "✉️", title: f.name + " پیام داد",
+              text: "«بیا خانه‌ام را ببین! 🏠»", tone: "friend" });
           }
           setPanel(null);
           window.__emaJuniorCity?.open?.("furnitureStore", { visit: f });
@@ -3344,7 +4173,7 @@
       const map = { hygiene: ["shower", "bathtub", "washbasin"], energy: ["double_bed", "bed_single", "sofa_l", "sofa3"],
         fun: ["television", "piano", "bookshelf", "console"], social: ["cat_bed"] };
       const p = findPlacement(...(map[key] || []));
-      if (p) lifeAction(p);
+      if (p) { const placement = p; lifeAction(placement); }
       else toast("وسیلهٔ این نیاز در خانه نیست؛ از فروشگاه بالای صفحه بخر 🛍️");
     }
     let contextAction = null;
@@ -3360,7 +4189,7 @@
         }
         doAction("social");
       } else if (contextAction.placement) {
-        lifeAction(contextAction.placement);
+        openActionMenu(contextAction.placement);
       } else if (contextAction.venue) {
         if (venue.action[0] === "gym") {
           const r = earnCredit("gym", 20, 2);
@@ -3396,17 +4225,73 @@
       swapTargetId = swapId;
       setPanel("shop");
     }
+    /* ready-made rooms: buy once, several items are placed together */
+    const ROOM_PACKS = [
+      { key: "room_bedroom", name: "اتاق خواب آماده", icon: "🛏️", price: 520,
+        desc: "تخت پرده‌دار، کمد لباس، پاتختی و فرش گرد",
+        items: [["canopy_bed", -5.6, 3.4, 0], ["wardrobe", -7.4, .6, 90], ["bedside", -4.1, 2.2, 0], ["rug_round", -5.4, 1.2, 0]],
+        replaces: ["double_bed", "bed_single", "canopy_bed", "wardrobe", "bedside", "rug_round"] },
+      { key: "room_kitchen", name: "آشپزخانهٔ آماده", icon: "🍳", price: 640,
+        desc: "یخچال، اجاق، سینک و جزیرهٔ آشپزخانه",
+        items: [["fridge", -7.3, -5.2, 0], ["stove", -5.6, -5.4, 0], ["sink_cabinet", -3.7, -5.5, 0], ["kitchen_island", -4.7, -2.35, 0]],
+        replaces: ["fridge", "stove", "sink_cabinet", "kitchen_island"] },
+      { key: "room_bath", name: "حمام آماده", icon: "🛁", price: 430,
+        desc: "وان، دوش، توالت فرنگی و روشویی",
+        items: [["bathtub", 6.8, -5.3, 0], ["shower", 5.9, -3.4, 0], ["toilet", 7.4, -3.3, 0], ["washbasin", 6.6, -2.9, 180]],
+        replaces: ["bathtub", "shower", "toilet", "washbasin"] },
+    ];
+    function buyRoomPack(pack, btnEl) {
+      if (!wallet.spend(pack.price)) {
+        toast("برای " + pack.name + " " + fa(pack.price) + " کردیت لازم است؛ مأموریت، درس یا باغچه انجام بده 🪙");
+        return;
+      }
+      home.placements = home.placements.filter((x) => !pack.replaces.includes(baseKeyOf(x.key)));
+      for (const [key, x, z, rot] of pack.items)
+        home.placements.push({ id: nextId(), key, x, z, rot });
+      rebuildItems(); save(); refreshWallet();
+      root.dataset.lastRoomPack = pack.key;
+      toast(pack.icon + " " + pack.name + " خریداری و چیده شد! 🎉");
+      sayMine("اتاق تازه‌ام آماده شد!");
+      renderPanel();
+    }
+    function sellPlacement(placement) {
+      const item = itemOf(placement.key);
+      const value = Math.max(5, Math.round((item?.price_credits || 40) / 2));
+      home.placements = home.placements.filter((x) => x.id !== placement.id);
+      wallet.add(value);
+      rebuildItems(); save(); refreshWallet();
+      root.dataset.lastSale = placement.key + ":" + value;
+      toast("💰 " + (item?.name_fa || "وسیله") + " فروخته شد؛ +" + fa(value) + " کردیت برگشت.");
+      renderPanel();
+    }
+    function shopCard(item, extraSmall = "") {
+      const card = el("article", "simsCard");
+      card.dataset.key = item.item_key;
+      const pv = el("img", "simsCardPreview"); pv.src = previewFor(item.item_key); pv.alt = item.name_fa;
+      const price = el("span", "simsPrice", "🪙 " + fa(item.price_credits));
+      const stars = el("span", "simsStars", starsText(item));
+      stars.title = "کیفیت " + fa(qualityStars(item)) + " از ۳";
+      card.append(pv, el("b", "", item.name_fa), stars, price);
+      if (extraSmall) card.append(el("small", "", extraSmall));
+      const buy = btn("خرید", () => buyItem(item, buy), "simsBuy");
+      card.append(buy);
+      if (item.local && !item.key.startsWith("seed_"))
+        card.append(btn("🎨 مدل‌ها", () => openTypeShop(item.key), "simsModelsBtn"));
+      return card;
+    }
     function renderPanel() {
       panelEl.replaceChildren();
+      panelEl.classList.toggle("simsShopBlue", panel === "shop");
+      panelEl.dir = "rtl";
       const head = el("div", "simsPanelHead");
       head.append(el("b", "", panel === "shop"
-        ? (shopType ? "🛍️ مدل‌های " + shopType + (swapTargetId ? " · تعویض" : "") : "🛍️ فروشگاه وسایل خانه")
+        ? (shopType ? "🛍️ مدل‌های " + shopType + (swapTargetId ? " · تعویض" : "") : "🛍️ فروشگاه خانه")
         : "🎒 وسایل من"));
       const close = btn("✕", () => setPanel(null)); head.append(close);
       panelEl.append(head);
       if (panel === "shop") {
         panelEl.append(el("p", "simsPanelNote",
-          "با کردیت محلی بخر؛ کردیت از مأموریت روزانه، درس خواندن در مدرسه و تحقیق می‌آید." +
+          "با کردیت محلی بخر؛ کردیت از مأموریت روزانه، درس، تحقیق و برداشت باغچه می‌آید." +
           (apiBalance !== null ? " وسایل حساب با کردیت حساب خریده می‌شوند." : "")));
         if (shopType) {
           const back = btn("⬅️ همهٔ دسته‌ها", () => { shopType = null; swapTargetId = null; renderPanel(); });
@@ -3421,8 +4306,9 @@
             const swatch = el("span", "simsSwatch");
             swatch.style.background = "#" + VARIANT_COLORS[item.colorIndex][1].toString(16).padStart(6, "0");
             const pv = el("img", "simsCardPreview"); pv.src = previewFor(item.item_key); pv.alt = item.name_fa;
-            card.append(pv, swatch,
-              el("b", "", item.name_fa),
+            const stars = el("span", "simsStars", starsText(item));
+            card.append(pv, swatch, el("b", "", item.name_fa), stars,
+              el("span", "simsPrice", "🪙 " + fa(item.price_credits)),
               el("small", "", VARIANT_FORMS[item.form] + " · " + VARIANT_COLORS[item.colorIndex][0]));
             if (current) {
               const diff = item.price_credits - (itemOf(current.key)?.price_credits || 0);
@@ -3433,37 +4319,86 @@
               swap.disabled = current.key === item.key;
               card.append(swap);
             } else {
-              const buy = btn(fa(item.price_credits) + " کردیت · خرید", () => buyItem(item, buy), "simsBuy");
+              const buy = btn("خرید", () => buyItem(item, buy), "simsBuy");
               card.append(buy);
             }
             list.append(card);
           }
           panelEl.append(list);
-        } else {
+          return;
+        }
         const cats = el("div", "simsCats");
         for (const [key, label] of Object.entries(CATS)) {
-          const b = btn(label, () => { shopCat = key; renderPanel(); }, key === shopCat ? "active" : "");
+          const b = btn(label, () => { shopCat = key; renderPanel(); },
+            "simsCatBtn" + (key === shopCat ? " active" : ""));
+          b.dataset.cat = key;
           cats.append(b);
         }
         panelEl.append(cats);
+        root.dataset.shopCat = shopCat;
         const list = el("div", "simsShopList");
-        const TRADITIONAL = ["samovar", "kilim_rug", "sofre", "calligraphy", "rug_persian"];
-        const shopItems = catalog().filter((i) => i.category === shopCat && !i.variant)
-          .sort((a, b) => (TRADITIONAL.includes(a.key) ? 1 : 0) - (TRADITIONAL.includes(b.key) ? 1 : 0));
-        for (const item of shopItems) {
-          const card = el("article", "simsCard");
-          card.dataset.key = item.item_key;
-          const pv = el("img", "simsCardPreview"); pv.src = previewFor(item.item_key); pv.alt = item.name_fa;
-          card.append(pv,
-            el("b", "", item.name_fa),
-            el("small", "", (TRADITIONAL.includes(item.key) ? "سنتی · " : "") + (item.local ? "کردیت محلی" : "کردیت حساب")));
-          const buy = btn(fa(item.price_credits) + " کردیت · خرید", () => buyItem(item, buy), "simsBuy");
-          card.append(buy);
-          if (item.local) card.append(btn("🎨 مدل‌های " + typeOf(item.key), () => openTypeShop(item.key)));
-          list.append(card);
+        if (shopCat === "rooms") {
+          for (const pack of ROOM_PACKS) {
+            const card = el("article", "simsCard simsRoomCard");
+            card.dataset.key = pack.key;
+            const pv = el("img", "simsCardPreview");
+            pv.src = previewFor(pack.items[0][0]); pv.alt = pack.name;
+            card.append(pv, el("b", "", pack.icon + " " + pack.name),
+              el("span", "simsStars", "★★★"),
+              el("span", "simsPrice", "🪙 " + fa(pack.price)),
+              el("small", "", pack.desc + "؛ همه با هم چیده می‌شوند."));
+            const buy = btn("خرید و چیدن اتاق", () => buyRoomPack(pack, buy), "simsBuy");
+            card.append(buy);
+            list.append(card);
+          }
+        } else if (shopCat === "move") {
+          panelEl.append(el("p", "simsPanelNote", "وسیله‌ای از خانه را انتخاب کن: جابه‌جاش کن یا بفروش و نصف قیمتش برگردد."));
+          if (!home.placements.length) panelEl.append(el("p", "simsPanelNote", "خانه خالی است."));
+          for (const placement of [...home.placements]) {
+            const item = itemOf(placement.key) || { name_fa: placement.key, price_credits: 40, item_key: placement.key };
+            const value = Math.max(5, Math.round((item.price_credits || 40) / 2));
+            const card = el("article", "simsCard");
+            card.dataset.key = placement.key; card.dataset.placement = placement.id;
+            const pv = el("img", "simsCardPreview"); pv.src = previewFor(placement.key); pv.alt = item.name_fa;
+            card.append(pv, el("b", "", item.name_fa),
+              el("small", "", "فروش: +" + fa(value) + " کردیت"));
+            card.append(btn("🔀 جابه‌جا کن", () => {
+              selected = { type: "item", id: placement.id };
+              setPanel(null); setBuild(true); highlight(); renderBuildBar();
+              toast("وسیله را بکش تا جابه‌جا شود 🔀");
+            }, "simsBuy"));
+            const sell = btn("💰 بفروش", () => sellPlacement(placement), "simsSellBtn");
+            sell.dataset.sell = placement.id;
+            card.append(sell);
+            list.append(card);
+          }
+        } else if (shopCat === "mine") {
+          const seedInfo = Object.entries(CROPS)
+            .map(([k, c]) => c.icon + " " + c.name + ": " + fa(garden.seeds[k] || 0)).join(" · ");
+          panelEl.append(el("p", "simsPanelNote", "بذرهای باغچه: " + seedInfo));
+          const entries = Object.entries(home.inventory).filter(([, q]) => q > 0);
+          if (!entries.length) panelEl.append(el("p", "simsPanelNote", "هنوز وسیله‌ای در انبار نداری؛ از دسته‌ها بخر."));
+          for (const [key, qty] of entries) {
+            const item = itemOf(key); if (!item) continue;
+            const card = el("article", "simsCard");
+            card.dataset.key = key;
+            const pv = el("img", "simsCardPreview"); pv.src = previewFor(key); pv.alt = item.name_fa;
+            card.append(pv, el("b", "", item.name_fa),
+              el("span", "simsStars", starsText(item)),
+              el("small", "", "تعداد: " + fa(qty)));
+            card.append(btn("در خانه بگذار", () => startPlacing(key), "simsBuy"));
+            list.append(card);
+          }
+        } else {
+          const TRADITIONAL = ["samovar", "kilim_rug", "sofre", "calligraphy", "rug_persian"];
+          const shopItems = catalog().filter((i) => shopCatOf(i) === shopCat && !i.variant)
+            .sort((a, b) => (TRADITIONAL.includes(a.key) ? 1 : 0) - (TRADITIONAL.includes(b.key) ? 1 : 0));
+          for (const item of shopItems)
+            list.append(shopCard(item,
+              (TRADITIONAL.includes(item.key) ? "سنتی · " : "") + (item.local ? "کردیت محلی" : "کردیت حساب")));
+          if (!shopItems.length) panelEl.append(el("p", "simsPanelNote", "در این دسته فعلاً قلمی نیست."));
         }
         panelEl.append(list);
-        }
       } else {
         const entries = Object.entries(home.inventory).filter(([, q]) => q > 0);
         if (!entries.length) panelEl.append(el("p", "simsPanelNote", "هنوز وسیله‌ای نداری؛ از فروشگاه بخر."));
@@ -3493,9 +4428,16 @@
           await api.call("life", { action: "homeStoreBuy", data: { item_key: item.item_key, quantity: 1, request_key: "sims_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) } });
           await refreshApi();
         }
-        home.inventory[item.item_key] = (home.inventory[item.item_key] || 0) + 1;
+        if (item.item_key.startsWith("seed_") && CROPS[item.item_key.slice(5)]) {
+          const cropKey = item.item_key.slice(5);
+          garden.seeds[cropKey] = (garden.seeds[cropKey] || 0) + 1;
+          saveGarden();
+          toast(item.name_fa + " خریداری شد؛ در کیسهٔ بذر باغچه است 🌱");
+        } else {
+          home.inventory[item.item_key] = (home.inventory[item.item_key] || 0) + 1;
+          toast(item.name_fa + " خریداری شد؛ در «وسایل من» است. 🎉");
+        }
         save(); refreshWallet();
-        toast(item.name_fa + " خریداری شد؛ در «وسایل من» است. 🎉");
         sayMine("یه " + item.name_fa + " خریدم!");
       } catch (e) {
         toast(e?.message || "خرید انجام نشد.");
@@ -3528,7 +4470,9 @@
       const key = pendingKey; pendingKey = null;
       if (!key || !(home.inventory[key] > 0)) return;
       home.inventory[key]--;
-      const placement = { id: nextId(), key, x: clampX(x), z: clampZ(z), rot: 0 };
+      const isGardenItem = shopCatOf(itemOf(key) || { key }) === "garden";
+      const placement = { id: nextId(), key, x: clampX(x),
+        z: isGardenItem ? Math.max(-5.4, Math.min(11.2, z)) : clampZ(z), rot: 0 };
       home.placements.push(placement);
       rebuildItems(); save();
       selected = { type: "item", id: placement.id };
@@ -3549,13 +4493,14 @@
     const clampX = (x) => { const b = bounds(); return Math.max(b.minX + .6, Math.min(b.maxX - .6, x)); };
     const clampZ = (z) => { const b = bounds(); return Math.max(b.minZ + .6, Math.min(b.maxZ - .6, z)); };
     const clampWorldX = (x) => { const b = bounds(); return Math.max((b.minX + .45) * HS, Math.min((b.maxX - .45) * HS, x)); };
-    const clampWorldZ = (z) => { const b = bounds(); return Math.max((b.minZ + .45) * HS, Math.min((b.maxZ - .45) * HS, z)); };
+    const clampWorldZ = (z) => { const b = bounds(); return Math.max((b.minZ + .45) * HS, Math.min((b.maxZ + 5.4) * HS, z)); }; // front yard + garden reachable
 
     /* ----- build mode ----- */
     let speedBeforeBuild = 1;
     function setSpeed(next) {
       speed = next;
-      speedBtn.textContent = speed === 0 ? "⏸️ سرعت: توقف" : speed === 1 ? "▶️ سرعت: عادی" : "⏩ سرعت: تند";
+      iconBtn(speedBtn, speed === 0 ? "⏸️" : speed === 1 ? "▶️" : "⏩",
+        speed === 0 ? "سرعت: توقف" : speed === 1 ? "سرعت: عادی" : "سرعت: تند", "simsTopIcon");
       root.dataset.speed = String(speed);
     }
     function setBuild(on) {
@@ -3565,7 +4510,9 @@
       if (!buildMode && was) { setSpeed(speedBeforeBuild); toast("▶️ بازی ادامه پیدا کرد."); }
       root.dataset.build = buildMode ? "1" : "0";
       buildBtn.classList.toggle("active", buildMode);
-      buildBtn.textContent = buildMode ? "✔️ تمام شد" : "🔨 ساختن";
+      iconBtn(buildBtn, buildMode ? "✔️" : "🪑", buildMode ? "تمام شد" : "ساختن", "simsDockBuild");
+      root.dataset.mode = buildMode ? "build" : "life";
+      if (buildMode) { moreMenu.hidden = true; root.dataset.more = ""; hideActionMenu(); hideSeedBar(); }
       buildBar.hidden = !buildMode;
       if (buildMode) { setCamera("plan"); renderBuildBar(); }
       else { selected = null; highlight(); }
@@ -3635,7 +4582,7 @@
     function setCamera(mode) {
       cameraMode = mode;
       root.dataset.camera = mode;
-      camBtn.textContent = mode === "plan" ? "🧍 سوم‌شخص" : "🗺️ پلان";
+      iconBtn(camBtn, mode === "plan" ? "🧍" : "🗺️", mode === "plan" ? "سوم‌شخص" : "پلان");
       applyWallHeights();
     }
     function updateCamera(dt) {
@@ -3790,11 +4737,14 @@
         const r = canvas.getBoundingClientRect();
         pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
         ray.setFromCamera(pointer, camera);
+        const plotHit = ray.intersectObjects(gardenMeshes, true)
+          .find((h) => h.object.userData.plotIndex !== undefined);
+        if (plotHit) { openGardenMenu(plotHit.object.userData.plotIndex); return; }
         const hit = ray.intersectObjects([...itemMeshes.values()], true)
           .find((h) => h.object.userData.placementId);
         if (hit) {
           const placement = home.placements.find((x) => x.id === hit.object.userData.placementId);
-          if (placement) { lifeAction(placement); return; }
+          if (placement) { openActionMenu(placement); return; }
         }
       }
       // Sims click-to-walk
@@ -3961,7 +4911,7 @@
       };
       for (const tag of labels.querySelectorAll(".simsRoomTag")) {
         if (cameraMode !== "plan") { tag.hidden = true; continue; }
-        place(tag, Number(tag.dataset.x) * HS, .1, Number(tag.dataset.z) * HS);
+        place(tag, Number(tag.dataset.x) * HS, tag.classList.contains("simsGardenTag") ? .55 : .1, Number(tag.dataset.z) * HS);
       }
       for (const npc of npcs) place(npc.tag, npc.mesh.position.x, 1.92, npc.mesh.position.z);
       place(myTag, avatarState.x, 1.9 * playerScale(), avatarState.z);
@@ -3999,6 +4949,7 @@
     observer.observe(root);
     resize();
     buildShell();
+    buildGarden();
     buildAnnex();
     rebuildWalls();
     rebuildItems();
@@ -4025,6 +4976,21 @@
       if (speed > 0) {
         home.clockMin = (home.clockMin + dt * speed * 1.6) % 1440;
         needTick += dt * speed;
+        // crops also grow with game time (a stage roughly every 45 s)
+        let gardenGrew = false;
+        for (const plot of garden.plots) {
+          if (plot && (plot.g || 0) < 3) {
+            const before = Math.floor(plot.g || 0);
+            plot.g = Math.min(3, (plot.g || 0) + dt * speed / 45);
+            if (Math.floor(plot.g) !== before) {
+              gardenGrew = true;
+              if (plot.g >= 3) notifySims({ icon: CROPS[plot.crop].icon,
+                title: CROPS[plot.crop].name + " آمادهٔ برداشت است!",
+                text: "روی کرت بزن و برداشت کن 🧺", tone: "garden" });
+            }
+          }
+        }
+        if (gardenGrew) { saveGarden(); buildGarden(); }
         if (needTick > 2) {
           needTick = 0;
           home.needs.hunger = Math.max(0, home.needs.hunger - .55);
@@ -4080,8 +5046,11 @@
     window.__emaSims = {
       home, wallet, root,
       setCamera, setBuild, setPanel, buyItem, startPlacing, placePending, setZoom, resetView, openTypeShop, expandHome, lifeAction, openFoodMenu, eatFood, needAction, previewFor, openLesson, openFriends, openClasses, openFamilyBuilder, dailyLesson,
+      notify: notifySims, openActionMenu, hideActionMenu, openGardenMenu, hideSeedBar, plantSeed, waterPlot, harvestPlot, focusGarden, focusPoint, buyRoomPack, sellPlacement, ROOM_PACKS, CROPS,
+      gardenState: () => JSON.parse(JSON.stringify(garden)),
+      setShopCat: (cat) => { shopCat = cat; if (panel === "shop") renderPanel(); },
       avatar: avatarState, npcs, axis,
-      state: () => ({ cameraMode, buildMode, panel, walls: home.walls.length, placements: home.placements.length, balance: wallet.get(), playerName: creator.name, playerAge: playerAge.age, playerScale: playerScale(), homeScale: HS, houseSize: [BOUNDS.x * 2 * HS, BOUNDS.z * 2 * HS], personHeight: 2.13 * PERSON_SCALE * playerScale(), zoom: zoomTarget, speed, wallsUp, expansion: home.expansion || 0, needs: { ...home.needs }, inventory: { ...home.inventory }, activity: activity?.kind || null }),
+      state: () => ({ cameraMode, buildMode, panel, walls: home.walls.length, placements: home.placements.length, balance: wallet.get(), playerName: creator.name, playerAge: playerAge.age, playerScale: playerScale(), homeScale: HS, houseSize: [BOUNDS.x * 2 * HS, BOUNDS.z * 2 * HS], personHeight: 2.13 * PERSON_SCALE * playerScale(), zoom: zoomTarget, speed, wallsUp, expansion: home.expansion || 0, needs: { ...home.needs }, inventory: { ...home.inventory }, activity: activity?.kind || null, shopCat, garden: JSON.parse(JSON.stringify(garden)), actionMenu: root.dataset.actionMenu || "" }),
     };
     return () => {
       dead = true;
