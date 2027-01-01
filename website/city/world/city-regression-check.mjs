@@ -45,7 +45,7 @@ new vm.Script(store, { filename: 'home-store.js' });
 if (!html.includes('./home-store.css?v=2') || !html.includes('./home-store.js?v=2') ||
     !html.includes('data-open="homeInterior"') ||
     !js.includes('window.emaJuniorFurnitureStoreScene') || !js.includes('autoEntryKey') || !js.includes('e.atlas?.lots') || !js.includes('designs.get(id)') || js.includes('c.land?.forEach') || !js.includes('doorPoint(item,id)') || !js.includes('front=depth+.75') || !js.includes('roomDoorPoint=best.door') || !js.includes('distance<=3.65') || !js.includes('distance=Math.hypot(roomDoorPoint.x-c.pos.x,roomDoorPoint.z-c.pos.z)') || !js.includes('if(!roomTarget||!roomDoorPoint||c.build') || !js.includes('e.load(missing)') || !js.includes('mobileDevice?1.35') || !js.includes('lowPowerDevice') || !js.includes('navigator.deviceMemory') || !js.includes('powerPreference:mobileDevice?"low-power":"high-performance"') ||
-    !js.includes('action.hidden=true') || !js.includes('n("furnitureStore"')) ||
+    !js.includes('action.hidden=true') || !js.includes('n("furnitureStore")') ||
     !store.includes('function roomShell(size)') || !store.includes('function roomDetails(size)') ||
     !store.includes('window opening') || !store.includes('front entry opening') ||
     !store.includes('emaHomeStoreDetails')) {
