@@ -1,8 +1,8 @@
-/* EMA Junior — isometric town map (procedural SVG, no game assets).
+/* EMA Junior — real 3D isometric town map (Three.js scene, no game assets).
    Small delicate square icon buttons, shown only when needed. */
 #emaTownMapBtn{
   position:fixed;z-index:46;right:12px;bottom:150px;
-  width:42px;height:42px;border-radius:10px;border:2px solid rgba(255,255,255,.9);
+  width:38px;height:38px;border-radius:10px;border:2px solid rgba(255,255,255,.9);
   background:linear-gradient(180deg,#3aa7e0,#1c6fc4);color:#fff;font-size:20px;line-height:1;
   box-shadow:0 4px 12px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.45);cursor:pointer;
   display:grid;place-items:center;padding:0;
@@ -12,10 +12,22 @@
 
 #emaTownMap{
   position:fixed;inset:0;z-index:80;direction:rtl;overflow:hidden;
-  font-family:Vazirmatn,Tahoma,sans-serif;background:#79b84f;
+  font-family:Vazirmatn,Tahoma,sans-serif;
+  background:linear-gradient(180deg,#8ec9ec 0%,#bfe2f2 42%,#79b84f 100%);
 }
 #emaTownMap[hidden]{display:none!important}
-#emaTownMap .tmSvg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#emaTownMap .tmCanvas{
+  position:absolute;inset:0;width:100%;height:100%;display:block;
+  touch-action:none;cursor:grab;
+}
+#emaTownMap .tmCanvas:active{cursor:grabbing}
+#emaTownMap .tmLoading{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:7;
+  background:rgba(24,38,30,.9);color:#fff;border:1.5px solid rgba(255,255,255,.55);
+  border-radius:999px;padding:8px 18px;font-size:13px;font-weight:800;text-align:center;
+  box-shadow:0 8px 22px rgba(0,0,0,.3);pointer-events:none;max-width:82%;
+}
+#emaTownMap .tmLoading[hidden]{display:none!important}
 
 /* tiny top indicators: title chip, level circle, credit pill, close */
 #emaTownMap .tmTop{
@@ -50,18 +62,22 @@
 }
 #emaTownMap .tmClose:active{transform:scale(.92)}
 
-/* pins */
+/* pins float over the 3D buildings; JS projects them every frame */
 #emaTownMap .tmPin{
-  position:absolute;z-index:4;transform:translateX(-50%);height:18.6%;
-  background:none;border:0;padding:0;cursor:pointer;width:64px;
+  position:absolute;z-index:4;transform:translate(-50%,-100%);
+  background:none;border:0;padding:0;cursor:pointer;width:78px;
+  display:flex;flex-direction:column;align-items:center;gap:9px;
   font-family:inherit;-webkit-tap-highlight-color:transparent;
 }
+@keyframes tmBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3.5px)}}
+@media (prefers-reduced-motion:reduce){#emaTownMap .tmPin .tmBubble{animation:none!important}}
 #emaTownMap .tmPin .tmBubble{
   position:relative;display:flex;align-items:center;justify-content:center;
-  width:42px;height:42px;margin:0 auto;border-radius:50%;
+  width:38px;height:38px;margin:0 auto;border-radius:50%;
   border:3px solid #fff;box-shadow:0 5px 12px rgba(0,0,0,.35),inset 0 -6px 10px rgba(0,0,0,.18);
-  font-size:19px;color:#fff;font-weight:900;line-height:1;
+  font-size:17px;color:#fff;font-weight:900;line-height:1;
   transition:transform .15s ease;
+  animation:tmBob 2.6s ease-in-out infinite;
 }
 #emaTownMap .tmPin .tmBubble::after{
   content:"";position:absolute;left:50%;bottom:-8px;width:12px;height:12px;
@@ -75,10 +91,9 @@
   box-shadow:0 2px 6px rgba(0,0,0,.25);z-index:2;letter-spacing:1px;
 }
 #emaTownMap .tmPin .tmLabel{
-  position:absolute;bottom:0;left:50%;transform:translateX(-50%);
   background:rgba(255,255,255,.93);color:#23402c;border-radius:999px;
   padding:1px 8px;font-size:11px;font-weight:800;white-space:nowrap;
-  box-shadow:0 2px 6px rgba(0,0,0,.2);
+  box-shadow:0 2px 6px rgba(0,0,0,.2);pointer-events:none;
 }
 #emaTownMap .tmPin[data-kind="home"] .tmBubble{background:radial-gradient(circle at 35% 30%,#4fce7d,#1e9e52)}
 #emaTownMap .tmPin[data-kind="friend"] .tmBubble{font-size:18px}
@@ -104,6 +119,19 @@
 #emaTownMap .tmBar .bFriends{background:linear-gradient(180deg,#35b6c9,#17839b)}
 #emaTownMap .tmBar .bShop{background:linear-gradient(180deg,#b45ce0,#8e44c9)}
 #emaTownMap .tmBar .bClose{background:linear-gradient(180deg,#7ed957,#4caf2e);font-size:15px;font-weight:900}
+
+/* delicate zoom cluster, opposite corner */
+#emaTownMap .tmZoom{
+  position:absolute;bottom:10px;right:10px;z-index:5;
+  display:flex;flex-direction:column;gap:3px;
+}
+#emaTownMap .tmZoom button{
+  width:37px;height:37px;border-radius:50%;cursor:pointer;padding:0;
+  border:2px solid rgba(255,255,255,.9);color:#23402c;font-size:16px;font-weight:900;line-height:1;
+  background:rgba(255,255,255,.92);display:grid;place-items:center;
+  box-shadow:0 4px 11px rgba(0,0,0,.28);
+}
+#emaTownMap .tmZoom button:active{transform:scale(.92)}
 
 #emaTownMap .tmFriends{
   position:absolute;bottom:56px;left:10px;z-index:5;direction:rtl;

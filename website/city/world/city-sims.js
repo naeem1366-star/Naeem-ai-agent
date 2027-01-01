@@ -2346,13 +2346,23 @@
         watch.position.set(.035, -.5, .01); watch.rotation.x = Math.PI / 2; armR.add(watch);
       }
     }
+    // soft contact shadow grounds the character in the room
+    const blob = new T.Mesh(new T.CircleGeometry(.44, 24),
+      new T.MeshBasicMaterial({ color: 0x1e2e1e, transparent: true, opacity: .26, depthWrite: false }));
+    blob.rotation.x = -Math.PI / 2; blob.position.y = .02; blob.renderOrder = 1;
+    g.add(blob);
     g.scale.setScalar(scale * PERSON_SCALE);
     g.userData.parts = { legL, legR, armL, armR };
     g.userData.pose = (phase, speed) => {
-      const swing = Math.min(1, speed) * Math.sin(phase) * .62;
+      const f = Math.min(1, speed);
+      const swing = f * Math.sin(phase) * .62;
       legL.rotation.x = swing; legR.rotation.x = -swing;
       armL.rotation.x = -swing * .75; armR.rotation.x = swing * .75;
-      g.position.y = Math.abs(Math.sin(phase)) * .04 * Math.min(1, speed);
+      armL.rotation.z = -.1 - f * .06; armR.rotation.z = .1 + f * .06;
+      torso.rotation.x = f * .09;                       // gentle forward lean while moving
+      const breathe = (1 - f) * Math.sin(performance.now() / 620) * .012;
+      torso.scale.set(1.06 + breathe, 1 + breathe * .6, .8);
+      g.position.y = Math.abs(Math.sin(phase)) * .045 * f;
     };
     return g;
   }
@@ -2702,6 +2712,16 @@
     refreshWallet();
 
     /* ----- three setup ----- */
+    const QUALITY = { low: { pixelRatio: 1, shadow: 1024 }, medium: { pixelRatio: 1.5, shadow: 1536 },
+                      high: { pixelRatio: 2, shadow: 2048 }, ultra: { pixelRatio: 2, shadow: 2048 } };
+    let quality = "medium";
+    try {
+      const saved = localStorage.getItem("ema.junior.quality.v1");
+      if (QUALITY[saved]) quality = saved;
+      else if ((navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4) quality = "low";
+      else if (!/Android|iPhone|iPad/i.test(navigator.userAgent)) quality = "high";
+    } catch { /* private mode */ }
+    root.dataset.quality = quality;
     const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -2726,17 +2746,41 @@
     scene.fog = new T.Fog(0xa8d4ea, 60, 140);
     if (window.__emaHomeEnvTex) { scene.environment = window.__emaHomeEnvTex; scene.environmentIntensity = .5; }
     // warm Sims-like light: soft sky fill + gentle sun shadows
-    scene.add(new T.HemisphereLight(0xfff3dd, 0x9a8a68, 1.5));
+    const hemi = new T.HemisphereLight(0xfff3dd, 0x9a8a68, 1.5); scene.add(hemi);
     const sun = new T.DirectionalLight(0xffdfae, 2.45);
     sun.position.set(-14, 22, 10); sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(QUALITY[quality].shadow, QUALITY[quality].shadow);
     sun.shadow.radius = 4;
     sun.shadow.bias = -0.0004;
     sun.shadow.camera.left = -20; sun.shadow.camera.right = 20;
     sun.shadow.camera.top = 20; sun.shadow.camera.bottom = -20;
     scene.add(sun);
+    const roomLights = [];
     for (const [x, z] of [[3, 1], [-5, -3.5], [-5, 3], [6.7, -4]].map(([x, z]) => [x * HS, z * HS])) {
       const p = new T.PointLight(0xffd9a1, 14, 11, 1.8); p.position.set(x, 2.7, z); scene.add(p);
+      roomLights.push(p);
+    }
+    /* cinematic day/night: sun arc, golden hour, blue night, warm interiors */
+    const DAY = { bg: new T.Color(0xa8d4ea), sun: new T.Color(0xffdfae), hemiSky: new T.Color(0xfff3dd) };
+    const GOLD = { bg: new T.Color(0xf2c184), sun: new T.Color(0xffa54e), hemiSky: new T.Color(0xffe3c0) };
+    const NIGHT = { bg: new T.Color(0x1d2c47), sun: new T.Color(0x8fb4e8), hemiSky: new T.Color(0x5a6f96) };
+    const tmpC = new T.Color();
+    function updateDayNight() {
+      const hour = (home.clockMin / 60) % 24;
+      const sunAngle = (hour - 6) / 12 * Math.PI;          // sunrise 6, sunset 18
+      const elev = Math.sin(sunAngle);                      // -1..1
+      const dayF = Math.max(0, Math.min(1, (elev + .18) / .55));
+      const goldF = Math.max(0, 1 - Math.abs(elev - .12) / .3) * (hour > 12 ? 1 : .7);
+      sun.position.set(Math.cos(sunAngle) * -20, 6 + Math.max(0, elev) * 20, 10);
+      sun.intensity = .22 + dayF * 2.25;
+      sun.color.copy(tmpC.copy(NIGHT.sun).lerp(DAY.sun, dayF)).lerp(GOLD.sun, goldF * .75);
+      hemi.intensity = .42 + dayF * 1.08;
+      hemi.color.copy(tmpC.copy(NIGHT.hemiSky).lerp(DAY.hemiSky, dayF)).lerp(GOLD.hemiSky, goldF * .6);
+      scene.background.copy(tmpC.copy(NIGHT.bg).lerp(DAY.bg, dayF)).lerp(GOLD.bg, goldF * .65);
+      scene.fog.color.copy(scene.background);
+      for (const p of roomLights) p.intensity = 9 + (1 - dayF) * 17;
+      renderer.toneMappingExposure = 1.02 + dayF * .16 + goldF * .05;
+      root.dataset.daynight = dayF > .75 ? "day" : goldF > .45 ? "golden" : dayF > .25 ? "dusk" : "night";
     }
     const camera = new T.PerspectiveCamera(50, 1, .1, 220);
     const ray = new T.Raycaster(), pointer = new T.Vector2();
@@ -3342,8 +3386,8 @@
       applyWallHeights(true);
     }
     function applyWallHeights(instant = false) {
-      const target = wallsUp || cameraMode === "third" ? 3.1 : 1.15;
-      const frontTarget = cameraMode === "plan" ? .5 : 1.05;
+      const target = wallsUp || cameraMode === "third" ? 3.1 : 2.05;
+      const frontTarget = cameraMode === "plan" ? .85 : 1.05;
       const set = (mesh, h) => {
         const body = mesh.getObjectByName("wallBody"), trim = mesh.getObjectByName("wallTrim");
         if (!body) return;
@@ -4566,7 +4610,7 @@
     }
 
     /* ----- camera + zoom (buttons, wheel, two-finger pinch) ----- */
-    const cam = { yaw: Math.PI, pitch: .42, planX: 0, planZ: 0, planDist: 23.5 };
+    const cam = { yaw: Math.PI, pitch: .42, planX: 0, planZ: 0, planDist: 22.5 };
     const ZOOM_MIN = .55, ZOOM_MAX = 2.8;
     let zoom = 1, zoomTarget = 1;
     root.dataset.zoom = "1";
@@ -4594,7 +4638,7 @@
         // the whole house stays in frame. Zoom keeps the view centre fixed.
         const fit = camera.aspect >= 1.3 ? 1 : Math.min(1.85, 1.3 / Math.max(.45, camera.aspect));
         const d = cam.planDist * fit / zoom;
-        camera.position.set(cam.planX, d * .92, cam.planZ + d * .52);
+        camera.position.set(cam.planX, d * .74, cam.planZ + d * .68); // Sims-like ~52deg elevation: walls/furniture depth reads 3D
         camera.lookAt(cam.planX, 0, cam.planZ - .6);
       } else {
         const back = 5.6 / zoom;
@@ -4939,7 +4983,7 @@
     /* ----- resize + loop ----- */
     function resize() {
       const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
-      const ratio = Math.min(devicePixelRatio || 1, 2, 1920 / w, 1200 / h);
+      const ratio = Math.min(devicePixelRatio || 1, QUALITY[quality].pixelRatio, 1920 / w, 1200 / h);
       renderer.setPixelRatio(Math.max(1, ratio));
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
@@ -4955,7 +4999,7 @@
     rebuildItems();
     renderNeeds();
     // explicit: a fresh visit always opens in plan view from above
-    cam.planX = 0; cam.planZ = 0; cam.planDist = 23.5;
+    cam.planX = 0; cam.planZ = 0; cam.planDist = 22.5;
     setCamera("plan");
     root.dataset.camera = "plan";
     updateCamera(0);
@@ -4968,7 +5012,8 @@
       if (home.needs.energy < 35) toast("😴 خسته‌ای؛ برو بخواب تا انرژی بگیری.");
       else if (home.needs.hygiene < 35) toast("🚿 وقتشه دوش بگیری تا تازه شوی.");
     }, 2600);
-    let last = performance.now(), frame = 0, needTick = 0;
+    let last = performance.now(), frame = 0, needTick = 0, frameCount2 = 0;
+    updateDayNight();
     const loop = (now) => {
       if (dead) return;
       frame = requestAnimationFrame(loop);
@@ -5015,6 +5060,7 @@
         npc.mesh.rotation.y = Math.PI + Math.sin(now / 2400 + i) * .25;
       }
       applyWallHeights();
+      if ((frameCount2 = (frameCount2 + 1) % 30) === 0) updateDayNight();
       updateCamera(dt);
       updateContext();
       renderer.render(scene, camera);

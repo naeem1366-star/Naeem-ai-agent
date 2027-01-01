@@ -485,6 +485,75 @@
     }
     window.__emaCitizens = { citizens: citizens.map((c) => c.name), memory, bubbles };
 
+
+    /* living nature: birds over the park, butterflies, falling leaves */
+    const birds = [], butterflies = [], leaves = [];
+    {
+      const birdMat = M(0x37424a, .8), bellyMat = M(0xf5f0e2, .85);
+      for (let i = 0; i < 5; i++) {
+        const b = new T.Group();
+        sph(b, .22, birdMat, 0, 0, 0, .8, .75, 1.5);
+        sph(b, .16, bellyMat, 0, -.08, .12, .7, .6, 1.1);
+        sph(b, .14, birdMat, 0, .11, .33);
+        const wings = [];
+        for (const sd of [-1, 1]) {
+          const pivot = new T.Group(); pivot.position.set(sd * .12, .1, 0); b.add(pivot);
+          sph(pivot, .34, birdMat, sd * .42, 0, -.03, 1.5, .12, .62);
+          wings.push({ pivot, s: sd });
+        }
+        root.add(b);
+        birds.push({ g: b, wings, cx: -4 + i * 3, cz: 14 + (i % 3) * 4,
+                     r: 9 + i * 2.2, h: 13 + (i % 3) * 2.4, sp: .16 + i * .02, ph: i * 1.9 });
+      }
+      const wingCols = [0xf28c28, 0xb45ce0, 0x3d9db8, 0xe85d75, 0xf2c94c];
+      for (let i = 0; i < 5; i++) {
+        const bf = new T.Group();
+        sph(bf, .06, M(0x2b2f36, .8), 0, 0, 0, .7, .7, 1.7);
+        const wings = [];
+        for (const sd of [-1, 1]) {
+          const pivot = new T.Group(); bf.add(pivot);
+          const wing = new T.Mesh(new T.CircleGeometry(.2, 12),
+            new T.MeshStandardMaterial({ color: wingCols[i], roughness: .7, side: T.DoubleSide }));
+          wing.position.set(sd * .2, 0, 0); wing.rotation.x = -Math.PI / 2; wing.scale.set(1, .72, 1);
+          pivot.add(wing);
+          wings.push({ pivot, s: sd });
+        }
+        root.add(bf);
+        butterflies.push({ g: bf, wings, x: -8 + i * 3.4, z: 12 + (i % 3) * 3.6, ph: i * 2.1 });
+      }
+      const leafCols = [0xe08a3c, 0x7ac74f, 0xf2c94c, 0xd96f2e];
+      for (let i = 0; i < 26; i++) {
+        const leaf = new T.Mesh(new T.CircleGeometry(.11, 6),
+          new T.MeshStandardMaterial({ color: leafCols[i % 4], roughness: .9, side: T.DoubleSide }));
+        leaf.position.set(-16 + Math.random() * 32, Math.random() * 7, 4 + Math.random() * 22);
+        root.add(leaf);
+        leaves.push({ m: leaf, ph: Math.random() * 9, fall: .35 + Math.random() * .4 });
+      }
+    }
+    function natureTick(t, dt) {
+      for (const b of birds) {
+        const a = t * b.sp + b.ph;
+        b.g.position.set(b.cx + Math.cos(a) * b.r, b.h + Math.sin(t * .9 + b.ph) * .8, b.cz + Math.sin(a) * b.r * .62);
+        b.g.rotation.y = -a;
+        const flap = Math.sin(t * 9 + b.ph * 3) * .75;
+        for (const w of b.wings) w.pivot.rotation.z = w.s * flap;
+      }
+      for (const bf of butterflies) {
+        bf.g.position.set(bf.x + Math.sin(t * .55 + bf.ph) * 2.4,
+          1.5 + Math.sin(t * 2.1 + bf.ph) * .4,
+          bf.z + Math.cos(t * .42 + bf.ph) * 2.0);
+        bf.g.rotation.y = Math.cos(t * .55 + bf.ph) * 1.2;
+        const flap = Math.sin(t * 16 + bf.ph) * .95;
+        for (const w of bf.wings) w.pivot.rotation.z = w.s * flap;
+      }
+      for (const lf of leaves) {
+        lf.m.position.y -= dt * lf.fall;
+        lf.m.position.x += Math.sin(t * 1.7 + lf.ph) * dt * .8;
+        lf.m.rotation.set(t * 1.3 + lf.ph, t * 1.7 + lf.ph, lf.ph);
+        if (lf.m.position.y < .1) lf.m.position.y = 6.5 + Math.random() * 2;
+      }
+    }
+
     /* animation: light, pauses when hidden / popup open */
     let last = performance.now();
     function tick(now) {
@@ -492,6 +561,7 @@
       const t = now / 1000, dt = Math.min(.05, (now - last) / 1000); last = now;
       if (document.hidden || document.getElementById("popup")?.open) return;
       citizenTick(now);
+      natureTick(t, dt);
       for (const m of movers) {
         const [x, y, z, ry] = m.path(t);
         const px = m.obj.position.x, pz = m.obj.position.z;
@@ -521,7 +591,7 @@
       }
     }
     requestAnimationFrame(tick);
-    window.__emaCityDetails = { root, movers: movers.length };
+    window.__emaCityDetails = { root, movers: movers.length, birds: birds.length, butterflies: butterflies.length };
     /* start the game at home, like Sims; city is one tap away */
     const homeBtn = document.createElement("button");
     homeBtn.id = "emaHomeBtn"; homeBtn.type = "button";

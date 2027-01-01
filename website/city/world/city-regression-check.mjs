@@ -252,7 +252,7 @@ for (const marker of ['EXT_color_buffer_half_float', 'EXT_float_blend',
 const sims = fs.readFileSync('website/city/world/city-sims.js', 'utf8');
 const simsCss = fs.readFileSync('website/city/world/city-sims.css', 'utf8');
 new vm.Script(sims, { filename: 'city-sims.js' });
-if (!html.includes('./city-sims.css?v=7') || !html.includes('./city-sims.js?v=11') ||
+if (!html.includes('./city-sims.css?v=7') || !html.includes('./city-sims.js?v=13') ||
     !sims.includes('window.emaJuniorFurnitureStoreScene = function') ||
     !sims.includes('ema.sims.home.v2') || !sims.includes('emaJunior.localCredits.v1') ||
     !sims.includes('window.emaJuniorLocalCredits') ||
@@ -348,7 +348,7 @@ if (!js.includes('m.studyWeek=Array.isArray(m.studyWeek)?m.studyWeek:[]') ||
     !js.includes('گوشی و شهر فعلاً باز نشد') ||
     !js.includes('برگشت به شهر') ||
     !js.includes('function A2(){') ||
-    !html.includes('./city-v51.js?v=123') || !html.includes('./city-sims.js?v=11')) {
+    !html.includes('./city-v51.js?v=123') || !html.includes('./city-sims.js?v=13')) {
   throw new Error('Life (گوشی و شهر) error resilience is not wired');
 }
 
@@ -370,7 +370,7 @@ if (!js.includes('gNoise(gUv*14.)') || !js.includes('agg=gHash(floor(vWorld.xz*2
 // central park decluttered and floating stars removed/shrunk.
 const details = fs.readFileSync('website/city/world/city-details.js', 'utf8');
 new vm.Script(details, { filename: 'city-details.js' });
-if (!html.includes('./city-details.js?v=4') ||
+if (!html.includes('./city-details.js?v=5') ||
     !details.includes('police: true') || !details.includes('ambulance: true') ||
     !details.includes('broken: true') || !details.includes('بستنی') ||
     !details.includes('تعمیرگاه') || !details.includes('mailbox') ||
@@ -390,7 +390,7 @@ if (!sims.includes('openFoodMenu') || !sims.includes('چلوکباب') ||
     !sims.includes('previewFor(item.item_key)') || !sims.includes('simsCardPreview') ||
     !sims.includes('"dishwasher"') || !sims.includes('"coffee_maker"') ||
     !sims.includes('tickActivity(now)') ||
-    !html.includes('./city-sims.js?v=11')) {
+    !html.includes('./city-sims.js?v=13')) {
   throw new Error('Life-mode actions / shop previews are not wired');
 }
 
@@ -436,7 +436,7 @@ if (!sims.includes('const PERSON_SCALE = .8') ||
     !sims.includes('mesh.scale.set(1 / HS, 1, 1 / HS)') ||
     !sims.includes('function separatePeople()') ||
     !sims.includes('function deoverlapNameTags()') ||
-    !sims.includes('planDist: 23.5') ||
+    !sims.includes('planDist: 22.5') ||
     !sims.includes('personHeight: 2.13 * PERSON_SCALE')) {
   throw new Error('Real person scale / roomy house not wired');
 }
@@ -477,4 +477,44 @@ for (const marker of ['notifySims', '__emaSimsNotify', 'simsNotifyStack', 'notif
 for (const marker of ['.simsNotifyStack', '.simsNotify-credit', '.simsNotify-garden',
                       '.simsNotify-warn', 'prefers-reduced-motion']) {
   if (!simsCss.includes(marker)) throw new Error('Notification CSS missing: ' + marker);
+}
+
+// Real 3D town map (flat SVG map rejected by the user): Three.js isometric
+// scene, modelled buildings, pins projected onto them, tap pin/building.
+const townMap = fs.readFileSync('website/city/world/city-map.js', 'utf8');
+const townMapCss = fs.readFileSync('website/city/world/city-map.css', 'utf8');
+new vm.Script(townMap, { filename: 'city-map.js' });
+if (!html.includes('./city-map.css?v=3') || !html.includes('./city-map.js?v=3')) {
+  throw new Error('3D town map assets not versioned in index.html');
+}
+for (const marker of ['WebGLRenderer', 'OrthographicCamera', 'PCFSoftShadowMap',
+                      'venueBuilding', 'houseBuilding', 'emptyLot', 'hipRoof',
+                      'windowUnit', 'doorUnit', 'signBand', 'flowerBed', 'stall(',
+                      'ray.intersectObjects(clickables', 'userData.mapItem',
+                      'webgl-3d', '__emaTownMap3d', 'pinH', 'activate(it)']) {
+  if (!townMap.includes(marker)) throw new Error('3D town map missing: ' + marker);
+}
+if (townMap.includes('<svg') || townMap.includes('tmSvg') || townMapCss.includes('.tmSvg')) {
+  throw new Error('Flat SVG town map must stay removed');
+}
+for (const marker of ['.tmCanvas', '.tmPin', '.tmZoom', 'tmBob']) {
+  if (!townMapCss.includes(marker)) throw new Error('3D town map CSS missing: ' + marker);
+}
+// Interiors read as real 3D: Sims-like plan elevation + taller cutaway walls.
+if (!sims.includes('d * .74') || !sims.includes('d * .68') ||
+    !sims.includes('? 3.1 : 2.05') || !sims.includes('frontTarget = cameraMode === "plan" ? .85')) {
+  throw new Error('Interior 3D camera/wall depth not wired');
+}
+
+// Cinematic graphics spec layers: weather/golden hour/rain/puddles, birds,
+// butterflies, contact shadows, PBR bump, quality profiles + adaptive,
+// interior day/night cycle and softer character pose.
+for (const marker of ['cycleWeather', 'WEATHER_LOOK', 'puddleGroup', 'birds.push',
+                      'butterflies.push', 'contactMat', 'bumpMap', 'QUALITY',
+                      'ema.junior.quality.v1', 'dataset.adaptive', 'mergeStatic']) {
+  if (!townMap.includes(marker)) throw new Error('Graphics spec layer missing in map: ' + marker);
+}
+for (const marker of ['updateDayNight', 'roomLights', 'dataset.daynight', 'QUALITY',
+                      'ema.junior.quality.v1', 'forward lean', 'contact shadow']) {
+  if (!sims.includes(marker)) throw new Error('Graphics spec layer missing in interiors: ' + marker);
 }
