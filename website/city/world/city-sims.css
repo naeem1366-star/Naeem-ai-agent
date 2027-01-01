@@ -489,6 +489,7 @@ body.simsOpen #content { padding: 0; margin: 0; height: 100%; overflow: hidden; 
 .simsSeedPacket.locked { filter: grayscale(.85); opacity: .75; }
 .simsSeedNote { color: #eaf7e0; font-size: 11.5px; margin: 0; align-self: center; max-width: 300px; line-height: 1.7; }
 .simsGardenTag { background: rgba(30,80,40,.78); }
+.simsSeedPacket.simsBuildPlot { --packet: #8a5a3b; width: 118px; }
 @media (max-width: 700px) {
   .simsSeedPacket { width: 74px; }
   .simsSeedIcon { font-size: 24px; }

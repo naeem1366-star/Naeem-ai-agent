@@ -44,7 +44,7 @@ if (!lifeSim.includes('نیازهای شخصیت') || !lifeSim.includes('شغل 
 new vm.Script(store, { filename: 'home-store.js' });
 if (!html.includes('./home-store.css?v=3') || !html.includes('./home-store.js?v=4') ||
     !html.includes('data-open="homeInterior"') ||
-    !js.includes('window.emaJuniorFurnitureStoreScene') || !js.includes('autoEntryKey') || !js.includes('e.atlas?.lots') || !js.includes('designs.get(id)') || js.includes('c.land?.forEach') || !js.includes('doorPoint(item,id)') || !js.includes('front=depth-.69') || !js.includes('roomDoorPoint=best.door') || !js.includes('distance<=7.2') || !js.includes('distance=Math.hypot(roomDoorPoint.x-c.pos.x,roomDoorPoint.z-c.pos.z)') || !js.includes('if(!roomTarget||!roomDoorPoint||c.build') || !js.includes('e.load(missing)') || !js.includes('async function G(){if(!h)return;f.hidden=!1,d.onclick=') || !js.includes('i=Fx(r,n,{host:on') || !js.includes('lowPowerDevice?1.25:safeRender?1.5:2') || !js.includes('lowPowerDevice') || !js.includes('navigator.deviceMemory') || !js.includes('powerPreference:mobileDevice?"low-power":"high-performance"') ||
+    !js.includes('window.emaJuniorFurnitureStoreScene') || !js.includes('autoEntryKey') || !js.includes('e.atlas?.lots') || !js.includes('designs.get(id)') || js.includes('c.land?.forEach') || !js.includes('doorPoint(item,id)') || !js.includes('front=depth-.69') || !js.includes('roomDoorPoint=best.door') || !js.includes('distance<=9.5') || !js.includes('distance=Math.hypot(roomDoorPoint.x-c.pos.x,roomDoorPoint.z-c.pos.z)') || !js.includes('if(!roomTarget||!roomDoorPoint||c.build') || !js.includes('e.load(missing)') || !js.includes('async function G(){if(!h)return;f.hidden=!1,d.onclick=') || !js.includes('i=Fx(r,n,{host:on') || !js.includes('lowPowerDevice?1.25:safeRender?1.5:2') || !js.includes('lowPowerDevice') || !js.includes('navigator.deviceMemory') || !js.includes('powerPreference:mobileDevice?"low-power":"high-performance"') ||
     !js.includes('action.hidden=true') || !js.includes('n("furnitureStore",') ||
     !store.includes('function roomShell(size)') || !store.includes('function roomDetails(size)') ||
     !store.includes('window opening') || !store.includes('front entry opening') ||
@@ -223,7 +223,7 @@ if (js.includes('location.replace("/city#login")') || js.includes('برای ور
 // Door button must not be overridden by the site frame, splash must not hang,
 // and graphics quality values must stay at the restored high-quality settings.
 if (!js.includes('button.dataset.context!=="door"') || !js.includes('window.__emaJuniorCity') ||
-    !html.includes('شهر دیر باز شد') || !html.includes('city-v51.js?v=123') ||
+    !html.includes('شهر دیر باز شد') || !html.includes('city-v51.js?v=124') ||
     !js.includes('HemisphereLight(16777211,16769003,1.85)') ||
     !js.includes('DirectionalLight(16774108,2.28)') ||
     !js.includes('FogExp2(12118271,.0018)') ||
@@ -252,7 +252,7 @@ for (const marker of ['EXT_color_buffer_half_float', 'EXT_float_blend',
 const sims = fs.readFileSync('website/city/world/city-sims.js', 'utf8');
 const simsCss = fs.readFileSync('website/city/world/city-sims.css', 'utf8');
 new vm.Script(sims, { filename: 'city-sims.js' });
-if (!html.includes('./city-sims.css?v=7') || !html.includes('./city-sims.js?v=13') ||
+if (!html.includes('./city-sims.css?v=8') || !html.includes('./city-sims.js?v=14') ||
     !sims.includes('window.emaJuniorFurnitureStoreScene = function') ||
     !sims.includes('ema.sims.home.v2') || !sims.includes('emaJunior.localCredits.v1') ||
     !sims.includes('window.emaJuniorLocalCredits') ||
@@ -277,7 +277,7 @@ if (!html.includes('./city-sims.css?v=7') || !html.includes('./city-sims.js?v=13
 const ageJs = fs.readFileSync('website/city/world/city-age.js', 'utf8');
 const ageCss = fs.readFileSync('website/city/world/city-age.css', 'utf8');
 new vm.Script(ageJs, { filename: 'city-age.js' });
-if (!html.includes('./city-v51.js?v=123') ||
+if (!html.includes('./city-v51.js?v=124') ||
     !html.includes('./city-age.css?v=1') || !html.includes('./city-age.js?v=1') ||
     !ageJs.includes('ema.junior.age.v1') || !ageJs.includes('emaAgePicker') ||
     !ageJs.includes('emaAgeBadge') || !ageJs.includes('window.emaJuniorAge') ||
@@ -348,7 +348,7 @@ if (!js.includes('m.studyWeek=Array.isArray(m.studyWeek)?m.studyWeek:[]') ||
     !js.includes('گوشی و شهر فعلاً باز نشد') ||
     !js.includes('برگشت به شهر') ||
     !js.includes('function A2(){') ||
-    !html.includes('./city-v51.js?v=123') || !html.includes('./city-sims.js?v=13')) {
+    !html.includes('./city-v51.js?v=124') || !html.includes('./city-sims.js?v=14')) {
   throw new Error('Life (گوشی و شهر) error resilience is not wired');
 }
 
@@ -370,10 +370,10 @@ if (!js.includes('gNoise(gUv*14.)') || !js.includes('agg=gHash(floor(vWorld.xz*2
 // central park decluttered and floating stars removed/shrunk.
 const details = fs.readFileSync('website/city/world/city-details.js', 'utf8');
 new vm.Script(details, { filename: 'city-details.js' });
-if (!html.includes('./city-details.js?v=5') ||
+if (!html.includes('./city-details.js?v=6') ||
     !details.includes('police: true') || !details.includes('ambulance: true') ||
-    !details.includes('broken: true') || !details.includes('بستنی') ||
-    !details.includes('تعمیرگاه') || !details.includes('mailbox') ||
+    details.includes('broken: true') || details.includes('گاری بستنی') ||
+    !details.includes('mailbox') ||
     !details.includes('function dog()') || !details.includes('clearcoat') ||
     js.includes('else if(s===-1){$x(t)') ||
     !js.includes('star(0,.62,-.1,.34,.14,t)')) {
@@ -390,7 +390,7 @@ if (!sims.includes('openFoodMenu') || !sims.includes('چلوکباب') ||
     !sims.includes('previewFor(item.item_key)') || !sims.includes('simsCardPreview') ||
     !sims.includes('"dishwasher"') || !sims.includes('"coffee_maker"') ||
     !sims.includes('tickActivity(now)') ||
-    !html.includes('./city-sims.js?v=13')) {
+    !html.includes('./city-sims.js?v=14')) {
   throw new Error('Life-mode actions / shop previews are not wired');
 }
 
@@ -484,7 +484,7 @@ for (const marker of ['.simsNotifyStack', '.simsNotify-credit', '.simsNotify-gar
 const townMap = fs.readFileSync('website/city/world/city-map.js', 'utf8');
 const townMapCss = fs.readFileSync('website/city/world/city-map.css', 'utf8');
 new vm.Script(townMap, { filename: 'city-map.js' });
-if (!html.includes('./city-map.css?v=3') || !html.includes('./city-map.js?v=3')) {
+if (!html.includes('./city-map.css?v=4') || !html.includes('./city-map.js?v=4')) {
   throw new Error('3D town map assets not versioned in index.html');
 }
 for (const marker of ['WebGLRenderer', 'OrthographicCamera', 'PCFSoftShadowMap',
@@ -517,4 +517,20 @@ for (const marker of ['cycleWeather', 'WEATHER_LOOK', 'puddleGroup', 'birds.push
 for (const marker of ['updateDayNight', 'roomLights', 'dataset.daynight', 'QUALITY',
                       'ema.junior.quality.v1', 'forward lean', 'contact shadow']) {
   if (!sims.includes(marker)) throw new Error('Graphics spec layer missing in interiors: ' + marker);
+}
+
+// User rejection fix (1 Jan 2027): every venue door in the city is
+// enterable, no street stalls, park simple, garden plots are built by
+// the child (not pre-placed), detailed police/ambulance cars.
+if (!js.includes('"house","villa","castle","tower","shop","cafe","school","library","hospital","bank","pharmacy","gym","municipality","market","garage","icecream"]') ||
+    !js.includes('ورود به تعمیرگاه') || !js.includes('ورود به داروخانه') ||
+    !js.includes('distance<11') || !js.includes('distance<=9.5')) {
+  throw new Error('All venue doors must be enterable from the city');
+}
+if (!sims.includes('function buildPlot') || !sims.includes('unbuilt') ||
+    !sims.includes('کرت بساز')) {
+  throw new Error('Garden plots must be built by the child, not pre-placed');
+}
+if (details.includes('broken: true') || !details.includes('simple park: only')) {
+  throw new Error('Street stalls must stay removed and park simple');
 }

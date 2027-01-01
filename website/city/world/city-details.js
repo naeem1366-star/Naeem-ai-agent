@@ -1,7 +1,8 @@
 /* EMA Junior — fine Sims-3-style city life details.
-   Detailed cars (police / ambulance), motorcycle rider, citizen with dog,
-   ice-cream cart, mechanic with broken cars, mailboxes + delicate flowers
-   and trees in front of varied houses, cafe/library/school/market signs.
+   Detailed cars (police / ambulance / ordinary), motorcycle rider, citizen
+   with dog, talking citizens, mailboxes + delicate flowers and trees in
+   front of varied houses, and a simple central park (play equipment, grass,
+   trees, benches). No street stalls or street sign scenes.
    Light: a handful of animated groups, shared materials, no post-processing. */
 (function () {
   "use strict";
@@ -32,9 +33,10 @@
     const M = (c, r = .55, extra = {}) =>
       new T.MeshStandardMaterial({ color: c, roughness: r, envMapIntensity: .65, ...extra });
     const paint = (c) => new T.MeshPhysicalMaterial({
-      color: c, roughness: .22, metalness: .05, clearcoat: .85, clearcoatRoughness: .18, envMapIntensity: 1.1 });
+      color: c, roughness: .18, metalness: .05, clearcoat: 1, clearcoatRoughness: .08, envMapIntensity: 1.25 });
     const glass = new T.MeshPhysicalMaterial({
-      color: 0x9fd2e8, roughness: .06, metalness: 0, transparent: true, opacity: .72, envMapIntensity: 1.4 });
+      color: 0x18242f, roughness: .05, metalness: .12, clearcoat: 1,
+      clearcoatRoughness: .06, envMapIntensity: 1.7 });
     const tyre = M(0x1c1e22, .92), chrome = M(0xd7dde2, .18, { metalness: .85 }),
       dark = M(0x2b2f36, .6), white = M(0xf7f5ef, .5);
 
@@ -58,79 +60,163 @@
       o.position.set(x, y, z); o.rotation.y = ry; g.add(o); return o;
     }
 
-    /* ---------- detailed car ---------- */
+    /* ---------- detailed car (sedan / police / ambulance van) ---------- */
     function car(color, opts = {}) {
       const g = new T.Group(), body = paint(color);
-      // soft rounded body: lower shell + tapered nose/tail + cabin
-      sph(g, 1, body, 0, .52, 0, .92, .42, 2.25);
-      box(g, 1.72, .5, 4.1, body, 0, .55, 0);
-      sph(g, 1, body, 0, .62, 1.95, .86, .34, .55);          // nose
-      sph(g, 1, body, 0, .66, -1.95, .88, .38, .5);          // tail
-      const cabin = sph(g, 1, glass, 0, 1.02, -.18, .8, .5, 1.28);
-      cabin.castShadow = false;
-      sph(g, 1, body, 0, 1.32, -.22, .78, .16, 1.05);        // roof
-      for (const s of [-1, 1]) {
-        box(g, .06, .5, .09, body, s * .8, 1.02, .78);       // A pillars
-        box(g, .06, .5, .09, body, s * .8, 1.02, -1.12);     // C pillars
-        box(g, .05, .07, .34, chrome, s * .9, .82, .28);     // door handles
-        box(g, .05, .07, .34, chrome, s * .9, .82, -.62);
-        const mir = box(g, .2, .13, .06, body, s * 1.0, 1.06, .86); // mirrors
-        box(g, .03, .1, .16, chrome, s * 1.1, 1.06, .86);
-        // headlights / taillights
-        const hl = sph(g, .13, M(0xfff3c4, .15, { emissive: 0xffdf8a, emissiveIntensity: .9 }),
-          s * .58, .68, 2.28, 1.25, .75, .5); hl.castShadow = false;
-        const tl = box(g, .42, .11, .05, M(0xc22e35, .25, { emissive: 0x8f1016, emissiveIntensity: .7 }),
-          s * .55, .74, -2.32); tl.castShadow = false;
-        box(g, .04, .1, 3.4, chrome, s * .9, .34, 0);        // side skirt chrome
+      const glassDark = new T.MeshPhysicalMaterial({
+        color: 0x101c26, roughness: .05, metalness: .15, clearcoat: 1,
+        clearcoatRoughness: .06, envMapIntensity: 1.8 });
+      const redLens = M(0xc22e35, .2, { emissive: 0x8f1016, emissiveIntensity: .8 });
+      const headLens = M(0xfff6d8, .12, { emissive: 0xffdf8a, emissiveIntensity: 1.1 });
+      // smooth extruded side profile (x = length, front +x) with bevelled edges
+      function profile(pts, width, mat, bevel = .1) {
+        const shape = new T.Shape();
+        pts.forEach(([px, py], i) => i ? shape.lineTo(px, py) : shape.moveTo(px, py));
+        shape.closePath();
+        const depth = width - bevel * 2;
+        const geo = new T.ExtrudeGeometry(shape, { depth, steps: 1, bevelEnabled: true,
+          bevelThickness: bevel, bevelSize: bevel * .9, bevelSegments: 3 });
+        const o = new T.Mesh(geo, mat);
+        o.rotation.y = -Math.PI / 2; o.position.x = depth / 2;
+        o.castShadow = o.receiveShadow = true; g.add(o); return o;
       }
-      box(g, 1.5, .16, .08, dark, 0, .42, 2.34);             // grille
-      box(g, .62, .17, .03, white, 0, .42, 2.4);             // front plate
-      box(g, .62, .17, .03, white, 0, .5, -2.38);            // rear plate
-      const wheels = [];
-      for (const sx of [-1, 1]) for (const zz of [1.42, -1.42]) {
-        const w = new T.Group(); w.position.set(sx * .86, .36, zz); g.add(w);
-        const t = new T.Mesh(new T.TorusGeometry(.27, .11, 12, 24), tyre);
-        t.rotation.y = Math.PI / 2; t.castShadow = true; w.add(t);
-        const hub = cyl(w, .2, .2, .1, chrome, 0, 0, 0, 18); hub.rotation.z = Math.PI / 2;
+      const wheels = [], steer = [];
+      function wheel(sx, zz, archX) {
+        const arch = new T.Mesh(new T.CircleGeometry(.47, 26), M(0x14171b, .95));
+        arch.position.set(sx * archX, .38, zz); arch.rotation.y = sx * Math.PI / 2;
+        g.add(arch);
+        const trim = new T.Mesh(new T.TorusGeometry(.47, .035, 8, 28), body);
+        trim.position.set(sx * (archX + .01), .38, zz); trim.rotation.y = Math.PI / 2;
+        trim.castShadow = true; g.add(trim);
+        const pivot = new T.Group(); pivot.position.set(sx * (archX - .06), .38, zz); g.add(pivot);
+        const spin = new T.Group(); pivot.add(spin);
+        const t = new T.Mesh(new T.TorusGeometry(.27, .115, 14, 30), tyre);
+        t.rotation.y = Math.PI / 2; t.castShadow = true; spin.add(t);
+        const wall = cyl(spin, .3, .3, .13, tyre, 0, 0, 0, 26); wall.rotation.z = Math.PI / 2;
+        const disc = cyl(spin, .17, .17, .15, M(0x9aa2a8, .35, { metalness: .7 }), 0, 0, 0, 20);
+        disc.rotation.z = Math.PI / 2;
+        const rim = new T.Mesh(new T.TorusGeometry(.21, .035, 10, 26), chrome);
+        rim.position.x = sx * .075; rim.rotation.y = Math.PI / 2; spin.add(rim);
         for (let i = 0; i < 5; i++) {
-          const sp = box(w, .05, .34, .05, chrome, sx * .05, 0, 0);
+          const sp = box(spin, .05, .38, .075, chrome, sx * .07, 0, 0);
           sp.rotation.x = i * Math.PI * 2 / 5;
         }
-        wheels.push(w);
+        const hub = cyl(spin, .07, .07, .17, chrome, 0, 0, 0, 14); hub.rotation.z = Math.PI / 2;
+        wheels.push(spin);
+        if (zz > 0) steer.push(pivot);
       }
-      g.userData.wheels = wheels;
-      if (opts.police) {
-        box(g, 1.78, .34, 4.16, white, 0, .78, 0);
-        box(g, 1.8, .12, 4.18, M(0x1d4e89, .35), 0, .58, 0);
-        sign(g, "پلیس", "#ffffff", "#1d4e89", 1.5, 0, .82, 2.42);
-        const bar = box(g, 1.1, .13, .34, dark, 0, 1.56, -.2);
-        const red = box(g, .48, .15, .3, M(0xff2a2a, .2, { emissive: 0xff0000, emissiveIntensity: 2 }), -.28, 1.58, -.2);
-        const blue = box(g, .48, .15, .3, M(0x2266ff, .2, { emissive: 0x0044ff, emissiveIntensity: 2 }), .28, 1.58, -.2);
+      function plate(z, ry, y = .42) {
+        sign(g, "ایران ۱۲۳۴۵", "#ffffff", "#263746", .68, 0, y, z, ry);
+      }
+      function lightBar(y, z) {
+        box(g, 1.16, .07, .38, dark, 0, y, z);
+        const red = box(g, .5, .15, .32,
+          M(0xff2a2a, .18, { emissive: 0xff0000, emissiveIntensity: 2 }), -.3, y + .1, z);
+        const blue = box(g, .5, .15, .32,
+          M(0x2266ff, .18, { emissive: 0x0044ff, emissiveIntensity: 2 }), .3, y + .1, z);
+        box(g, .14, .13, .3, white, 0, y + .1, z);
         red.castShadow = blue.castShadow = false;
         g.userData.flash = [red.material, blue.material];
       }
-      if (opts.ambulance) {
-        box(g, 1.84, .95, 2.5, white, 0, 1.0, -1.0);         // box body
-        box(g, 1.86, .2, 4.2, M(0xd63a3a, .35), 0, .62, 0);  // red stripe
+      function mirrors(x, y, z) {
         for (const s of [-1, 1]) {
-          box(g, .04, .62, .2, M(0xd63a3a, .4), s * .94, 1.12, -1.0);
-          box(g, .04, .2, .62, M(0xd63a3a, .4), s * .94, 1.12, -1.0);
+          box(g, .24, .04, .05, dark, s * (x - .12), y - .06, z);
+          sph(g, .11, body, s * x, y, z, 1.15, .72, .55);
+          box(g, .17, .11, .02, glassDark, s * x, y, z - .065);
         }
-        sign(g, "آمبولانس", "#ffffff", "#c22e35", 1.6, 0, 1.18, -2.28, Math.PI);
-        const red = box(g, .4, .13, .28, M(0xff2a2a, .2, { emissive: 0xff0000, emissiveIntensity: 1.6 }), -.3, 1.56, .55);
-        const blue = box(g, .4, .13, .28, M(0x2266ff, .2, { emissive: 0x0044ff, emissiveIntensity: 1.6 }), .3, 1.56, .55);
-        red.castShadow = blue.castShadow = false;
-        g.userData.flash = [red.material, blue.material];
       }
-      if (opts.broken) { // open hood, missing wheel, jack
-        const hood = box(g, 1.5, .06, 1.1, body, 0, 1.12, 1.72); hood.rotation.x = -.72;
-        box(g, 1.3, .3, .9, dark, 0, .72, 1.8);
-        wheels[0].visible = false;
-        const jack = cyl(g, .05, .09, .5, M(0xd63a3a, .5), .95, .25, 1.42, 8);
-        const spare = new T.Mesh(new T.TorusGeometry(.27, .11, 12, 24), tyre);
-        spare.position.set(1.35, .3, 1.9); spare.rotation.set(.4, .3, 0);
-        spare.castShadow = true; g.add(spare);
-        g.rotation.z = .035;
+
+      if (opts.ambulance) {
+        // real van silhouette: tall box body + sloped windshield + short nose
+        profile([[-2.3, .3], [-2.34, 1.92], [-2.18, 2.08], [.55, 2.08], [1.55, 1.05],
+          [2.22, .86], [2.32, .46], [2.08, .28], [-2.02, .26]], 1.92, body, .08);
+        const shield = box(g, 1.62, 1.38, .05, glassDark, 0, 1.59, 1.08);
+        shield.rotation.x = -.76; shield.castShadow = false;
+        for (const s of [-1, 1]) {
+          box(g, .03, .48, .55, glassDark, s * .97, 1.55, .62);          // cab window
+          box(g, .03, .5, .72, glassDark, s * .97, 1.62, -1.78);         // rear side window
+          box(g, .03, .24, 4.35, M(0xd63a3a, .35), s * .97, .94, -.05);   // red stripe
+          box(g, .025, 1.5, .03, dark, s * .975, 1.18, .42);              // sliding-door seam
+          box(g, .025, .03, 1.15, dark, s * .975, 1.86, -.18);
+          box(g, .04, .05, .3, chrome, s * .98, 1.08, .18);               // door handle
+          // red cross + name on the box side
+          box(g, .03, .62, .19, M(0xd63a3a, .4), s * .98, 1.52, -1.15);
+          box(g, .03, .19, .62, M(0xd63a3a, .4), s * .98, 1.52, -1.15);
+          sign(g, "آمبولانس", "#ffffff", "#c22e35", 1.15, s * .985, 1.52, -.25, s * Math.PI / 2);
+          const hl = sph(g, .14, headLens, s * .62, .72, 2.28, 1.5, .8, .55); hl.castShadow = false;
+          const tl = box(g, .14, .52, .05, redLens, s * .84, .92, -2.36); tl.castShadow = false;
+          box(g, .5, .42, .03, glassDark, s * .46, 1.74, -2.36);         // rear door windows
+        }
+        box(g, 1.05, .18, .06, dark, 0, .56, 2.31);                       // grille
+        for (let i = 0; i < 3; i++) box(g, 1.0, .025, .02, chrome, 0, .5 + i * .07, 2.35);
+        box(g, 1.8, .22, .08, dark, 0, .32, 2.28);                        // front bumper
+        box(g, 1.84, .2, .08, dark, 0, .34, -2.34);                       // rear bumper
+        box(g, .03, 1.62, .03, dark, 0, 1.18, -2.37);                     // rear door seam
+        box(g, 1.84, .24, .03, M(0xd63a3a, .35), 0, .94, -2.37);
+        sign(g, "آمبولانس", "#ffffff", "#c22e35", 1.45, 0, 1.34, -2.38, Math.PI);
+        plate(2.34, 0, .44); plate(-2.4, Math.PI, .58);
+        mirrors(1.08, 1.42, 1.32);
+        box(g, 1.1, .14, 1.3, white, 0, 2.16, -1.25);                     // roof A/C pod
+        lightBar(2.16, .32);
+        for (const sx of [-1, 1]) { wheel(sx, 1.5, .965); wheel(sx, -1.55, .965); }
+        g.userData.wheels = wheels; g.userData.steer = steer;
+        return g;
+      }
+
+      // sedan: lower body with hood/trunk slope + glass cabin + roof
+      profile([[-2.18, .32], [-2.24, .62], [-2.12, .86], [-1.5, .92], [.9, .9],
+        [1.75, .82], [2.18, .66], [2.24, .42], [2.05, .28], [-1.95, .26]], 1.78, body, .11);
+      const cabin = profile([[-1.38, .86], [-.8, 1.34], [.42, 1.38], [1.08, .88],
+        [.6, .84], [-.9, .84]], 1.56, glassDark, .09);
+      cabin.castShadow = false;
+      sph(g, 1, body, 0, 1.43, -.17, .74, .1, .96);                       // roof panel
+      for (const s of [-1, 1]) {
+        const aP = box(g, .07, .66, .1, body, s * .79, 1.12, .78); aP.rotation.x = -.62;
+        box(g, .06, .52, .08, body, s * .8, 1.12, -.16);                  // B pillar
+        const cP = box(g, .07, .62, .12, body, s * .79, 1.1, -1.06); cP.rotation.x = .58;
+        box(g, .03, .045, 2.25, chrome, s * .83, .93, -.14);              // window chrome
+        box(g, .02, .54, .025, dark, s * .905, .62, .52);                 // door seams
+        box(g, .02, .54, .025, dark, s * .905, .62, -.58);
+        box(g, .04, .05, .27, chrome, s * .91, .81, .3);                  // handles
+        box(g, .04, .05, .27, chrome, s * .91, .81, -.8);
+        box(g, .05, .15, 2.7, dark, s * .88, .3, 0);                      // side skirt
+        box(g, .03, .04, 2.7, chrome, s * .9, .4, 0);
+        const hl = sph(g, .15, headLens, s * .58, .72, 2.2, 1.55, .72, .6); hl.castShadow = false;
+        const drl = box(g, .46, .045, .03,
+          M(0xeaf6ff, .15, { emissive: 0xbfe3ff, emissiveIntensity: 1.4 }), s * .56, .82, 2.27);
+        drl.rotation.y = -s * .16; drl.castShadow = false;
+        const fog = sph(g, .07, headLens, s * .7, .38, 2.26, 1.2, .8, .5); fog.castShadow = false;
+        const tl = box(g, .52, .11, .05, redLens, s * .56, .8, -2.24); tl.castShadow = false;
+        const ex = cyl(g, .055, .055, .2, chrome, s * .62, .27, -2.28, 12); ex.rotation.x = Math.PI / 2;
+        cyl(g, .04, .04, .02, dark, s * .62, .27, -2.38, 12).rotation.x = Math.PI / 2;
+        const hoodLine = box(g, .025, .015, 1.15, dark, s * .46, .905, 1.32);
+        hoodLine.rotation.x = .09;
+      }
+      box(g, 1.08, .2, .06, dark, 0, .56, 2.27);                          // grille
+      for (let i = 0; i < 3; i++) box(g, 1.02, .025, .02, chrome, 0, .5 + i * .07, 2.31);
+      const emblem = cyl(g, .09, .09, .03, chrome, 0, .58, 2.32, 18); emblem.rotation.x = Math.PI / 2;
+      box(g, 1.5, .15, .05, dark, 0, .33, 2.25);                          // bumper intake
+      box(g, 1.34, .07, .04, redLens, 0, .8, -2.25);                      // rear light bar
+      plate(2.3, 0, .4); plate(-2.28, Math.PI, .58);
+      mirrors(1.0, 1.04, .84);
+      sph(g, .12, body, 0, 1.54, -.78, .45, .75, 1.5);                    // shark-fin antenna
+      for (const s of [-1, 1]) {
+        const wiper = box(g, .03, .02, .62, dark, s * .34, .98, .98);
+        wiper.rotation.set(-.62, 0, s * .5);
+      }
+      for (const sx of [-1, 1]) { wheel(sx, 1.42, .895); wheel(sx, -1.42, .895); }
+      g.userData.wheels = wheels; g.userData.steer = steer;
+
+      if (opts.police) {
+        for (const s of [-1, 1]) {
+          box(g, .03, .34, 3.95, M(0x1d4e89, .3), s * .905, .6, -.05);    // blue side band
+          const refl = box(g, .03, .07, 3.95,
+            M(0x9fd2ff, .25, { emissive: 0x3a7bd5, emissiveIntensity: .55 }), s * .91, .82, -.05);
+          refl.castShadow = false;
+          sign(g, "پلیس", "#1d4e89", "#ffffff", 1.4, s * .93, .6, -.12, s * Math.PI / 2);
+        }
+        sign(g, "پلیس", "#ffffff", "#1d4e89", 1.05, 0, .9, 1.32).rotation.x = -Math.PI / 2 + .09;
+        lightBar(1.56, -.16);
       }
       return g;
     }
@@ -211,6 +297,8 @@
     /* ---------- street life (animated, few groups) ---------- */
     const movers = [];
     function mover(obj, path, speed, phase = 0) {
+      const [x, y, z, ry] = path(0);
+      obj.position.set(x, y, z); obj.rotation.y = ry;
       root.add(obj); movers.push({ obj, path, speed, phase }); return obj;
     }
     // police car patrolling the south road, ambulance on the east road
@@ -256,100 +344,19 @@
     }, 1);
     walker.userData.walk = wp; walker.userData.dog = dg;
 
-    /* ---------- parked / standing scenes ---------- */
-    // ambulance parked by the hospital corner + sign
-    const amb = car(0xffffff, { ambulance: true });
-    amb.position.set(27.5, 0, 14); amb.rotation.y = .12; root.add(amb);
-    const hosp = new T.Group(); hosp.position.set(29.5, 0, 8); root.add(hosp);
-    cyl(hosp, .05, .06, 2.6, dark, 0, 1.3, 0, 8);
-    sign(hosp, "بیمارستان +", "#ffffff", "#c22e35", 2.6, 0, 2.7, 0, -Math.PI / 2);
-
-    // mechanic in overalls + two broken cars + sign
-    const garage = new T.Group(); garage.position.set(-28, 0, 10); garage.rotation.y = Math.PI / 2; root.add(garage);
-    sign(garage, "تعمیرگاه", "#263746", "#ffd97a", 3.2, 0, 3.1, -1.5);
-    for (const sx of [-1, 1]) cyl(garage, .06, .07, 3.1, dark, sx * 1.7, 1.55, -1.5, 8);
-    const bc1 = car(0x7a8894, { broken: true }); bc1.position.set(-2.6, 0, 1.2); bc1.rotation.y = .3; garage.add(bc1);
-    const bc2 = car(0x4a7a5e, { broken: true }); bc2.position.set(2.7, 0, 1.6); bc2.rotation.y = -.22; garage.add(bc2);
-    const mech = person(0x2e5a8a, 0x2e5a8a, 0xd99e6a, 0xd63a3a);
-    mech.position.set(-.9, 0, 2.6); mech.rotation.y = -.6; garage.add(mech);
-    box(garage, .7, .45, .45, M(0xc22e35, .5), .4, .23, 2.7);   // toolbox
-    for (let i = 0; i < 3; i++) {
-      const t = new T.Mesh(new T.TorusGeometry(.3, .11, 10, 22), tyre);
-      t.position.set(4.6, .32 + i * .24, -.6); t.rotation.x = Math.PI / 2;
-      t.castShadow = true; garage.add(t);
-    }
-
-    // ice-cream cart + vendor at the park edge
-    const ice = new T.Group(); ice.position.set(9.5, 0, 18.2); ice.rotation.y = -.25; root.add(ice);
-    box(ice, 1.7, .95, .95, white, 0, .72, 0);
-    box(ice, 1.74, .16, .99, M(0xe85d75, .45), 0, 1.26, 0);
-    for (const sx of [-1, 1]) {
-      const w = new T.Mesh(new T.TorusGeometry(.3, .07, 10, 22), dark);
-      w.position.set(sx * .72, .32, .52); w.castShadow = true; ice.add(w);
-      cyl(ice, .03, .03, 1.5, chrome, sx * .8, 1.9, -.4, 8);
-    }
-    const canopy = cyl(ice, .12, 1.55, .55, M(0xe85d75, .7), 0, 2.75, 0, 18);
-    sign(ice, "بستنی", "#fff5f7", "#c22e5e", 1.5, 0, .78, .5);
-    const scoops = [0xf7c8d8, 0xfff3c4, 0xbfe3c8, 0xc8a87e];
-    scoops.forEach((c, i) => {
-      cyl(ice, .02, .07, .3, M(0xd9a86a, .8), -.55 + i * .37, 1.5, .28, 8);
-      sph(ice, .11, M(c, .55), -.55 + i * .37, 1.72, .28);
-    });
-    const vendor = person(0xffffff, 0x3c5a78, 0xe8b48c, 0xe85d75);
-    vendor.position.set(0, 0, -1.05); vendor.rotation.y = 0; ice.add(vendor);
-
-    // cafe tables + umbrella, library bench + bicycle, school flag + sign, market crates
-    const cafe = new T.Group(); cafe.position.set(-12, 0, 18.4); root.add(cafe);
-    /* sign removed: building signs live on the real buildings, not street props */
-    for (const dx of [-1.3, .2, 1.6]) {
-      cyl(cafe, .42, .42, .05, white, dx, .72, .4, 18);
-      cyl(cafe, .035, .035, .7, chrome, dx, .36, .4, 8);
-      cyl(cafe, .05, .05, .12, M(0xffffff, .4), dx + .15, .8, .35, 10);
-      box(cafe, .42, .5, .42, M(0x8a6a4a, .8), dx - .62, .25, .4);
-    }
-    cyl(cafe, .035, .045, 2.3, dark, .2, 1.15, .4, 8);
-    cyl(cafe, .1, 1.35, .42, M(0x3f7d6b, .75), .2, 2.42, .4, 16);
-
-    const lib = new T.Group(); lib.position.set(15.5, 0, -18.6); lib.rotation.y = Math.PI; root.add(lib);
-    /* sign removed: building signs live on the real buildings, not street props */
-    box(lib, 1.9, .09, .5, M(0x8a6a4a, .85), -1.4, .48, .5);
-    box(lib, 1.9, .45, .08, M(0x8a6a4a, .85), -1.4, .82, .28);
-    for (const sx of [-1, 1]) box(lib, .08, .48, .45, dark, -1.4 + sx * .8, .24, .5);
-    { // bicycle
-      const bike = new T.Group(); bike.position.set(1.6, 0, .6); bike.rotation.y = .5; lib.add(bike);
-      for (const zz of [.55, -.55]) {
-        const w = new T.Mesh(new T.TorusGeometry(.34, .035, 8, 26), dark);
-        w.position.set(0, .36, zz); w.castShadow = true; bike.add(w);
-      }
-      const frame = M(0xc22e35, .35);
-      const bar1 = cyl(bike, .028, .028, 1.05, frame, 0, .62, .05, 7); bar1.rotation.x = 1.15;
-      const bar2 = cyl(bike, .028, .028, .8, frame, 0, .55, -.28, 7); bar2.rotation.x = -.7;
-      box(bike, .34, .05, .05, chrome, 0, .98, .48);
-      box(bike, .3, .07, .24, dark, 0, .92, -.42);
-      box(bike, .42, .3, .34, M(0xc8a87e, .85), 0, .78, .68); // basket
-    }
-
-    const school = new T.Group(); school.position.set(-15.5, 0, -18.6); school.rotation.y = Math.PI; root.add(school);
-    /* sign removed: building signs live on the real buildings, not street props */
-    /* no flag */
-    const kid1 = person(0xf2b84b, 0x3c5a78); kid1.scale.setScalar(.72);
-    kid1.position.set(-.8, 0, .9); school.add(kid1);
-    const kid2 = person(0xe85d75, 0x5a4a7a); kid2.scale.setScalar(.68);
-    kid2.position.set(.1, 0, 1.15); kid2.rotation.y = .7; school.add(kid2);
-    box(school, .34, .44, .16, M(0x2e6da8, .8), -.8, .78, .72); // backpack
-
-    const market = new T.Group(); market.position.set(-19, 0, -12); market.rotation.y = Math.PI / 2; root.add(market);
-    sign(market, "بازار", "#5a3a1e", "#ffd97a", 2.0, 0, 2.6, -.7);
-    const fruit = [0xe8734a, 0xf2b84b, 0xc22e35, 0x7ab648];
-    fruit.forEach((c, i) => {
-      box(market, .85, .34, .6, M(0xa87c50, .9), -1.5 + i * 1.0, .35, .4);
-      for (let j = 0; j < 6; j++)
-        sph(market, .11, M(c, .55), -1.72 + i * 1.0 + (j % 3) * .24, .6, .28 + Math.floor(j / 3) * .24);
-    });
-    cyl(market, .1, 1.9, .45, M(0xe8734a, .75), 0, 2.35, .35, 4);
-
     /* simple park: only children's play equipment, grass, trees, benches */
     const park = new T.Group(); park.position.set(0, 0, 2); root.add(park);
+    { // plain grass lawn under the play equipment
+      const lawn = new T.Mesh(new T.CircleGeometry(11, 44), M(0x6fae57, 1));
+      lawn.rotation.x = -Math.PI / 2; lawn.scale.set(1.3, .85, 1);
+      lawn.position.y = .02; lawn.receiveShadow = true; park.add(lawn);
+    }
+    function bench(x, z, ry) {
+      const b = new T.Group(); b.position.set(x, 0, z); b.rotation.y = ry; park.add(b);
+      for (let i = 0; i < 3; i++) box(b, 1.9, .06, .13, M(0x9a7350, .85), 0, .46, -.16 + i * .16);
+      for (let i = 0; i < 2; i++) box(b, 1.9, .13, .05, M(0x9a7350, .85), 0, .72 + i * .22, -.26);
+      for (const sx of [-1, 1]) box(b, .08, .46, .44, dark, sx * .82, .23, 0);
+    }
     { // swing set
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
         const leg = cyl(park, .05, .05, 2.6, M(0x2e9db8, .5), sx * 2.2, 1.25, sz * .55, 8);
@@ -387,10 +394,11 @@
         sph(park, .2, M(c, .7), x + .38, .95, z);
       }
     }
-    for (const [x, z] of [[-9, -2], [9, -2], [-9, 8], [9, 8]]) {
+    for (const [x, z] of [[-9, -2], [9, -2], [-9, 8], [9, 8], [-11, 3], [11, 3]]) {
       const tr = tree(4.2, 0x5da354); tr.position.set(x, 0, z); park.add(tr);
-      const fl = flowers(2.2); fl.position.set(x * .82, 0, z + 1.6); park.add(fl);
     }
+    bench(-4.6, -3.4, 0); bench(4.6, -3.4, 0);
+    bench(-8.6, 4.6, Math.PI / 2); bench(8.6, 4.6, -Math.PI / 2);
     window.__emaPark = park;
 
     /* varied house fronts: mailbox, delicate flowers, small tree, awning */
@@ -563,12 +571,26 @@
       citizenTick(now);
       natureTick(t, dt);
       for (const m of movers) {
-        const [x, y, z, ry] = m.path(t);
+        const [x, y, z] = m.path(t);
         const px = m.obj.position.x, pz = m.obj.position.z;
-        m.obj.position.set(x, y, z); m.obj.rotation.y = ry;
-        const dist = Math.hypot(x - px, z - pz);
-        if (m.obj.userData.wheels)
-          for (const w of m.obj.userData.wheels) w.rotation.x += dist / .36;
+        const dx = x - px, dz = z - pz, dist = Math.hypot(dx, dz);
+        m.obj.position.set(x, y, z);
+        if (dist > 1e-5) {
+          // sine paths already ease in/out at the ends; damp the heading so
+          // turnarounds swing round gently instead of snapping 180 degrees
+          let diff = Math.atan2(dx, dz) - m.obj.rotation.y;
+          diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+          const turn = diff * Math.min(1, dt * 2.4);
+          m.obj.rotation.y += turn;
+          const lean = Math.max(-.05, Math.min(.05, -turn * 1.4));
+          m.obj.rotation.z += (lean - m.obj.rotation.z) * Math.min(1, dt * 5);
+          if (m.obj.userData.steer)
+            for (const st of m.obj.userData.steer)
+              st.rotation.y = Math.max(-.42, Math.min(.42, diff * 1.2));
+          const fwd = Math.sin(m.obj.rotation.y) * dx + Math.cos(m.obj.rotation.y) * dz;
+          if (m.obj.userData.wheels)
+            for (const w of m.obj.userData.wheels) w.rotation.x += fwd / .38;
+        }
         if (m.obj.userData.flash) {
           const on = Math.floor(t * 3) % 2 === 0;
           m.obj.userData.flash[0].emissiveIntensity = on ? 2.4 : .15;
@@ -584,11 +606,6 @@
       if (dg.userData.tail) dg.userData.tail.rotation.z = Math.sin(t * 9) * .5;
       const rb = window.__emaPark?.userData?.roundabout;
       if (rb) rb.rotation.y = t * .35;
-      if (amb.userData.flash) {
-        const on = Math.floor(t * 2) % 2 === 0;
-        amb.userData.flash[0].emissiveIntensity = on ? 1.8 : .2;
-        amb.userData.flash[1].emissiveIntensity = on ? .2 : 1.8;
-      }
     }
     requestAnimationFrame(tick);
     window.__emaCityDetails = { root, movers: movers.length, birds: birds.length, butterflies: butterflies.length };

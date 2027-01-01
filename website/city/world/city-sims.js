@@ -605,7 +605,7 @@
   }
   // modern minimal palette: white / cream / warm grey / light oak,
   // matte black accent, soft green plants
-  const WOOD = () => M(0xc19a6b, .72), DARK = () => M(0x26262a, .5), CREAM = () => M(0xf6f1e8, .88),
+  const WOOD = () => new T.MeshStandardMaterial({ map: woodTexture(), color: 0xd9b98c, roughness: .72, envMapIntensity: .5 }), DARK = () => M(0x26262a, .5), CREAM = () => M(0xf6f1e8, .88),
     CLOTH = () => M(0xb8b2a7, .96), GREEN = () => M(0x4c7a57, .9), METAL = () => M(0x8f979e, .35);
 
   /* light canvas patterns (cached): readable detail, no heavy textures */
@@ -770,6 +770,85 @@
     }
     ctx.strokeStyle = "#b7ab94"; ctx.lineWidth = 4; ctx.strokeRect(8, 8, w - 16, h - 16);
   });
+  /* Sims-like procedural surfaces: soft, clean, lightly textured.
+     Deterministic speckle/strokes so the yard and walls never look flat
+     or noisy; all maps are near-white tints multiplied by material colour
+     where a tint is wanted. */
+  const seeded = (seed) => { let v = seed >>> 0; return () => { v = (v * 1664525 + 1013904223) >>> 0; return v / 4294967296; }; };
+  const grassTexture = () => canvasTex("grass-soft", 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#79a95c"; ctx.fillRect(0, 0, w, h);
+    const rnd = seeded(1234567);
+    for (let i = 0; i < 46; i++) {                       // soft mown patches
+      ctx.fillStyle = i % 2 ? "rgba(140,187,106,.20)" : "rgba(84,133,72,.18)";
+      ctx.beginPath(); ctx.ellipse(rnd() * w, rnd() * h, 22 + rnd() * 42, 12 + rnd() * 24, rnd() * 3, 0, 7); ctx.fill();
+    }
+    const greens = ["#8cbb6a", "#6da354", "#95c473", "#5d9450", "#a4cc7e"];
+    ctx.lineWidth = 1.6; ctx.lineCap = "round";
+    for (let i = 0; i < 2600; i++) {                     // tiny grass blades
+      const x = rnd() * w, y = rnd() * h, lean = (rnd() - .5) * 5;
+      ctx.strokeStyle = greens[(rnd() * greens.length) | 0];
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + lean, y - 4 - rnd() * 5); ctx.stroke();
+    }
+  });
+  const soilTexture = () => canvasTex("soil-soft", 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#6b4a30"; ctx.fillRect(0, 0, w, h);
+    const rnd = seeded(987654);
+    for (let i = 0; i < 900; i++) {
+      ctx.fillStyle = ["rgba(46,30,18,.35)", "rgba(146,104,66,.35)", "rgba(94,64,38,.4)", "rgba(190,150,104,.22)"][(rnd() * 4) | 0];
+      ctx.beginPath(); ctx.ellipse(rnd() * w, rnd() * h, 2 + rnd() * 6, 1.5 + rnd() * 4, rnd() * 3, 0, 7); ctx.fill();
+    }
+  });
+  const woodTexture = () => canvasTex("wood-soft", 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#f2e3cb"; ctx.fillRect(0, 0, w, h);
+    const rnd = seeded(424242);
+    for (let y = 0; y < 4; y++) {
+      ctx.fillStyle = y % 2 ? "rgba(190,150,100,.14)" : "rgba(255,250,238,.20)";
+      ctx.fillRect(0, y * 64, w, 64);
+      ctx.fillStyle = "rgba(150,115,72,.45)"; ctx.fillRect(0, y * 64, w, 3);
+      ctx.strokeStyle = "rgba(165,128,82,.30)"; ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath(); ctx.moveTo(0, y * 64 + 16 + i * 16 + rnd() * 6);
+        ctx.bezierCurveTo(70, y * 64 + 10 + i * 16, 180, y * 64 + 24 + i * 16, w, y * 64 + 15 + i * 16); ctx.stroke();
+      }
+    }
+  });
+  const stuccoTexture = () => canvasTex("stucco-soft", 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#fdfaf3"; ctx.fillRect(0, 0, w, h);
+    const rnd = seeded(13579);
+    for (let i = 0; i < 2400; i++) {
+      ctx.fillStyle = rnd() > .5 ? "rgba(196,178,148,.13)" : "rgba(255,255,255,.35)";
+      ctx.fillRect(rnd() * w, rnd() * h, 2.2, 2.2);
+    }
+    ctx.fillStyle = "rgba(190,170,140,.16)";
+    for (let y = 42; y < h; y += 64) ctx.fillRect(0, y, w, 2);   // faint render joints
+  });
+  const stoneTexture = () => canvasTex("stone-soft", 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#d9cfb8"; ctx.fillRect(0, 0, w, h);
+    const rnd = seeded(24680);
+    for (let i = 0; i < 70; i++) {
+      ctx.fillStyle = ["rgba(184,171,148,.5)", "rgba(232,223,202,.55)", "rgba(160,148,124,.4)"][(rnd() * 3) | 0];
+      ctx.beginPath(); ctx.ellipse(rnd() * w, rnd() * h, 12 + rnd() * 26, 8 + rnd() * 16, rnd() * 3, 0, 7); ctx.fill();
+    }
+    for (let i = 0; i < 1200; i++) {
+      ctx.fillStyle = rnd() > .5 ? "rgba(120,108,86,.18)" : "rgba(255,252,242,.28)";
+      ctx.fillRect(rnd() * w, rnd() * h, 2, 2);
+    }
+  });
+  const shingleTexture = () => canvasTex("shingle-soft", 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#5a5a60"; ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < 6; y++) for (let x = 0; x < 5; x++) {
+      ctx.fillStyle = (x + y) % 2 ? "rgba(255,255,255,.07)" : "rgba(0,0,0,.12)";
+      ctx.fillRect(x * 52 + (y % 2) * 26 - 26, y * 44, 50, 42);
+    }
+    ctx.fillStyle = "rgba(30,30,34,.55)";
+    for (let y = 0; y <= 6; y++) ctx.fillRect(0, y * 44, w, 3);
+  });
+  const texRepeat = (tex, rx, ry) => {
+    const t = tex.clone(); t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.repeat.set(rx, ry); t.needsUpdate = true; return t;
+  };
+  const texTint = (tex, color, rough = .92, rx = 1, ry = 1) =>
+    new T.MeshStandardMaterial({ map: texRepeat(tex, rx, ry), color, roughness: rough, envMapIntensity: .45 });
   function plane(g, w, h, mat, x, y, z, rx = 0, ry = 0) {
     const o = new T.Mesh(new T.PlaneGeometry(w, h), mat);
     o.position.set(x, y, z); o.rotation.x = rx; o.rotation.y = ry;
@@ -2801,7 +2880,7 @@
     }
     function wallMesh(len, color = 0xf5f1e8) {
       const g = new T.Group();
-      const body = box(g, len, 1, .18, M(color, .94), 0, .5, 0);
+      const body = box(g, len, 1, .18, texTint(stuccoTexture(), color, .94, Math.max(1, len / 2.4), 1.4), 0, .5, 0);
       body.name = "wallBody";
       const trim = box(g, len, .07, .24, M(0xc8a87e, .72), 0, 1.0, 0);   // light-oak cap
       trim.name = "wallTrim";
@@ -2850,71 +2929,196 @@
         const sheer = box(g, w - .7, 1.85, .02,
           new T.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .32, roughness: .9 }), 0, 1.66, .1);
         sheer.castShadow = false;
+        // outside face: soft striped awning + flower box, so the yard
+        // reads through the glass and the facade feels lived-in
+        for (let i = 0; i < 7; i++) {
+          const stripe = box(g, (w + .5) / 7, .045, .72,
+            M(i % 2 ? 0xf3ead9 : 0x8fae94, .92), -w / 2 - .25 + (w + .5) * (i + .5) / 7, 2.72, -.34);
+          stripe.rotation.x = -.42; stripe.castShadow = false;
+        }
+        noCast(box(g, w * .82, .2, .3, WOOD(), 0, .78, -.26));       // flower box
+        for (let i = 0; i < 6; i++) {
+          const fx = -w * .34 + i * w * .136;
+          noCast(sph(g, .13, M(i % 2 ? 0x4c9455 : 0x5da354, .95), fx, .95, -.28)).scale.y = .8;
+          noCast(sph(g, .055, M([0xd95f76, 0xf2b134, 0xffffff][i % 3], .75), fx + .05, 1.06, -.34));
+        }
         worldGroup.add(g);
         return g;
       };
-      // ---- yard: striped lawn, path, fence, flower beds, trees ----
-      const yard = box(worldGroup, 34, .1, 26, M(0x7fae5f, .98), 0, -.16, 2); yard.castShadow = false;
-      for (let x = -16; x < 17; x += 2.4)                               // mowing stripes
-        noCast(box(worldGroup, 1.2, .015, 25.6, M(0x8cbb6a, .98), x, -.105, 2));
-      box(worldGroup, 5, .06, 7, M(0xd8cfbc, .92), 2, -.08, 9.5).castShadow = false; // path to door
-      for (let i = 0; i < 5; i++)                                       // stepping stones
-        noCast(cyl(worldGroup, .52, .56, .05, M(0xe8dfca, .95), 2 + (i % 2 ? .35 : -.35), -.04, 7.4 + i * 1.25, 18));
-      for (const [x, z] of [[-10.5, 8], [11, 8.5], [-11, -8], [11.5, -7], [10, 1]]) {
-        const tree = new T.Group(); tree.position.set(x, 0, z);
-        cyl(tree, .14, .22, 1.9, M(0x6b4a2f, .92), 0, .95, 0);
-        sph(tree, 1.25, GREEN(), 0, 2.8, 0); sph(tree, .85, M(0x4c9455, .95), .8, 2.2, .3); sph(tree, .8, M(0x35704a, .95), -.8, 2.3, -.3);
-        for (const [fx, fy, fz] of [[.7, 2.6, .7], [-.8, 2.9, .5], [.1, 3.5, .6]])
-          noCast(sph(tree, .1, M(0xe8862e, .65), fx, fy, fz));
-        worldGroup.add(tree);
-      }
-      // low picket fence with a gate gap at the path
-      const fenceMat = M(0xf3ead9, .9);
-      const picketRun = (x0, z0, x1, z1) => {
-        const len = Math.hypot(x1 - x0, z1 - z0), n = Math.floor(len / .55);
-        for (let i = 0; i <= n; i++) {
-          const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n;
-          const p = box(worldGroup, .13, .78, .05, fenceMat, x, .39, z);
-          p.rotation.y = Math.atan2(x1 - x0, z1 - z0) + Math.PI / 2; p.castShadow = false;
-          const tip = new T.Mesh(new T.ConeGeometry(.09, .16, 4), fenceMat);
-          tip.position.set(x, .85, z); tip.rotation.y = Math.PI / 4; worldGroup.add(tip);
-        }
-        const rail = box(worldGroup, len, .07, .04, fenceMat, (x0 + x1) / 2, .55, (z0 + z1) / 2);
-        rail.rotation.y = -Math.atan2(z1 - z0, x1 - x0); rail.castShadow = false;
-      };
-      picketRun(-13, 12.6, .2, 12.6); picketRun(3.8, 12.6, 13, 12.6);
-      picketRun(-13, 12.6, -13, -9); picketRun(13, 12.6, 13, -9);
-      // mailbox + garden lamps + flower beds along the house
+      // ---- one continuous 3D yard around the house (Sims-like):
+      // textured lawn, stone path from the door to the gate and across
+      // to the garden patch, layered trees/bushes, hedge, picket fence
+      // with an open gate, lanterns, bench and swing. Nothing here is a
+      // shop item: bought shed/tank/wheelbarrow only appear when placed.
       {
-        const post = cyl(worldGroup, .05, .05, 1, WOOD(), 4.4, .5, 11.8);
-        const mailBox = box(worldGroup, .62, .34, .4, M(0x2e7d74, .7), 4.4, 1.12, 11.8);
-        const mailTop = cyl(worldGroup, .2, .2, .62, M(0x35907f, .7), 4.4, 1.29, 11.8);
-        mailTop.rotation.z = Math.PI / 2;
-        box(worldGroup, .05, .3, .05, M(0xc23b4e, .7), 4.75, 1.35, 11.8).castShadow = false;
-      }
-      for (const [x, z] of [[-.6, 8.6], [4.6, 8.6], [-.6, 11.4], [4.6, 11.4]]) {
-        cyl(worldGroup, .035, .05, .62, DARK(), x, .31, z);
-        noCast(sph(worldGroup, .1, new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .8, roughness: .4 }), x, .7, z));
-      }
-      for (const [x, z, w] of [[-4.5, 6.85, 6.4], [6.2, 6.85, 3.4], [-8.85, 0, 0], [8.85, 0, 0]]) {
-        if (w) noCast(box(worldGroup, w, .22, .8, M(0x5b4632, .98), x, .02, z));
-        else noCast(box(worldGroup, .8, .22, 9, M(0x5b4632, .98), x, .02, z));
-        const n = w ? Math.floor(w / .55) : 14;
-        for (let i = 0; i < n; i++) {
-          const fx = w ? x - w / 2 + .3 + i * .55 : x, fz = w ? z : -4 + i * .62;
-          noCast(sph(worldGroup, .17, GREEN(), fx, .24, fz));
-          if (i % 2 === 0) noCast(sph(worldGroup, .07, M([0xd95f76, 0xf2b134, 0xffffff][i % 3], .75), fx + .08, .38, fz + .06));
+        const rnd = seeded(20270101);
+        const leafMats = [0x4c9455, 0x5da354, 0x3e7d4e, 0x6fae5f, 0x35704a].map((c) => M(c, .95));
+        const leafBall = (g, r, x, y, z, i = 0) => {
+          const b = sph(g, r, leafMats[Math.abs(Math.floor(i)) % leafMats.length], x, y, z);
+          b.scale.y = .82; return b;
+        };
+        // lawn: grass texture + very soft mowing stripes
+        const yard = box(worldGroup, 34, .1, 26, texTint(grassTexture(), 0xffffff, .98, 13, 10), 0, -.16, 2);
+        yard.castShadow = false;
+        const stripeMat = new T.MeshStandardMaterial({ color: 0xcde6a8, transparent: true, opacity: .16, roughness: 1 });
+        for (let x = -15.6; x < 17; x += 2.4)
+          noCast(box(worldGroup, 1.2, .012, 25.6, stripeMat, x, -.104, 2));
+        // grass tufts + tiny lawn flowers (instanced, cheap)
+        {
+          const tuft = new T.InstancedMesh(new T.ConeGeometry(.09, .26, 6), M(0xffffff, .95), 260);
+          const dummy = new T.Object3D(), col = new T.Color();
+          let placed = 0, guard = 0;
+          while (placed < 260 && guard++ < 4000) {
+            const x = -16 + rnd() * 32, z = -10.5 + rnd() * 25;
+            if (Math.abs(x) < 8.7 && Math.abs(z) < 6.7) continue;          // house
+            if (Math.abs(x - 2) < 1.25 && z > 6) continue;                 // main path
+            if (x > -8.7 && x < -.5 && z > 7.3 && z < 12.1) continue;      // garden patch
+            if (Math.abs(z - 9.7) < .75 && x > -1 && x < 3.4) continue;    // garden path
+            dummy.position.set(x, -.02, z);
+            dummy.rotation.set((rnd() - .5) * .35, rnd() * 6.3, (rnd() - .5) * .35);
+            const sc = .7 + rnd() * .9; dummy.scale.set(sc, sc * (0.8 + rnd() * .7), sc);
+            dummy.updateMatrix(); tuft.setMatrixAt(placed, dummy.matrix);
+            tuft.setColorAt(placed, col.setHex([0x6da354, 0x8cbb6a, 0x5d9450, 0x95c473][placed % 4]));
+            placed++;
+          }
+          tuft.count = placed; tuft.castShadow = false; tuft.receiveShadow = true;
+          worldGroup.add(tuft);
         }
-      }
-      // dog house in the side yard
-      {
-        const kennel = new T.Group(); kennel.position.set(-10.6, 0, 3.4); kennel.rotation.y = .5;
-        box(kennel, 1.15, .85, 1.05, M(0xa9743f, .9), 0, .43, 0);
-        const roofL = box(kennel, 1.35, .07, .78, M(0xb84a3a, .85), 0, 1.05, -.3); roofL.rotation.x = .62;
-        const roofR = box(kennel, 1.35, .07, .78, M(0xc25544, .85), 0, 1.05, .3); roofR.rotation.x = -.62;
-        const door = cyl(kennel, .27, .27, .05, M(0x3a2c1c, .95), 0, .42, .53); door.rotation.x = Math.PI / 2;
-        cyl(kennel, .17, .13, .09, M(0x2e7d74, .7), .75, .05, .55);
-        worldGroup.add(kennel);
+        // continuous stone path: door -> gate, with a branch to the garden
+        const gravel = texTint(stoneTexture(), 0xe6dcc4, .97, 2, 7);
+        noCast(box(worldGroup, 1.9, .05, 6.8, gravel, 2, -.085, 9.4));
+        noCast(box(worldGroup, 3.4, .05, 1.15, texTint(stoneTexture(), 0xe6dcc4, .97, 4, 1.4), .35, -.085, 9.7));
+        const stoneMat = texTint(stoneTexture(), 0xf2ead6, .95, 1, 1);
+        for (let i = 0; i < 6; i++) {
+          const st = noCast(cyl(worldGroup, .5, .56, .07, stoneMat, 2 + (i % 2 ? .34 : -.34), -.05, 6.9 + i * 1.08, 18));
+          st.scale.z = .82;
+        }
+        for (let i = 0; i < 3; i++) {
+          const st = noCast(cyl(worldGroup, .42, .48, .07, stoneMat, 1.15 - i * 1.05, -.05, 9.7 + (i % 2 ? .18 : -.18), 18));
+          st.scale.z = .82;
+        }
+        // layered trees: tapered trunk, branches, 6 soft leaf layers, fruit
+        const treeAt = (x, z, big = 1) => {
+          const tree = new T.Group(); tree.position.set(x, 0, z); tree.scale.setScalar(big);
+          cyl(tree, .13, .24, 2.0, texTint(woodTexture(), 0x8a6844, .92), 0, 1.0, 0);
+          for (const [rx, rz, a] of [[.5, 0, .7], [-.5, .2, -.7], [.1, -.5, .25]]) {
+            const br = cyl(tree, .05, .09, 1.15, M(0x6b4a2f, .92), rx * .55, 2.15, rz * .55);
+            br.rotation.z = a; br.rotation.x = rz * .8;
+          }
+          leafBall(tree, 1.3, 0, 3.15, 0, x);
+          leafBall(tree, .92, .88, 2.55, .3, x + 1);
+          leafBall(tree, .85, -.88, 2.65, -.3, x + 2);
+          leafBall(tree, .78, .25, 2.45, .85, x + 3);
+          leafBall(tree, .72, -.3, 2.5, -.85, x + 4);
+          leafBall(tree, .62, .1, 3.85, -.15, x + 5);
+          for (const [fx, fy, fz] of [[.8, 2.9, .75], [-.9, 3.1, .55], [.15, 3.9, .65], [1.15, 2.5, -.2], [-.55, 2.45, .9]])
+            noCast(sph(tree, .095, M(0xe8862e, .6), fx, fy, fz));
+          worldGroup.add(tree);
+        };
+        treeAt(-10.5, 8); treeAt(11, 8.5, 1.12); treeAt(-11, -8); treeAt(11.5, -7); treeAt(10.4, 1, .92); treeAt(-10.8, -1.5, .95);
+        // rounded bushes + hedge inside the fence (gate gap kept open)
+        const bushAt = (x, z, r = .42, i = 0) => {
+          leafBall(worldGroup, r, x, r * .72, z, i);
+          leafBall(worldGroup, r * .68, x + r * .62, r * .55, z + r * .3, i + 2);
+          if (i % 2 === 0) noCast(sph(worldGroup, .06, M([0xd95f76, 0xf2b134, 0xffffff][Math.abs(i) % 3], .75), x + r * .4, r * 1.28, z + r * .45));
+        };
+        for (let i = 0, x = -12.2; x <= 12.2; x += 1.15, i++)
+          if (x < -.2 || x > 4.2) bushAt(x, 11.95, .4, i);
+        for (let i = 0, z = -8; z <= 10.8; z += 1.5, i++) { bushAt(-12.35, z, .38, i + 1); bushAt(12.35, z, .38, i + 3); }
+        bushAt(-9.2, 6.9, .5, 2); bushAt(9.3, 6.8, .5, 4); bushAt(8.9, -6.6, .46, 1); bushAt(-9.1, -6.7, .46, 5);
+        // low picket fence with two rails, post caps and an open gate
+        const fenceMat = texTint(woodTexture(), 0xf7efdc, .9, 1, 1);
+        const picketRun = (x0, z0, x1, z1) => {
+          const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.floor(len / .55));
+          const rotY = Math.atan2(x1 - x0, z1 - z0) + Math.PI / 2;
+          for (let i = 0; i <= n; i++) {
+            const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n;
+            const p = box(worldGroup, .13, .8, .05, fenceMat, x, .4, z);
+            p.rotation.y = rotY; p.castShadow = false;
+            const tip = new T.Mesh(new T.ConeGeometry(.09, .17, 4), fenceMat);
+            tip.position.set(x, .88, z); tip.rotation.y = Math.PI / 4; tip.castShadow = false; worldGroup.add(tip);
+          }
+          for (const ry of [.32, .6]) {
+            const rail = box(worldGroup, len, .07, .04, fenceMat, (x0 + x1) / 2, ry, (z0 + z1) / 2);
+            rail.rotation.y = -Math.atan2(z1 - z0, x1 - x0); rail.castShadow = false;
+          }
+        };
+        picketRun(-13, 12.6, .2, 12.6); picketRun(3.8, 12.6, 13, 12.6);
+        picketRun(-13, 12.6, -13, -9); picketRun(13, 12.6, 13, -9); picketRun(-13, -9, 13, -9);
+        for (const gx of [.2, 3.8]) {                                   // gate posts + caps
+          box(worldGroup, .18, 1.05, .18, WOOD(), gx, .52, 12.6);
+          noCast(sph(worldGroup, .13, M(0x2e7d74, .7), gx, 1.12, 12.6));
+        }
+        for (const [gx, dir] of [[.2, 1], [3.8, -1]]) {                 // gates swung open inward
+          const gate = new T.Group(); gate.position.set(gx, 0, 12.6); gate.rotation.y = dir * -.85;
+          for (let i = 0; i < 4; i++) box(gate, .13, .78, .05, fenceMat, dir * (.28 + i * .42), .4, 0).castShadow = false;
+          for (const ry of [.3, .6]) box(gate, 1.7, .07, .04, fenceMat, dir * .88, ry, .02).castShadow = false;
+          worldGroup.add(gate);
+        }
+        // mailbox by the gate
+        {
+          cyl(worldGroup, .05, .05, 1, WOOD(), 4.4, .5, 11.8);
+          box(worldGroup, .62, .34, .4, M(0x2e7d74, .65), 4.4, 1.12, 11.8);
+          const mailTop = cyl(worldGroup, .2, .2, .62, M(0x35907f, .65), 4.4, 1.29, 11.8);
+          mailTop.rotation.z = Math.PI / 2;
+          box(worldGroup, .05, .3, .05, M(0xc23b4e, .7), 4.75, 1.35, 11.8).castShadow = false;
+        }
+        // warm garden lanterns along the path and by the bench
+        const lanternAt = (x, z) => {
+          const g = new T.Group(); g.position.set(x, 0, z);
+          cyl(g, .04, .06, .66, DARK(), 0, .33, 0);
+          box(g, .24, .3, .24, new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .85, roughness: .45 }), 0, .82, 0).castShadow = false;
+          const cap = new T.Mesh(new T.ConeGeometry(.24, .18, 4), M(0x3a3a3e, .8));
+          cap.position.y = 1.06; cap.rotation.y = Math.PI / 4; cap.castShadow = false; g.add(cap);
+          worldGroup.add(g);
+        };
+        for (const [x, z] of [[.55, 8.4], [3.5, 8.4], [.55, 11.3], [3.5, 11.3], [4.9, 10.4], [7.1, 10.4]]) lanternAt(x, z);
+        // flower beds hugging the house walls (soil + layered leaves + blooms)
+        for (const [x, z, w] of [[-4.5, 6.85, 6.4], [6.2, 6.85, 3.4], [-8.85, 0, 0], [8.85, 0, 0]]) {
+          if (w) noCast(box(worldGroup, w, .2, .8, texTint(soilTexture(), 0xffffff, .98, 5, 1), x, .0, z));
+          else noCast(box(worldGroup, .8, .2, 9, texTint(soilTexture(), 0xffffff, .98, 1, 7), x, .0, z));
+          const n = w ? Math.floor(w / .55) : 14;
+          for (let i = 0; i < n; i++) {
+            const fx = w ? x - w / 2 + .3 + i * .55 : x + (i % 2 ? .14 : -.14), fz = w ? z + (i % 2 ? .14 : -.14) : -4 + i * .62;
+            leafBall(worldGroup, .18, fx, .2, fz, i).castShadow = false;
+            if (i % 2 === 0) {
+              cyl(worldGroup, .014, .02, .2, GREEN(), fx + .07, .34, fz + .05).castShadow = false;
+              noCast(sph(worldGroup, .07, M([0xd95f76, 0xf2b134, 0xffffff, 0xe8862e][i % 4], .7), fx + .07, .47, fz + .05));
+            }
+          }
+        }
+        // bench facing the house + A-frame swing, tidy on the right lawn
+        {
+          const bench = new T.Group(); bench.position.set(6.0, 0, 10.9); bench.rotation.y = Math.PI;
+          for (const dz of [-.18, 0, .18]) box(bench, 1.9, .07, .15, WOOD(), 0, .47, dz);
+          for (const dy of [.72, .94]) box(bench, 1.9, .14, .06, WOOD(), 0, dy, -.3);
+          for (const sx of [-.82, .82]) {
+            box(bench, .09, .47, .5, M(0x2e7d74, .6), sx, .24, 0);
+            box(bench, .09, .62, .09, M(0x2e7d74, .6), sx, .72, -.3);
+          }
+          const cushion = sph(bench, .3, M(0xf2b134, .95), -.45, .56, 0); cushion.scale.set(1.25, .38, 1.1);
+          worldGroup.add(bench);
+          const swing = new T.Group(); swing.position.set(8.6, 0, 9.0); swing.rotation.y = -.5;
+          for (const sx of [-1.05, 1.05]) for (const sz of [-.55, .55]) {
+            const leg = cyl(swing, .045, .055, 2.35, WOOD(), sx, 1.12, sz * .62);
+            leg.rotation.x = sz > 0 ? .42 : -.42;
+          }
+          const bar = cyl(swing, .05, .05, 2.5, WOOD(), 0, 2.28, 0); bar.rotation.z = Math.PI / 2;
+          for (const sx of [-.34, .34]) cyl(swing, .016, .016, 1.55, M(0x8f979e, .4), sx, 1.5, 0).castShadow = false;
+          box(swing, .92, .07, .4, WOOD(), 0, .68, 0);
+          const seatCushion = sph(swing, .34, M(0xd95f76, .95), 0, .75, 0); seatCushion.scale.set(1.3, .32, .62);
+          worldGroup.add(swing);
+        }
+        // dog house in the side yard
+        {
+          const kennel = new T.Group(); kennel.position.set(-10.6, 0, 3.4); kennel.rotation.y = .5;
+          box(kennel, 1.15, .85, 1.05, texTint(woodTexture(), 0xc79a68, .9), 0, .43, 0);
+          const roofL = box(kennel, 1.35, .07, .78, M(0xb84a3a, .85), 0, 1.05, -.3); roofL.rotation.x = .62;
+          const roofR = box(kennel, 1.35, .07, .78, M(0xc25544, .85), 0, 1.05, .3); roofR.rotation.x = -.62;
+          const door = cyl(kennel, .27, .27, .05, M(0x3a2c1c, .95), 0, .42, .53); door.rotation.x = Math.PI / 2;
+          cyl(kennel, .17, .13, .09, M(0x2e7d74, .7), .75, .05, .55);
+          worldGroup.add(kennel);
+        }
       }
       if (isVenue) {
         floorZone(0, 0, 18, 12, venue.floor, venue.title);
@@ -3119,7 +3323,7 @@
       patternedFloor(-4.75, 2.5, 6.44, 6.94, "bedroom", 4, 4);
       patternedFloor(6.75, -4.25, 2.44, 3.44, "bath", 2, 3);
       // stone foundation slab under the house
-      noCast(box(worldGroup, 16.7, .22, 12.7, M(0xb8ab94, .95), 0, -.12, 0));
+      noCast(box(worldGroup, 16.7, .22, 12.7, texTint(stoneTexture(), 0xcbbfa4, .95, 9, 7), 0, -.12, 0));
       outerWalls = [];
       const mk = (x, z, len, rot, front = false) => {
         const w = wallMesh(len); w.position.set(x, 0, z); w.rotation.y = rot;
@@ -3131,7 +3335,9 @@
       mk(8, 0, 12, Math.PI / 2).userData.side = "east";
       windowUnit(-7.88, 4.4, Math.PI / 2, 2);                            // bedroom side window
       windowUnit(7.88, 4.9, -Math.PI / 2, 2);                            // living side window
-      mk(-3.5, 6, 9, 0, true); mk(5.5, 6, 5, 0, true);                  // front, door gap x in [1,3]
+      mk(-6.7, 6, 2.6, 0, true); mk(-0.9, 6, 3.8, 0, true);             // front: window gaps + door gap x in [1,3]
+      mk(3.6, 6, 1.2, 0, true); mk(7.4, 6, 1.2, 0, true);
+      windowUnit(-4.1, 6, Math.PI); windowUnit(5.5, 6, Math.PI);        // yard visible from inside
       box(worldGroup, 2, .08, .5, M(0x9b785e, .75), 2, .04, 6);          // threshold
       // open front door with a round window, porch roof and steps
       {
@@ -3142,11 +3348,20 @@
         noCast(sph(doorG, .05, M(0xd9a441, .4), .86, 1.05, .07));
         noCast(box(doorG, .7, .8, .03, M(0x3a3a3e, .65), .48, .55, .045));
         worldGroup.add(doorG);
-        const porch = box(worldGroup, 3.4, .09, 1.7, M(0x4a4a4e, .85), 2, 2.62, 6.95);
+        const porch = box(worldGroup, 3.4, .09, 1.7, texTint(shingleTexture(), 0xffffff, .85, 4, 2), 2, 2.62, 6.95);
         porch.rotation.x = .3;
+        const fascia = box(worldGroup, 3.5, .14, .07, M(0xf7efdc, .9), 2, 2.38, 7.72); fascia.castShadow = false;
         for (const x of [.55, 3.45]) cyl(worldGroup, .06, .07, 2.35, M(0xf3ead9, .9), x, 1.18, 7.6);
-        box(worldGroup, 2.6, .14, 1.1, M(0xd8cfbc, .92), 2, .07, 6.75);
-        box(worldGroup, 2.2, .14, .8, M(0xe4dbc6, .92), 2, .2, 6.5);
+        box(worldGroup, 3.1, .13, 1.75, texTint(woodTexture(), 0xc9a06e, .85, 4, 2), 2, .045, 6.85);  // deck into the path
+        box(worldGroup, 2.2, .12, .55, texTint(stoneTexture(), 0xe8dfca, .92, 3, 1), 2, .02, 7.95);
+        for (const x of [.72, 3.28]) {                                  // planters flanking the door
+          cyl(worldGroup, .24, .18, .42, M(0xb56545, .9), x, .32, 6.55);
+          sph(worldGroup, .3, M(0x4c9455, .95), x, .68, 6.55).scale.y = .85;
+          noCast(sph(worldGroup, .07, M(0xd95f76, .75), x + .14, .86, 6.68));
+          noCast(sph(worldGroup, .06, M(0xf2b134, .75), x - .15, .82, 6.46));
+        }
+        cyl(worldGroup, .015, .015, .3, DARK(), 2, 2.32, 7.45).castShadow = false;   // hanging lantern
+        noCast(sph(worldGroup, .11, new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .95, roughness: .4 }), 2, 2.1, 7.45));
         noCast(sph(worldGroup, .09, new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .9, roughness: .4 }), 3.3, 2.15, 6.25));
         noCast(box(worldGroup, 1.5, .025, .85, M(0xd9d0bc, .97), 2, .02, 5.35)); // plain linen doormat
       }
@@ -3281,7 +3496,8 @@
         }
       }
       for (const e of [-1, 1]) {                                        // eave strips + shingle lines
-        const eave = box(worldGroup, 16.7, .09, 1.55, M(0x4a4a4e, .85), 0, 3.32, e * 6.62);
+        const eave = box(worldGroup, 16.7, .09, 1.55, texTint(shingleTexture(), 0xffffff, .85, 14, 1.4), 0, 3.32, e * 6.62);
+        const fascia = box(worldGroup, 16.7, .16, .08, M(0xf7efdc, .9), 0, 3.16, e * 7.34); fascia.castShadow = false;
         eave.rotation.x = e * .235;
         for (let i = 0; i < 3; i++) {
           const line = box(worldGroup, 16.7, .035, .09, M(0x3a3a3e, .88), 0, 3.42 - i * .11, e * (6.25 + i * .42));
@@ -3784,9 +4000,12 @@
       root.dataset.actionMenu = key;
     }
 
-    /* ----- garden: 6 planting plots in the front yard, seed packets
-       along the bottom (locked ones open with age), watering grows,
-       harvest pays local credit. State persists in localStorage. ----- */
+    /* ----- garden: the front yard starts empty and pretty, with only a
+       subtle marked patch. The child builds each of the 6 plots herself
+       (first free, later ones local credit), then plants seed packets
+       (locked ones open with age), waters, grows and harvests for local
+       credit. Built/planted state persists in localStorage; a plot that
+       was already planted in older saves counts as built. ----- */
     const GARDEN_KEY = "ema.sims.garden.v1";
     const CROPS = {
       lettuce:    { name: "کاهو", icon: "🥬", seedPrice: 8,  reward: 20, unlockAge: 0,  color: 0x95d5b2, packet: "#7cb342" },
@@ -3797,11 +4016,13 @@
       peas:       { name: "نخودفرنگی", icon: "🫛", seedPrice: 16, reward: 46, unlockAge: 13, color: 0x4c9455, packet: "#4c9455" },
     };
     const PLOT_POS = [[-6.8, 8.7], [-4.6, 8.7], [-2.4, 8.7], [-6.8, 10.7], [-4.6, 10.7], [-2.4, 10.7]];
+    const PLOT_COSTS = [0, 40, 60, 80, 100, 120];   // by built count: first plot free
     const STAGE_NAMES = ["بذر", "جوانه", "بوته", "آمادهٔ برداشت"];
     function loadGarden() {
       const fresh = () => ({
         seeds: { lettuce: 2, tomato: 2, carrot: 1, strawberry: 0, sunflower: 0, peas: 0 },
         plots: [null, null, null, null, null, null],
+        built: [false, false, false, false, false, false],
       });
       try {
         const raw = JSON.parse(localStorage.getItem(GARDEN_KEY) || "null");
@@ -3809,6 +4030,8 @@
           const g = fresh();
           g.seeds = { ...g.seeds, ...raw.seeds };
           g.plots = PLOT_POS.map((_, i) => raw.plots[i] || null);
+          // older saves have no `built`: a planted plot was clearly built
+          g.built = PLOT_POS.map((_, i) => !!(raw.built?.[i] || g.plots[i]));
           return g;
         }
       } catch { /* fresh garden */ }
@@ -3817,6 +4040,8 @@
     const garden = loadGarden();
     const saveGarden = () => { try { localStorage.setItem(GARDEN_KEY, JSON.stringify(garden)); } catch { /* ignore */ } };
     saveGarden();
+    const builtCount = () => garden.built.filter(Boolean).length;
+    const plotCost = () => PLOT_COSTS[Math.min(PLOT_COSTS.length - 1, builtCount())];
     let gardenGroup = null;
     const gardenMeshes = [];
     function cropVisual(plot) {
@@ -3826,30 +4051,39 @@
       const stage = Math.min(3, Math.floor(plot.g || 0));
       const spots = [[-.45, -.28], [0, -.3], [.45, -.26], [-.42, .28], [.02, .3], [.46, .26]];
       if (stage === 0) {
-        for (const [x, z] of spots) sph(g, .045, M(0xf3ead9, .9), x, .16, z).castShadow = false;
+        for (const [x, z] of spots) sph(g, .045, M(0xf3ead9, .9), x, .2, z).castShadow = false;
       } else if (stage === 1) {
         for (const [x, z] of spots) {
-          cyl(g, .016, .024, .22, GREEN(), x, .24, z).castShadow = false;
-          const leaf = sph(g, .09, M(0x7cb342, .95), x, .38, z);
-          leaf.scale.set(1.25, .5, .85); leaf.castShadow = false;
+          cyl(g, .016, .024, .24, GREEN(), x, .28, z).castShadow = false;
+          for (const [dx, dz, ry] of [[-.07, 0, .6], [.07, 0, -.6], [0, .06, 0]]) {
+            const leaf = sph(g, .085, M(0x7cb342, .95), x + dx, .42, z + dz);
+            leaf.scale.set(1.3, .45, .8); leaf.rotation.y = ry; leaf.castShadow = false;
+          }
         }
       } else {
         for (const [x, z] of spots) {
-          sph(g, .21, M(0x4c9455, .95), x, .34, z);
-          sph(g, .15, M(0x5da354, .95), x + .1, .46, z - .05);
+          // layered soft foliage, Sims-style
+          sph(g, .22, M(0x4c9455, .95), x, .36, z).scale.y = .85;
+          sph(g, .16, M(0x5da354, .95), x + .11, .48, z - .05).scale.y = .85;
+          sph(g, .13, M(0x6fae5f, .95), x - .12, .46, z + .07).scale.y = .85;
           if (stage === 3) {
             if (plot.crop === "sunflower") {
-              cyl(g, .025, .035, .85, GREEN(), x, .75, z).castShadow = false;
-              const head = cyl(g, .17, .17, .05, M(0xf2b134, .8), x, 1.22, z, 18);
-              head.rotation.x = .5; head.castShadow = false;
-              sph(g, .09, M(0x6e452a, .9), x, 1.24, z + .05).castShadow = false;
+              cyl(g, .025, .035, .9, GREEN(), x, .8, z).castShadow = false;
+              for (let k = 0; k < 8; k++) {
+                const a = k * Math.PI / 4;
+                const petal = sph(g, .075, M(0xf7c948, .8), x + Math.cos(a) * .17, 1.3 + Math.sin(a) * .17, z + .03);
+                petal.scale.set(1, 1, .45); petal.castShadow = false;
+              }
+              sph(g, .1, M(0x6e452a, .9), x, 1.3, z + .05).castShadow = false;
             } else if (plot.crop === "carrot") {
-              sph(g, .07, M(crop.color, .7), x, .22, z + .12).castShadow = false;
+              sph(g, .07, M(crop.color, .7), x, .24, z + .13).castShadow = false;
+              sph(g, .055, M(0x95d5b2, .9), x, .34, z + .13).castShadow = false;
             } else if (plot.crop === "lettuce") {
-              sph(g, .14, M(crop.color, .95), x, .4, z).scale.y = .75;
+              sph(g, .15, M(crop.color, .95), x, .42, z).scale.y = .72;
+              sph(g, .1, M(0xb7e4c7, .95), x, .5, z).scale.y = .7;
             } else {
-              for (const [dx, dz] of [[-.1, .14], [.12, .1], [0, -.14]])
-                sph(g, .065, M(crop.color, .6), x + dx, .44, z + dz).castShadow = false;
+              for (const [dx, dz] of [[-.12, .15], [.13, .11], [0, -.15], [.05, .2]])
+                sph(g, .065, M(crop.color, .55), x + dx, .47, z + dz).castShadow = false;
             }
           }
         }
@@ -3862,54 +4096,104 @@
       for (const tag of labels.querySelectorAll(".simsGardenTag")) tag.remove();
       if (isVenue || visit) { root.dataset.garden = ""; return; }
       gardenGroup = new T.Group(); worldGroup.add(gardenGroup);
-      // shed + wheelbarrow + water tank beside the plots (reference yard)
-      for (const [key, x, z, rot] of [["garden_shed", -9.6, 9.6, .35], ["water_tank", -8.9, 7.2, 0],
-                                      ["wheelbarrow", -1.1, 9.7, -.6], ["garden_tools", -8.6, 11.3, .4]]) {
-        const m = model(key);
-        m.scale.set(1 / HS, 1, 1 / HS); m.position.set(x, 0, z); m.rotation.y = rot;
-        gardenGroup.add(m);
+      const cost = plotCost();
+      const firstUnbuilt = garden.built.findIndex((b) => !b);
+      // subtle marked patch only: soft soil-tinted lawn, stone edging,
+      // corner markers. No ready plots, shed, tank, wheelbarrow or tools:
+      // those appear only if bought in the shop and placed by the child.
+      const zone = box(gardenGroup, 7.7, .045, 4.5,
+        new T.MeshStandardMaterial({ map: texRepeat(soilTexture(), 7, 4), color: 0xb9c49a, transparent: true, opacity: .5, roughness: 1 }),
+        -4.6, -.075, 9.7);
+      zone.castShadow = false;
+      zone.userData.plotIndex = firstUnbuilt >= 0 ? firstUnbuilt : 0;
+      gardenMeshes.push(zone);
+      const edgeMat = texTint(stoneTexture(), 0xe8dfca, .95);
+      for (let i = 0; i < 14; i++) {
+        const x = -8.3 + i * .57;
+        for (const z of [7.5, 11.9]) sph(gardenGroup, .13, edgeMat, x, -.03, z).scale.y = .6;
       }
-      // lanterns + flower border around the garden
-      for (const [x, z] of [[-7.9, 7.9], [-1.3, 7.9], [-7.9, 11.5], [-1.3, 11.5]]) {
-        const lamp = new T.Group(); lamp.position.set(x, 0, z); lamp.scale.set(1 / HS, 1, 1 / HS);
-        box(lamp, .3, .5, .3, CREAM(), 0, .28, 0);
-        box(lamp, .36, .07, .36, M(0x8a5a3b, .8), 0, .57, 0);
-        sph(lamp, .09, new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .9 }), 0, .3, 0).castShadow = false;
-        gardenGroup.add(lamp);
+      for (let i = 0; i < 8; i++) {
+        const z = 7.8 + i * .55;
+        for (const x of [-8.42, -.78]) sph(gardenGroup, .13, edgeMat, x, -.03, z).scale.y = .6;
       }
-      for (let i = 0; i < 12; i++) {
-        const x = -7.7 + i * .58;
-        sph(gardenGroup, .16 / HS + .05, GREEN(), x, .14, 11.75).castShadow = false;
-        if (i % 2 === 0) sph(gardenGroup, .07, M([0xd95f76, 0xffffff, 0xf2b134][i % 3], .75), x + .1, .26, 11.7).castShadow = false;
+      for (const [x, z] of [[-8.42, 7.5], [-.78, 7.5], [-8.42, 11.9], [-.78, 11.9]]) {
+        cyl(gardenGroup, .045, .055, .42, WOOD(), x, .12, z).castShadow = false;
+        sph(gardenGroup, .075, M(0x7cb342, .8), x, .38, z).castShadow = false;
+      }
+      if (builtCount() === 0) {
+        const tag = el("span", "simsRoomTag simsGardenTag", "🌱 محدودهٔ باغچه — بزن و کرت بساز");
+        tag.dataset.x = -4.6; tag.dataset.z = 9.7; labels.append(tag);
       }
       PLOT_POS.forEach(([x, z], i) => {
         const plot = garden.plots[i];
         const g = new T.Group();
         g.position.set(x, 0, z); g.scale.set(1 / HS, 1, 1 / HS);
-        const soil = box(g, 1.8, .16, 1.35, M(0x5b4632, .98), 0, .07, 0);
-        soil.userData.plotIndex = i;
-        for (let r = 0; r < 3; r++)
-          box(g, 1.66, .05, .16, M(0x4a3423, .98), 0, .16, -.42 + r * .42).castShadow = false;
-        for (const s of [-1, 1]) {
-          box(g, 1.95, .2, .09, WOOD(), 0, .1, s * .72);
-          box(g, .09, .2, 1.5, WOOD(), s * .95, .1, 0);
+        if (!garden.built[i]) {
+          // not built yet: faint outline on the grass, tap to build it
+          const patch = box(g, 1.8, .03, 1.35,
+            new T.MeshStandardMaterial({ map: texRepeat(soilTexture(), 2, 1.5), color: 0xcdbb96, transparent: true, opacity: .45, roughness: 1 }),
+            0, .005, 0);
+          patch.castShadow = false;
+          const outline = new T.MeshStandardMaterial({ color: 0xfff7e0, transparent: true, opacity: .75, roughness: .9 });
+          for (const sz of [-1, 1]) box(g, 1.9, .035, .07, outline, 0, .03, sz * .7).castShadow = false;
+          for (const sx of [-1, 1]) box(g, .07, .035, 1.44, outline, sx * .93, .03, 0).castShadow = false;
+          const signPost = cyl(g, .025, .03, .42, WOOD(), .72, .21, .52); signPost.castShadow = false;
+          box(g, .34, .22, .035, M(0x7cb342, .85), .72, .5, .52).castShadow = false;
+          sph(g, .055, M(0xffffff, .8), .72, .5, .55).castShadow = false;
+        } else {
+          // built raised bed: stacked wood planks, corner posts, rich soil
+          const soil = box(g, 1.78, .2, 1.33, texTint(soilTexture(), 0xffffff, .98, 2.4, 1.8), 0, .13, 0);
+          soil.userData.plotIndex = i;
+          for (let r = 0; r < 3; r++)
+            box(g, 1.62, .055, .17, texTint(soilTexture(), 0x9a7a58, .98, 2, .4), 0, .245, -.42 + r * .42).castShadow = false;
+          for (const sz of [-1, 1]) for (const lvl of [0, 1])
+            box(g, 1.98, .13, .09, WOOD(), 0, .075 + lvl * .14, sz * .72);
+          for (const sx of [-1, 1]) for (const lvl of [0, 1])
+            box(g, .09, .13, 1.52, WOOD(), sx * .97, .075 + lvl * .14, 0);
+          for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+            box(g, .13, .34, .13, texTint(woodTexture(), 0xa87c50, .85), sx * .97, .17, sz * .72);
+            sph(g, .075, WOOD(), sx * .97, .37, sz * .72).castShadow = false;
+          }
+          const visual = cropVisual(plot);
+          visual.traverse((o) => { o.userData.plotIndex = i; });
+          g.add(visual);
         }
-        const visual = cropVisual(plot);
-        visual.traverse((o) => { o.userData.plotIndex = i; });
-        g.add(visual);
         g.traverse((o) => { if (o.isMesh && o.userData.plotIndex === undefined) o.userData.plotIndex = i; });
         gardenGroup.add(g); gardenMeshes.push(g);
         const stage = plot ? Math.min(3, Math.floor(plot.g || 0)) : -1;
         const tag = el("span", "simsRoomTag simsGardenTag",
-          plot ? CROPS[plot.crop].icon + " " + STAGE_NAMES[stage] : "🌱 کرت خالی");
+          plot ? CROPS[plot.crop].icon + " " + STAGE_NAMES[stage]
+            : garden.built[i] ? "🌱 کرت خالی"
+            : "➕ کرت بساز" + (cost === 0 ? " · رایگان" : " · " + fa(cost) + " کردیت"));
         tag.dataset.x = x; tag.dataset.z = z; tag.dataset.plot = String(i);
         labels.append(tag);
       });
-      const ready = garden.plots.filter((p) => p && (p.g || 0) >= 3).length;
+      const ready = garden.plots.filter((pp) => pp && (pp.g || 0) >= 3).length;
       const planted = garden.plots.filter(Boolean).length;
-      root.dataset.garden = "plots:6,planted:" + planted + ",ready:" + ready;
-      root.dataset.gardenPlots = garden.plots.map((p) =>
-        p ? p.crop + ":" + Math.min(3, Math.floor(p.g || 0)) : "empty").join(",");
+      root.dataset.garden = "plots:6,built:" + builtCount() + ",planted:" + planted + ",ready:" + ready;
+      root.dataset.gardenPlots = garden.plots.map((pp, i) =>
+        pp ? pp.crop + ":" + Math.min(3, Math.floor(pp.g || 0)) : garden.built[i] ? "empty" : "unbuilt").join(",");
+    }
+    function walkToPlot(i) {
+      const [x, z] = PLOT_POS[i];
+      avatarState.target = { x: x * HS, z: Math.min(11.25, z + 1.0) * HS };
+    }
+    function buildPlot(i) {
+      if (isVenue || visit || garden.built[i]) return false;
+      const cost = plotCost();
+      if (cost > 0 && !wallet.spend(cost)) {
+        toast("برای ساختن کرت تازه " + fa(cost) + " کردیت محلی لازم است؛ مأموریت، درس یا برداشت انجام بده 🪙");
+        return false;
+      }
+      garden.built[i] = true;
+      saveGarden(); buildGarden(); refreshWallet();
+      root.dataset.lastBuildPlot = String(i);
+      notifySims({ icon: "🌱", title: "کرت باغچه ساخته شد!",
+        text: cost === 0 ? "اولین کرت رایگان بود؛ حالا بذر بکار" : fa(cost) + " کردیت محلی · حالا بذر بکار", tone: "garden" });
+      sayMine("کرت باغچه‌م رو ساختم 🌱");
+      walkToPlot(i);
+      openGardenMenu(i);
+      return true;
     }
     function hideSeedBar() { seedBarEl.hidden = true; root.dataset.seedBar = ""; }
     function openGardenMenu(i) {
@@ -3920,11 +4204,20 @@
       const head = el("div", "simsSeedHead");
       head.append(el("b", "", plot
         ? CROPS[plot.crop].icon + " " + CROPS[plot.crop].name + " · " + STAGE_NAMES[Math.min(3, Math.floor(plot.g || 0))]
-        : "🌱 کرت خالی؛ بذر انتخاب کن"));
+        : garden.built[i] ? "🌱 کرت خالی؛ بذر انتخاب کن" : "🌱 اینجا هنوز کرت نیست؛ خودت بسازش"));
       head.append(btn("✕", () => hideSeedBar(), "simsActionClose"));
       seedBarEl.append(head);
       const row = el("div", "simsSeedRow");
-      if (!plot) {
+      if (!garden.built[i]) {
+        const cost = plotCost();
+        const b = el("button", "simsSeedPacket simsBuildPlot");
+        b.type = "button"; b.dataset.buildPlot = String(i);
+        b.append(el("span", "simsSeedIcon", "🪵"), el("b", "", "کرت بساز"),
+          el("small", "", cost === 0 ? "اولین کرت رایگان 🎉" : fa(cost) + " کردیت محلی"));
+        b.onclick = () => buildPlot(i);
+        row.append(b);
+        row.append(el("p", "simsSeedNote", "کرت را خودت می‌سازی؛ بعد بذر می‌کاری، آبیاری می‌کنی و برداشت می‌کنی. کرت‌های بعدی کردیت می‌خواهند."));
+      } else if (!plot) {
         const age = playerAge.age ?? 12;
         for (const [key, crop] of Object.entries(CROPS)) {
           const locked = age < crop.unlockAge;
@@ -3963,6 +4256,7 @@
       const crop = CROPS[key];
       const age = playerAge.age ?? 12;
       if (age < crop.unlockAge) { toast("🔒 بذر " + crop.name + " از سن " + fa(crop.unlockAge) + " باز می‌شود."); return; }
+      if (!garden.built[i]) { toast("اول کرت را بساز، بعد بذر بکار 🌱"); openGardenMenu(i); return; }
       if (garden.plots[i]) return;
       if ((garden.seeds[key] || 0) > 0) garden.seeds[key]--;
       else if (!wallet.spend(crop.seedPrice)) {
@@ -4007,8 +4301,14 @@
       setCamera("plan");
       cam.planX = -4.6 * HS; cam.planZ = 9.7 * HS;
       setZoom(1.7);
-      toast("🌱 باغچهٔ خانه؛ روی کرت خالی بزن و بذر بکار");
+      const firstUnbuilt = garden.built.findIndex((b) => !b);
+      toast(builtCount() === 0
+        ? "🌱 حیاط خانه؛ روی محدودهٔ باغچه بزن و اولین کرت را رایگان بساز"
+        : firstUnbuilt >= 0
+          ? "🌱 باغچهٔ خانه؛ کرت تازه بساز یا روی کرت خالی بذر بکار"
+          : "🌱 باغچهٔ خانه؛ روی کرت خالی بزن و بذر بکار");
       root.dataset.focus = "garden";
+      if (firstUnbuilt >= 0) openGardenMenu(firstUnbuilt);
     }
     /* ----- school: short interactive lessons with credit ----- */
     const LESSONS = [
@@ -4822,6 +5122,11 @@
             else x = wx + (x >= wx ? .36 : -.36);
           }
         }
+        // outer front wall (z = 6): only the open door gap lets you pass,
+        // so inside and yard stay one continuous 3D space
+        const wallZ = 6 * HS, pz = avatarState.z;
+        if ((pz - wallZ) * (z - wallZ) < 0 && (x < 1.08 * HS || x > 2.92 * HS))
+          z = pz + (pz < wallZ ? -.02 : .02);
       }
       return [x, z];
     }
@@ -4843,9 +5148,20 @@
         const m = Math.hypot(vx, vz) || 1;
         vx = vx / m * mag; vz = vz / m * mag;
       } else if (avatarState.target) {
+        if (!isVenue && !avatarState.target.viaDoor) {
+          const wallZ = 6 * HS;
+          const cross = (avatarState.z - wallZ) * (avatarState.target.z - wallZ) < 0;
+          if (cross && Math.abs(avatarState.target.x - 2 * HS) > .5 * HS) {
+            const orig = avatarState.target;
+            const inSide = avatarState.z < wallZ ? -1 : 1;
+            avatarState.target = { x: 2 * HS, z: wallZ + inSide * .95, exact: true, viaDoor: true,
+              then: () => { avatarState.target = { x: 2 * HS, z: wallZ - inSide * .95, exact: true, viaDoor: true,
+                then: () => { avatarState.target = orig; } }; } };
+          }
+        }
         const dx = avatarState.target.x - avatarState.x, dz = avatarState.target.z - avatarState.z;
         const dist = Math.hypot(dx, dz);
-        if (dist < .22 || (avatarState.target.then && dist < 1.05)) {
+        if (dist < (avatarState.target.exact ? .3 : .22) || (avatarState.target.then && !avatarState.target.exact && dist < 1.05)) {
           const then = avatarState.target.then;
           avatarState.target = null;
           if (then) then();
@@ -5092,7 +5408,7 @@
     window.__emaSims = {
       home, wallet, root,
       setCamera, setBuild, setPanel, buyItem, startPlacing, placePending, setZoom, resetView, openTypeShop, expandHome, lifeAction, openFoodMenu, eatFood, needAction, previewFor, openLesson, openFriends, openClasses, openFamilyBuilder, dailyLesson,
-      notify: notifySims, openActionMenu, hideActionMenu, openGardenMenu, hideSeedBar, plantSeed, waterPlot, harvestPlot, focusGarden, focusPoint, buyRoomPack, sellPlacement, ROOM_PACKS, CROPS,
+      notify: notifySims, openActionMenu, hideActionMenu, openGardenMenu, hideSeedBar, buildPlot, plantSeed, waterPlot, harvestPlot, focusGarden, focusPoint, buyRoomPack, sellPlacement, ROOM_PACKS, CROPS,
       gardenState: () => JSON.parse(JSON.stringify(garden)),
       setShopCat: (cat) => { shopCat = cat; if (panel === "shop") renderPanel(); },
       avatar: avatarState, npcs, axis,
