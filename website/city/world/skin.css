@@ -6808,3 +6808,20 @@ dialog[data-id='avatar'] > .popTop button {
 #walkActions #interact.contextual{position:fixed;z-index:120;display:flex!important;align-items:center;justify-content:center;gap:7px;width:auto;min-width:142px;height:50px;padding:0 18px;left:50%;right:auto;top:auto;bottom:calc(env(safe-area-inset-bottom, 0px) + 18px);border-radius:25px;background:#5941ed;color:#fff;border:2px solid #fff;box-shadow:0 4px 0 #21184255,0 8px 22px #21184266;transform:translateX(-50%);white-space:nowrap;pointer-events:auto;visibility:visible}
 #walkActions #interact[hidden]{display:none}
 #walkActions #interact.contextual svg{width:20px;height:20px}
+
+/* Door interaction: clear, thumb-sized, gently pulsing when in front of a building */
+#walkActions #interact[data-context="door"] {
+  min-width: 56px;
+  min-height: 56px;
+  background: #ffb703;
+  color: #201956;
+  outline: 3px solid #fff;
+  animation: emaDoorPulse 1.15s ease-in-out infinite;
+}
+@keyframes emaDoorPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.09); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #walkActions #interact[data-context="door"] { animation: none; }
+}

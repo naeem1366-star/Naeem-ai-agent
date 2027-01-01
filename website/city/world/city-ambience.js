@@ -48,8 +48,42 @@
     source.start(); source.stop(ctx.currentTime + 1.9);
     later(rustle, 7000, 13000);
   }
+  const isNight = () => !!document.getElementById("night")?.classList.contains("on");
+  function waterBabble() {
+    if (!enabled) return;
+    const at = ctx.currentTime, source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    source.buffer = noise; source.loop = true; source.playbackRate.value = 1.7;
+    filter.type = "bandpass"; filter.Q.value = 1.1;
+    filter.frequency.setValueAtTime(620, at);
+    filter.frequency.linearRampToValueAtTime(980, at + 1.4);
+    filter.frequency.linearRampToValueAtTime(540, at + 3.1);
+    gain.gain.setValueAtTime(.0001, at);
+    gain.gain.linearRampToValueAtTime(.014, at + .8);
+    gain.gain.linearRampToValueAtTime(.0001, at + 3.4);
+    source.connect(filter); filter.connect(gain);
+    if (pan) { pan.pan.value = -.35; gain.connect(pan); pan.connect(master); } else gain.connect(master);
+    source.start(at); source.stop(at + 3.5);
+    later(waterBabble, 9000, 9000);
+  }
+  function crickets() {
+    if (!enabled) return;
+    if (isNight()) {
+      const at = ctx.currentTime + .05, pan = Math.random() * 1.4 - .7;
+      for (let i = 0; i < 7; i++) chirp(at + i * .16, 4200 + Math.random() * 500, .055, .006, pan, "sine");
+    }
+    later(crickets, 2600, 3200);
+  }
+  function softChime() {
+    if (!enabled) return;
+    const at = ctx.currentTime + .05, notes = [523.25, 587.33, 659.25, 783.99];
+    const base = Math.floor(Math.random() * 2);
+    for (let i = 0; i < 3; i++) chirp(at + i * .34, notes[base + i] || notes[3], .5, .007, .25, "sine");
+    later(softChime, 26000, 24000);
+  }
   function birdSong() {
     if (!enabled) return;
+    if (isNight()) { later(birdSong, 6000, 6000); return; }
     const at = ctx.currentTime + .04, pan = Math.random() * 1.5 - .75;
     const species = Math.floor(Math.random() * 3);
     if (species === 0) {
@@ -113,6 +147,9 @@
     const wind = ctx.createBufferSource(), low = ctx.createBiquadFilter(), windGain = ctx.createGain();
     wind.buffer = noise; wind.loop = true; low.type = "lowpass"; low.frequency.value = 360;
     windGain.gain.value = .038; wind.connect(low); low.connect(windGain); windGain.connect(master); wind.start();
+    const gust = ctx.createOscillator(), gustGain = ctx.createGain();
+    gust.type = "sine"; gust.frequency.value = .07; gustGain.gain.value = .016;
+    gust.connect(gustGain); gustGain.connect(windGain.gain); gust.start(); tones.push(gust);
     windSource = wind;
     const pad = [174.61, 220, 261.63];
     for (const frequency of pad) {
@@ -120,7 +157,7 @@
       osc.type = "sine"; osc.frequency.value = frequency; gain.gain.value = .006;
       osc.connect(gain); gain.connect(master); osc.start(); tones.push(osc);
     }
-    birdSong(); rustle(); distantTraffic();
+    birdSong(); rustle(); distantTraffic(); waterBabble(); crickets(); softChime();
     later(speakGreeting, 2600, 2200);
   }
   function stop() {

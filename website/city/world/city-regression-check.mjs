@@ -42,14 +42,14 @@ if (!lifeSim.includes('نیازهای شخصیت') || !lifeSim.includes('شغل 
 }
 
 new vm.Script(store, { filename: 'home-store.js' });
-if (!html.includes('./home-store.css?v=2') || !html.includes('./home-store.js?v=2') ||
+if (!html.includes('./home-store.css?v=3') || !html.includes('./home-store.js?v=3') ||
     !html.includes('data-open="homeInterior"') ||
-    !js.includes('window.emaJuniorFurnitureStoreScene') || !js.includes('autoEntryKey') || !js.includes('e.atlas?.lots') || !js.includes('designs.get(id)') || js.includes('c.land?.forEach') || !js.includes('doorPoint(item,id)') || !js.includes('front=depth-.69') || !js.includes('roomDoorPoint=best.door') || !js.includes('distance<=4.2') || !js.includes('distance=Math.hypot(roomDoorPoint.x-c.pos.x,roomDoorPoint.z-c.pos.z)') || !js.includes('if(!roomTarget||!roomDoorPoint||c.build') || !js.includes('e.load(missing)') || !js.includes('async function G(){if(!h)return;f.hidden=!1,d.onclick=') || !js.includes('!n.perm.academy&&(i=Fx(') || !js.includes('mobileDevice?1.35') || !js.includes('lowPowerDevice') || !js.includes('navigator.deviceMemory') || !js.includes('powerPreference:mobileDevice?"low-power":"high-performance"') ||
-    !js.includes('action.hidden=true') || !js.includes('n("furnitureStore")') ||
+    !js.includes('window.emaJuniorFurnitureStoreScene') || !js.includes('autoEntryKey') || !js.includes('e.atlas?.lots') || !js.includes('designs.get(id)') || js.includes('c.land?.forEach') || !js.includes('doorPoint(item,id)') || !js.includes('front=depth-.69') || !js.includes('roomDoorPoint=best.door') || !js.includes('distance<=5.4') || !js.includes('distance=Math.hypot(roomDoorPoint.x-c.pos.x,roomDoorPoint.z-c.pos.z)') || !js.includes('if(!roomTarget||!roomDoorPoint||c.build') || !js.includes('e.load(missing)') || !js.includes('async function G(){if(!h)return;f.hidden=!1,d.onclick=') || !js.includes('!n.perm.academy&&(i=Fx(') || !js.includes('mobileDevice?1.35') || !js.includes('lowPowerDevice') || !js.includes('navigator.deviceMemory') || !js.includes('powerPreference:mobileDevice?"low-power":"high-performance"') ||
+    !js.includes('action.hidden=true') || !js.includes('n("furnitureStore",') ||
     !store.includes('function roomShell(size)') || !store.includes('function roomDetails(size)') ||
     !store.includes('window opening') || !store.includes('front entry opening') ||
     !store.includes('emaHomeStoreDetails')) {
-  throw new Error('Automatic building entry and the furniture showroom are not wired into the city');
+  throw new Error('Door interaction button and the furniture showroom are not wired into the city');
 }
 for (const action of ['homeStoreCatalog','homeStoreState','homeStoreBuy','homeUpgrade','homePlace','homeRemove']) {
   if (!api.includes(action)) throw new Error('Missing secure home store API action: ' + action);
@@ -66,7 +66,7 @@ if (!storeCss.includes('.emaHomeStoreStage') || !store.includes('new T.WebGLRend
   throw new Error('3D showroom or purchased inventory UI is incomplete');
 }
 
-if (!html.includes('./city-ambience.js?v=4') || !js.includes('n.call("life",{action:"wallet"})') ||
+if (!html.includes('./city-ambience.js?v=5') || !js.includes('n.call("life",{action:"wallet"})') ||
     !api.includes("economy:life?.enabled===true")) {
   throw new Error("City ambience and enabled live wallet permission must load in production");
 }
@@ -120,7 +120,7 @@ if (!js.includes('function pi(s){return String(s.name||s.profile?.alias||"شهر
 }
 const ambience = fs.readFileSync('website/city/world/city-ambience.js', 'utf8');
 new vm.Script(ambience, { filename: 'city-ambience.js' });
-for (const marker of ['function birdSong()', 'function rustle()', 'function distantTraffic()', 'سلام! به شهر ایما جونیور خوش اومدی.']) {
+for (const marker of ['function birdSong()', 'function rustle()', 'function distantTraffic()', 'function waterBabble()', 'function crickets()', 'function softChime()', 'isNight', 'سلام! به شهر ایما جونیور خوش اومدی.']) {
   if (!ambience.includes(marker)) throw new Error('Missing ambient sound layer: ' + marker);
 }
 if (!js.includes('..._h.map(b=>[b.x+":"+b.z,b.id])') ||
@@ -152,10 +152,70 @@ assert.equal(rawServices.findIndex(([key]) => key === 'clinic'), 4);
 assert.equal(rawServices.findIndex(([key]) => key === 'fire'), 12);
 assert.equal(rawServices.findIndex(([key]) => key === 'school'), 5);
 
+
+// Door interaction button (no auto-entry), themed interiors, character applied in-game.
+if (js.includes('autoEntryKey=key;if(!H())')) {
+  throw new Error('Buildings must not auto-enter; the interact button is required');
+}
+for (const marker of ['action.dataset.context="door"', 'ورود به کافه', 'ورود به کتابخانه', 'ورود به بیمارستان',
+                      '["shop","cafe","library","hospital"].includes(kind)',
+                      'emaJuniorFurnitureStoreScene(on,n,{close:V,toast:pn},H,te)']) {
+  if (!js.includes(marker)) throw new Error('Missing door/interior wiring: ' + marker);
+}
+for (const marker of ['const VENUES=', 'function buildVenue()', 'کافهٔ شهر', 'کتابخانهٔ شهر', 'بیمارستان شهر',
+                      'entrance path', 'const palette=']) {
+  if (!store.includes(marker)) throw new Error('Missing themed interior: ' + marker);
+}
+for (const marker of ['window.EMAJuniorStudio44Renderer.create(e.character)',
+                      'ema.junior.character.v1',
+                      'localStorage.setItem("ema.junior.character.v1"',
+                      'localStorage.getItem("ema.junior.character.v1")']) {
+  if (!js.includes(marker)) throw new Error('Created character is not applied/persisted: ' + marker);
+}
+if (!css.includes('#interact[data-context="door"]')) {
+  throw new Error('Door interact button styling is missing');
+}
+
 console.log('EMA Junior city toolbar and real service destination checks passed.');
 
 if (!/\.\/skin\.css\?v=\d+/.test(html) || !/\.\/city-v51\.js\?v=\d+/.test(html) ||
     !/\.\/studio44\/catalog\.js\?v=\d+/.test(html) || !/\.\/studio44\/renderer\.js\?v=\d+/.test(html) ||
     css.includes('/city/world/font.woff2') || css.includes('/city/world/motors.webp')) {
   throw new Error('City web assets must use project-relative paths and fresh cache-busted versions');
+}
+
+const quests = fs.readFileSync('website/city/world/city-quests.js', 'utf8');
+const questsCss = fs.readFileSync('website/city/world/city-quests.css', 'utf8');
+new vm.Script(quests, { filename: 'city-quests.js' });
+if (!html.includes('./city-quests.css?v=1') || !html.includes('./city-quests.js?v=1') ||
+    !quests.includes('هدف‌های امروز') || !quests.includes('دنیای واقعی') ||
+    !quests.includes('برای بزرگ‌تر شدن در دنیای مجازی، باید در دنیای واقعی رشد کنی') ||
+    !quests.includes('بازی برای زندگی، نه زندگی برای بازی') ||
+    !quests.includes('لازم نیست پول واقعی بدهی') ||
+    !questsCss.includes('#dailyQuest')) {
+  throw new Error('Daily goals card is not wired into the city');
+}
+if ((html.match(/<\/html>/g) || []).length !== 1 || (html.match(/<\/body>/g) || []).length !== 1) {
+  throw new Error('City page must have exactly one closing body/html pair');
+}
+
+const greet = fs.readFileSync('website/city/world/city-greet.js', 'utf8');
+const greetCss = fs.readFileSync('website/city/world/city-greet.css', 'utf8');
+new vm.Script(greet, { filename: 'city-greet.js' });
+if (!html.includes('./city-greet.css?v=1') || !html.includes('./city-greet.js?v=1') ||
+    !greet.includes('سلام کن') ||
+    !greet.includes('ema-junior-chat') ||
+    !greet.includes('dataset.worldX') ||
+    !greet.includes('prefers-reduced-motion') && !greetCss.includes('prefers-reduced-motion') ||
+    !greetCss.includes('#greetCard')) {
+  throw new Error('Neighbour greeting card is not wired into the city');
+}
+
+// Guest mode: the city must never stay stuck on the splash without a session.
+for (const marker of ['function makeGuest()', 'function guestCall(M,b={})', 'guest=true;t="";r=makeGuest()',
+    'ema.junior.guest.v1', 'mode:"demo"', 'این بخش نیاز به ورود به حساب دارد']) {
+  if (!js.includes(marker)) throw new Error('Guest mode fallback is missing: ' + marker);
+}
+if (js.includes('location.replace("/city#login")') || js.includes('برای ورود به شهر ابتدا وارد حساب شو')) {
+  throw new Error('City boot must not redirect/throw when there is no session; guest mode must open');
 }

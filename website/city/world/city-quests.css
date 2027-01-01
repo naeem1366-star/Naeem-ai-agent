@@ -1,0 +1,96 @@
+/* EMA Junior daily goals card. Sits top-centre, clear of the joystick
+   (bottom-left) and walk actions (bottom-right) on mobile. */
+#dailyQuest {
+  position: absolute;
+  top: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  font-family: inherit;
+  pointer-events: none;
+}
+#studio:has(#routeHud:not([hidden])) #dailyQuest { top: 142px; }
+#dailyQuest > * { pointer-events: auto; }
+#dailyQuestPill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid #ffffffb0;
+  border-radius: 999px;
+  background: #242654ed;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  box-shadow: 0 4px 0 #161b4261;
+  cursor: pointer;
+}
+#dailyQuestPill small { color: #ffe170; font-weight: 700; }
+#dailyQuestPill.dqAllDone { background: #1d6b4fee; }
+#dailyQuestCard {
+  width: min(92vw, 380px);
+  max-height: min(62vh, 520px);
+  overflow: auto;
+  padding: 14px 16px;
+  border: 1px solid #ffffffb0;
+  border-radius: 20px;
+  background: #202449f2;
+  color: #fff;
+  box-shadow: 0 10px 28px #10123366;
+}
+#dailyQuestCard[hidden] { display: none; }
+.dqHead { display: flex; align-items: center; gap: 10px; }
+.dqHead strong { font-size: 17px; }
+#dailyQuestStreak { color: #ffb35c; font-size: 12px; font-weight: 700; }
+#dailyQuestClose {
+  margin-inline-start: auto;
+  width: 44px; height: 44px;
+  border: 0; border-radius: 12px;
+  background: #ffffff22; color: #fff;
+  font-size: 16px; cursor: pointer;
+}
+.dqSlogan { margin: 6px 0 10px; color: #bcf6e3; font-size: 13px; font-weight: 700; }
+.dqBar {
+  height: 10px; border-radius: 999px;
+  background: #ffffff26; overflow: hidden;
+}
+.dqBar i {
+  display: block; height: 100%; width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #45ddba, #ffd94d);
+  transition: width .45s ease;
+}
+#dailyQuestList { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 10px; }
+#dailyQuestList li {
+  display: flex; align-items: center; gap: 11px;
+  padding: 10px 12px; border-radius: 16px;
+  background: #ffffff14;
+}
+#dailyQuestList li.dqDone { background: #45ddba2b; }
+.dqIcon { font-size: 26px; line-height: 1; }
+.dqText { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.dqText b { font-size: 14px; }
+.dqDone .dqText b { text-decoration: line-through; opacity: .75; }
+.dqText small { color: #d7d9ff; font-size: 12px; line-height: 1.7; }
+.dqText em { color: #ffe170; font-size: 11px; font-style: normal; font-weight: 700; }
+#dailyQuestList button {
+  flex: none; min-height: 44px; padding: 8px 13px;
+  border: 0; border-radius: 999px;
+  background: #6348df; color: #fff;
+  font: inherit; font-size: 13px; font-weight: 800; cursor: pointer;
+}
+#dailyQuestList li.dqDone button { background: #1d6b4f; }
+#dailyQuestNext { margin: 0 0 8px; font-size: 14px; font-weight: 800; color: #ffe170; }
+.dqNote { margin: 0; color: #c9ccf5; font-size: 11.5px; line-height: 1.9; }
+@media (max-width: 700px) {
+  #dailyQuest { top: 76px; }
+  #studio:has(#routeHud:not([hidden])) #dailyQuest { top: 132px; }
+  #dailyQuestCard { width: min(94vw, 380px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dqBar i { transition: none; }
+}
