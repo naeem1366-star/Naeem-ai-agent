@@ -1,12 +1,14 @@
 /* EMA Junior daily goals.
    Three small goals a day: two in the real world, one in the city.
-   Stars here are encouragement only; city credit still comes from real
-   activities approved by family/manager through the existing flow.
-   No goal ever needs real money. */
+   Completing a goal pays local credit (same device wallet the home shop
+   uses) and the goal disappears from the card; after all three, the card
+   and pill go away until tomorrow. No goal ever needs real money. */
 (() => {
   "use strict";
 
   const STORAGE_KEY = "emaJunior.dailyQuest.v1";
+  const REWARD = 60; // local credits per completed goal
+  const wallet = () => window.emaJuniorLocalCredits;
   const REAL_QUESTS = [
     { id: "book", icon: "📖", title: "چند صفحه کتاب بخوان", hint: "داستان را در یک جمله برای خانواده تعریف کن." },
     { id: "sport", icon: "🏃", title: "۱۰ دقیقه حرکت و ورزش کن", hint: "قبلش کمی بدنت را گرم کن و آب بخور." },
@@ -72,7 +74,7 @@
   root.setAttribute("aria-label", "هدف‌های امروز");
   root.innerHTML = `
     <button id="dailyQuestPill" type="button" aria-expanded="false" aria-controls="dailyQuestCard">
-      <span aria-hidden="true">🎯</span><b>هدف امروز</b><small id="dailyQuestCount"></small>
+      <span aria-hidden="true">🎯</span><b>هدف امروز</b><small id="dailyQuestCount"></small><small id="dailyQuestCredit"></small>
     </button>
     <div id="dailyQuestCard" hidden>
       <div class="dqHead">
@@ -84,7 +86,7 @@
       <div class="dqBar" role="progressbar" aria-label="پیشرفت هدف‌های امروز" aria-valuemin="0" aria-valuemax="3"><i id="dailyQuestFill"></i></div>
       <ul id="dailyQuestList"></ul>
       <p id="dailyQuestNext" aria-live="polite"></p>
-      <p class="dqNote">ستاره‌های اینجا فقط برای تشویق‌اند؛ کردیت شهر از فعالیت واقعی و با تأیید خانواده یا مدیر می‌آید. برای پیشرفت هیچ‌وقت لازم نیست پول واقعی بدهی.</p>
+      <p class="dqNote">هر هدف انجام‌شده <b id="dailyQuestReward"></b> کردیت محلی می‌دهد و از کارت حذف می‌شود؛ با آن می‌توانی برای خانه‌ات وسیله بخری. برای پیشرفت هیچ‌وقت لازم نیست پول واقعی بدهی.</p>
     </div>`;
   (document.getElementById("studio") || document.body).append(root);
 
@@ -95,6 +97,11 @@
   const fill = root.querySelector("#dailyQuestFill");
   const next = root.querySelector("#dailyQuestNext");
   const streakEl = root.querySelector("#dailyQuestStreak");
+  const creditEl = root.querySelector("#dailyQuestCredit");
+  root.querySelector("#dailyQuestReward").textContent = faNum(REWARD);
+  const renderCredit = () => { creditEl.textContent = "🪙 " + faNum(wallet()?.get() ?? 0) + " کردیت"; };
+  wallet()?.onChange(renderCredit);
+  renderCredit();
 
   function setOpen(open) {
     card.hidden = !open;
@@ -141,14 +148,15 @@
 
   function render() {
     const doneCount = state.done.length;
-    count.textContent = `${faNum(doneCount)} از ${faNum(quests.length)} ⭐`;
+    renderCredit();
+    count.textContent = `${faNum(doneCount)} از ${faNum(quests.length)}`;
     fill.style.width = `${(doneCount / quests.length) * 100}%`;
     fill.parentElement.setAttribute("aria-valuenow", String(doneCount));
     streakEl.textContent = state.streak > 0 ? `🔥 ${faNum(state.streak)} روز پشت سر هم` : "";
     pill.classList.toggle("dqAllDone", doneCount === quests.length);
 
-    list.replaceChildren(...quests.map((quest) => {
-      const done = state.done.includes(quest.id);
+    list.replaceChildren(...quests.filter((quest) => !state.done.includes(quest.id)).map((quest) => {
+      const done = false;
       const item = document.createElement("li");
       item.className = done ? "dqDone" : "";
       item.innerHTML = `
@@ -159,26 +167,32 @@
       item.querySelector("small").textContent = quest.hint;
       item.querySelector("em").textContent = quest.where;
       const button = item.querySelector("button");
-      button.textContent = done ? "انجام شد ⭐" : "انجام دادم";
+      button.textContent = "انجام دادم · +" + faNum(REWARD) + " کردیت 🪙";
       button.addEventListener("click", () => toggle(quest.id));
       return item;
     }));
 
     const remaining = quests.find((q) => !state.done.includes(q.id));
-    next.textContent = remaining
-      ? `قدم بعدی: ${remaining.title}`
-      : "آفرین! هر سه هدف امروز کامل شد. بازی برای زندگی، نه زندگی برای بازی. 🌟";
+    next.textContent = remaining ? `قدم بعدی: ${remaining.title}` : "";
+    if (!remaining) {
+      // all goals done: brief success, then card and pill leave the screen
+      setTimeout(() => { card.hidden = true; root.hidden = true; }, 1800);
+    } else {
+      root.hidden = false;
+    }
   }
 
   function toggle(id) {
+    if (state.done.includes(id)) return;
     const wasAllDone = state.done.length === quests.length;
-    if (state.done.includes(id)) {
-      state.done = state.done.filter((doneId) => doneId !== id);
-      state.totalStars = Math.max(0, state.totalStars - 1);
-    } else {
-      state.done.push(id);
-      state.totalStars += 1;
-    }
+    state.done.push(id);
+    state.totalStars += 1;
+    const balance = wallet()?.add(REWARD);
+    const flash = document.createElement("div");
+    flash.className = "dqCreditFlash";
+    flash.textContent = "+" + faNum(REWARD) + " کردیت 🪙" + (balance !== undefined ? " · موجودی: " + faNum(balance) : "");
+    root.append(flash);
+    setTimeout(() => flash.remove(), 2400);
     const allDone = state.done.length === quests.length;
     if (allDone && !wasAllDone) {
       const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
@@ -188,12 +202,17 @@
         state.lastComplete = today;
       }
       celebrate();
+      next.textContent = "آفرین! هر سه هدف امروز کامل شد. بازی برای زندگی، نه زندگی برای بازی. 🌟";
     }
     save();
     render();
+    if (allDone && !wasAllDone) {
+      next.textContent = "آفرین! هر سه هدف امروز کامل شد. بازی برای زندگی، نه زندگی برای بازی. 🌟";
+    }
   }
 
   render();
-  if (!state.opened) { const waitSplash=setInterval(()=>{const sp=document.getElementById("splash");if(!sp||sp.hidden){clearInterval(waitSplash);setOpen(true)}},600); setTimeout(()=>clearInterval(waitSplash),30000); }
+  if (state.done.length === quests.length) root.hidden = true;
+  if (!state.opened && state.done.length < quests.length) { const waitSplash=setInterval(()=>{const sp=document.getElementById("splash");if(!sp||sp.hidden){clearInterval(waitSplash);setOpen(true)}},600); setTimeout(()=>clearInterval(waitSplash),30000); }
   save();
 })();

@@ -94,3 +94,6 @@
 @media (prefers-reduced-motion: reduce) {
   .dqBar i { transition: none; }
 }
+#dailyQuestCredit{color:#ffe9a8;font-weight:850}
+.dqCreditFlash{position:absolute;bottom:calc(100% + 10px);right:0;background:#14532d;color:#fff;border:1px solid #39d353;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:850;white-space:nowrap;animation:dqFlash 2.4s ease forwards;z-index:9}
+@keyframes dqFlash{0%{opacity:0;transform:translateY(8px)}15%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}

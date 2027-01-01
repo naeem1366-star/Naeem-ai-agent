@@ -44,7 +44,7 @@ if (!lifeSim.includes('نیازهای شخصیت') || !lifeSim.includes('شغل 
 new vm.Script(store, { filename: 'home-store.js' });
 if (!html.includes('./home-store.css?v=3') || !html.includes('./home-store.js?v=4') ||
     !html.includes('data-open="homeInterior"') ||
-    !js.includes('window.emaJuniorFurnitureStoreScene') || !js.includes('autoEntryKey') || !js.includes('e.atlas?.lots') || !js.includes('designs.get(id)') || js.includes('c.land?.forEach') || !js.includes('doorPoint(item,id)') || !js.includes('front=depth-.69') || !js.includes('roomDoorPoint=best.door') || !js.includes('distance<=7.2') || !js.includes('distance=Math.hypot(roomDoorPoint.x-c.pos.x,roomDoorPoint.z-c.pos.z)') || !js.includes('if(!roomTarget||!roomDoorPoint||c.build') || !js.includes('e.load(missing)') || !js.includes('async function G(){if(!h)return;f.hidden=!1,d.onclick=') || !js.includes('i=Fx(r,n,{host:on') || !js.includes('mobileDevice?1.75') || !js.includes('lowPowerDevice') || !js.includes('navigator.deviceMemory') || !js.includes('powerPreference:mobileDevice?"low-power":"high-performance"') ||
+    !js.includes('window.emaJuniorFurnitureStoreScene') || !js.includes('autoEntryKey') || !js.includes('e.atlas?.lots') || !js.includes('designs.get(id)') || js.includes('c.land?.forEach') || !js.includes('doorPoint(item,id)') || !js.includes('front=depth-.69') || !js.includes('roomDoorPoint=best.door') || !js.includes('distance<=7.2') || !js.includes('distance=Math.hypot(roomDoorPoint.x-c.pos.x,roomDoorPoint.z-c.pos.z)') || !js.includes('if(!roomTarget||!roomDoorPoint||c.build') || !js.includes('e.load(missing)') || !js.includes('async function G(){if(!h)return;f.hidden=!1,d.onclick=') || !js.includes('i=Fx(r,n,{host:on') || !js.includes('lowPowerDevice?1.25:safeRender?1.5:2') || !js.includes('lowPowerDevice') || !js.includes('navigator.deviceMemory') || !js.includes('powerPreference:mobileDevice?"low-power":"high-performance"') ||
     !js.includes('action.hidden=true') || !js.includes('n("furnitureStore",') ||
     !store.includes('function roomShell(size)') || !store.includes('function roomDetails(size)') ||
     !store.includes('window opening') || !store.includes('front entry opening') ||
@@ -187,7 +187,7 @@ if (!/\.\/skin\.css\?v=\d+/.test(html) || !/\.\/city-v51\.js\?v=\d+/.test(html) 
 const quests = fs.readFileSync('website/city/world/city-quests.js', 'utf8');
 const questsCss = fs.readFileSync('website/city/world/city-quests.css', 'utf8');
 new vm.Script(quests, { filename: 'city-quests.js' });
-if (!html.includes('./city-quests.css?v=1') || !html.includes('./city-quests.js?v=2') ||
+if (!html.includes('./city-quests.css?v=2') || !html.includes('./city-quests.js?v=3') ||
     !quests.includes('هدف‌های امروز') || !quests.includes('دنیای واقعی') ||
     !quests.includes('برای بزرگ‌تر شدن در دنیای مجازی، باید در دنیای واقعی رشد کنی') ||
     !quests.includes('بازی برای زندگی، نه زندگی برای بازی') ||
@@ -223,7 +223,7 @@ if (js.includes('location.replace("/city#login")') || js.includes('برای ور
 // Door button must not be overridden by the site frame, splash must not hang,
 // and graphics quality values must stay at the restored high-quality settings.
 if (!js.includes('button.dataset.context!=="door"') || !js.includes('window.__emaJuniorCity') ||
-    !html.includes('شهر دیر باز شد') || !html.includes('city-v51.js?v=118') ||
+    !html.includes('شهر دیر باز شد') || !html.includes('city-v51.js?v=119') ||
     !js.includes('HemisphereLight(16777211,16769003,1.975)') ||
     !js.includes('DirectionalLight(16774108,2.04)') ||
     !js.includes('FogExp2(12118271,.0027)') ||
@@ -242,6 +242,32 @@ for (const marker of ['EXT_color_buffer_half_float', 'EXT_float_blend',
     'type:halfFloatOK?$.HalfFloatType:$.UnsignedByteType',
     'safeRender?o.render(i,r):a.render()',
     'o.debug.onShaderError', 'webglcontextlost', 'webglcontextrestored',
-    'loseCtx.restoreContext()', 'ema.ctxReload', 'safeRender?1:lowPowerDevice?1.25']) {
+    'loseCtx.restoreContext()', 'ema.ctxReload', 'lowPowerDevice?1.25:safeRender?1.5:2']) {
   if (!js.includes(marker)) throw new Error('Blue-screen render fallback is missing: ' + marker);
+}
+
+// Sims redesign: fullscreen cutaway home, buildable walls, furniture shop,
+// needs/family, plan+third cameras, analog joystick, small fast speech
+// bubbles, and daily goals paying local credit then leaving the screen.
+const sims = fs.readFileSync('website/city/world/city-sims.js', 'utf8');
+const simsCss = fs.readFileSync('website/city/world/city-sims.css', 'utf8');
+new vm.Script(sims, { filename: 'city-sims.js' });
+if (!html.includes('./city-sims.css?v=1') || !html.includes('./city-sims.js?v=1') ||
+    !sims.includes('window.emaJuniorFurnitureStoreScene = function') ||
+    !sims.includes('ema.sims.home.v2') || !sims.includes('emaJunior.localCredits.v1') ||
+    !sims.includes('window.emaJuniorLocalCredits') ||
+    !sims.includes('"fridge"') || !sims.includes('"stove"') || !sims.includes('"rug_persian"') ||
+    !sims.includes('"samovar"') || !sims.includes('مامان سارا') || !sims.includes('plumbob') ||
+    !sims.includes('حالت ساختن') || !sims.includes('دیوار تازه') ||
+    !sims.includes('simsStick') || !sims.includes('simsCamToggle') ||
+    !simsCss.includes('.simsRoot') || !simsCss.includes('100dvh') ||
+    !simsCss.includes('.nametag em') || !simsCss.includes('#stick > i') ||
+    !js.includes('m-l.speech.time<2600') || js.includes('m-l.speech.time<6200') ||
+    js.includes('s.yaw-=L*B*1.78') ||
+    !js.includes('scene:()=>r.S.world') ||
+    !js.includes('lowPowerDevice=mobileDevice&&') ||
+    !quests.includes('emaJuniorLocalCredits') || !quests.includes('REWARD') ||
+    !quests.includes('dailyQuestCredit') || !quests.includes('root.hidden = true') ||
+    quests.includes('ستاره‌های اینجا فقط برای تشویق‌اند')) {
+  throw new Error('Sims home / joystick / bubble / quest-credit redesign is not wired');
 }
