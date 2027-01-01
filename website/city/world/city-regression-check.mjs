@@ -252,7 +252,7 @@ for (const marker of ['EXT_color_buffer_half_float', 'EXT_float_blend',
 const sims = fs.readFileSync('website/city/world/city-sims.js', 'utf8');
 const simsCss = fs.readFileSync('website/city/world/city-sims.css', 'utf8');
 new vm.Script(sims, { filename: 'city-sims.js' });
-if (!html.includes('./city-sims.css?v=1') || !html.includes('./city-sims.js?v=2') ||
+if (!html.includes('./city-sims.css?v=2') || !html.includes('./city-sims.js?v=3') ||
     !sims.includes('window.emaJuniorFurnitureStoreScene = function') ||
     !sims.includes('ema.sims.home.v2') || !sims.includes('emaJunior.localCredits.v1') ||
     !sims.includes('window.emaJuniorLocalCredits') ||
@@ -289,4 +289,26 @@ if (!html.includes('./city-v51.js?v=120') ||
     !sims.includes('ema-junior-age') ||
     !js.includes('ویژگی‌های شخصیتی') || !js.includes('traits')) {
   throw new Error('Sims 3 style / age system is not wired');
+}
+
+// In-home options really work + zoom (buttons, wheel, pinch, full view).
+if (!sims.includes('simsZoom') || !sims.includes('zoomInBtn') ||
+    !sims.includes('zoomOutBtn') || !sims.includes('resetView') ||
+    !sims.includes('activePointers') || !sims.includes('pinch') ||
+    !sims.includes('Math.exp(-e.deltaY') ||
+    !sims.includes('energy: ["energy", 34') ||
+    !sims.includes('سرعت: توقف') ||
+    !simsCss.includes('.simsZoomBtn')) {
+  throw new Error('Sims home zoom / working options are not wired');
+}
+
+// Model shop per type, swap, house expansion, build pause, school/research credit.
+if (!sims.includes('VARIANTS') || !sims.includes('variantsOfType') ||
+    !sims.includes('openTypeShop') || !sims.includes('swapItem') ||
+    !sims.includes('expandHome') || !sims.includes('buildAnnex') ||
+    !sims.includes('speedBeforeBuild') ||
+    !sims.includes('earnCredit') || !sims.includes('installSchoolCredit') ||
+    !sims.includes('"research"') ||
+    !simsCss.includes('.simsSwatch')) {
+  throw new Error('Sims model shop / expansion / credit sources are not wired');
 }

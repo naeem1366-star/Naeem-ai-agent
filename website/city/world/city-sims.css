@@ -81,9 +81,12 @@ body.simsOpen { overflow: hidden; }
   box-shadow: 0 3px 9px rgba(10,20,40,.25);
 }
 .simsMyTag { background: rgba(14,124,134,.9); }
+.simsTop::-webkit-scrollbar { display: none; }
+.simsTop > * { flex: 0 0 auto; }
 .simsTop {
   position: absolute; top: 0; right: 0; left: 0; z-index: 5;
-  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  display: flex; align-items: center; gap: 7px; flex-wrap: nowrap;
+  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
   padding: 8px 10px;
   background: linear-gradient(180deg, rgba(10,25,40,.72), rgba(10,25,40,0));
 }
@@ -130,7 +133,8 @@ body.simsOpen { overflow: hidden; }
 .simsBuy { background: #0e7c86 !important; border-color: #57c6cf !important; }
 .simsBuildBar {
   position: absolute; bottom: 14px; right: 50%; transform: translateX(50%); z-index: 6;
-  display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: center;
+  display: flex; align-items: center; gap: 7px; flex-wrap: nowrap;
+  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; justify-content: center;
   max-width: 94vw; background: rgba(13,30,45,.92); color: #fff;
   border: 1px solid #57c6cf; border-radius: 16px; padding: 9px 12px; font-size: 12.5px;
 }
@@ -178,3 +182,26 @@ body.simsOpen #popup {
 body.simsOpen #popup::backdrop { background: transparent; backdrop-filter: none; }
 body.simsOpen #popup .popTop { display: none; }
 body.simsOpen #content { padding: 0; margin: 0; height: 100%; overflow: hidden; }
+
+/* --- in-home zoom controls: +, -, full view --- */
+.simsZoom {
+  position: absolute; bottom: 22px; right: 16px; z-index: 7;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.simsZoomBtn {
+  width: 48px; height: 48px; border-radius: 50%;
+  padding: 0 !important; font-size: 22px !important; line-height: 1;
+  display: grid; place-items: center;
+  background: rgba(16,35,51,.88) !important;
+  box-shadow: 0 6px 16px rgba(10,20,40,.35);
+  touch-action: manipulation; user-select: none;
+}
+.simsZoomBtn:active { background: #0e7c86 !important; }
+@media (max-width: 700px) {
+  .simsZoom { bottom: 16px; right: 12px; }
+  .simsZoomBtn { width: 44px; height: 44px; font-size: 20px !important; }
+}
+
+.simsSwatch { width: 26px; height: 14px; border-radius: 5px; border: 1px solid rgba(255,255,255,.55); display: block; }
+.simsRoot:has(.simsPanel:not([hidden])) .simsStick,
+.simsRoot:has(.simsPanel:not([hidden])) .simsAction { display: none; }
