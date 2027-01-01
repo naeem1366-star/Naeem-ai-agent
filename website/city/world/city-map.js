@@ -1072,17 +1072,20 @@
       contact(g, 0, 0, 3.6, 6.0, .1);
       const paint = new T.MeshPhysicalMaterial({ color, roughness: .22, metalness: .08, clearcoat: .85, clearcoatRoughness: .18, envMapIntensity: 1.25 });
       const dark = M(0x23262b, .75);
-      // soft rounded body: lower shell, nose, tail, shoulders
-      box(g, 1.92, .62, 4.45, paint, 0, .62, 0);
-      sph(g, 1, paint, 0, .64, 2.08, .94, .4, .62);
-      sph(g, 1, paint, 0, .7, -2.08, .95, .44, .58);
-      box(g, 1.98, .34, 4.0, paint, 0, .92, -.08);
+      // smooth extruded sedan profile (bevelled), not stacked boxes
+      const profile=(pts,width,mat,bev=.1)=>{const sh=new T.Shape();
+        pts.forEach(([px,py],i)=>i?sh.lineTo(px,py):sh.moveTo(px,py)); sh.closePath();
+        const depth=width-bev*2;
+        const geo=new T.ExtrudeGeometry(sh,{depth,steps:1,bevelEnabled:true,bevelThickness:bev,bevelSize:bev*.9,bevelSegments:3});
+        const o=new T.Mesh(geo,mat); o.rotation.y=-Math.PI/2; o.position.x=depth/2;
+        o.castShadow=o.receiveShadow=true; g.add(o); return o;};
+      profile([[-2.18,.32],[-2.24,.62],[-2.12,.86],[-1.5,.92],[.9,.9],[1.75,.82],[2.18,.66],[2.24,.42],[2.05,.28],[-1.95,.26]],1.78,paint,.11);
       box(g, 1.94, .3, .34, dark, 0, .42, 2.38); // bumpers
       box(g, 1.94, .3, .34, dark, 0, .44, -2.4);
       box(g, 1.05, .24, .1, M(0x37424a, .4, { metalness: .5 }), 0, .72, 2.52, false); // grille
       for (let i = 0; i < 4; i++) box(g, .95, .035, .11, M(0xd7dde2, .3, { metalness: .7 }), 0, .63 + i * .07, 2.53, false);
       // cabin: glasshouse + painted roof + pillars
-      const cabin = sph(g, 1, glassMat, 0, 1.22, -.28, .84, .52, 1.38); cabin.castShadow = false;
+      const cabin = profile([[-1.38,.86],[-.8,1.34],[.42,1.38],[1.08,.88],[.6,.84],[-.9,.84]],1.56,glassMat,.09); cabin.castShadow = false;
       sph(g, 1, paint, 0, 1.56, -.34, .8, .19, 1.12);
       for (const s of [-1, 1]) {
         const aPillar = box(g, .09, .72, .12, paint, s * .82, 1.24, .86); aPillar.rotation.x = .42;
@@ -2273,7 +2276,7 @@
     function resize() {
       if (!renderer) return;
       const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
-      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, QUALITY[quality].pixelRatio));
+      renderer.setPixelRatio(Math.max(.5, Math.min(devicePixelRatio || 1, QUALITY[quality].pixelRatio) * (Number(document.documentElement.dataset.emaV5Scale || 1) || 1)));
       renderer.setSize(w, h, false);
       const aspect = w / h;
       const fitH = aspect >= 1.6 ? VIEW_H : VIEW_H * Math.min(1.7, 1.6 / Math.max(.5, aspect));
@@ -2282,6 +2285,17 @@
       placeCamera(); placePins();
     }
     resizeScene = resize;
+    // city-v5 graphics panel drives this scene too (quality + adaptive scale)
+    document.addEventListener("ema-v5-quality", (e) => {
+      const q = e.detail?.quality;
+      if (q && QUALITY[q] && q !== quality) {
+        quality = q; root.dataset.quality = quality;
+        sun.shadow.mapSize.set(QUALITY[quality].shadow, QUALITY[quality].shadow);
+        if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+      }
+      resize();
+    });
+    document.addEventListener("ema-v5-scale", () => resize());
     new ResizeObserver(resize).observe(root);
 
     const pointers = new Map();

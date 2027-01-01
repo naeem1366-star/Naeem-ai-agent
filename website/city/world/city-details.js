@@ -466,8 +466,8 @@
         const v = new T.Vector3();
         c.mesh.getWorldPosition(v); v.y += 2.15; v.project(cam);
         if (v.z > 1) { b.hidden = true; return; }
-        b.style.left = ((v.x + 1) / 2 * innerWidth) + "px";
-        b.style.top = ((-v.y + 1) / 2 * innerHeight) + "px";
+        b.style.left = Math.max(105, Math.min(innerWidth - 105, (v.x + 1) / 2 * innerWidth)) + "px";
+        b.style.top = Math.max(76, Math.min(innerHeight - 158, (-v.y + 1) / 2 * innerHeight)) + "px";
       });
       // greet the player when close, remembering it
       const pos = window.__emaJuniorCity?.state?.()?.pos;
@@ -609,15 +609,71 @@
     }
     requestAnimationFrame(tick);
     window.__emaCityDetails = { root, movers: movers.length, birds: birds.length, butterflies: butterflies.length };
+    /* city HUD, same layout as home: ring joystick bottom-left, blue
+       friends circle + six small green need squares beside it, home
+       button clear of the joystick. The square arrow pad is gone:
+       the analog ring stick is forced for every saved preference. */
+    try {
+      const prefs = window.__emaJuniorCity?.prefs?.();
+      if (prefs) prefs.pad = "analog";
+      document.body.dataset.pad = "analog";
+      const saved = JSON.parse(localStorage.getItem("ima.controls.4") || "null");
+      if (saved) { saved.pad = "analog"; localStorage.setItem("ima.controls.4", JSON.stringify(saved)); }
+    } catch { /* private mode */ }
+    document.querySelectorAll(".dpad").forEach((d) => { d.hidden = true; d.setAttribute("aria-hidden", "true"); });
+    const NEED_SVG = {
+      hunger: '<path d="M7 2v8M4 2v4a3 3 0 0 0 6 0V2M7 10v12"/><path d="M17 2c-2 2-2.5 6 0 8v12M17 2v20"/>',
+      energy: '<path d="M4 6h9l-9 8h9M14 14h6l-6 6h6"/>',
+      bladder: '<path d="M6 3h5v7H6zM6 10h13v3a5 5 0 0 1-5 5h-3a5 5 0 0 1-5-5v-3Z"/><path d="M8 21h8"/>',
+      hygiene: '<path d="M5 12h14l-1.5 5h-11L5 12Z"/><path d="M6 12V6a3 3 0 0 1 6 0"/>',
+      social: '<path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/>',
+      fun: '<path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z"/>',
+    };
+    const cityNeeds = document.createElement("nav");
+    cityNeeds.id = "emaCityNeeds"; cityNeeds.setAttribute("aria-label", "نیازها و دوستان");
+    const friendsBtn = document.createElement("button");
+    friendsBtn.type = "button"; friendsBtn.className = "emaCityFriends";
+    friendsBtn.title = "دوستان"; friendsBtn.setAttribute("aria-label", "دوستان");
+    friendsBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.6-3.2 2.7-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 15.2c2.3.3 3.7 1.9 4.1 4.3"/></svg><small>دوستان</small>';
+    friendsBtn.onclick = () => window.__emaJuniorCity?.open?.("friends");
+    cityNeeds.append(friendsBtn);
+    const needFills = {};
+    for (const [key, label] of [["hunger","گرسنگی"],["energy","انرژی"],["bladder","دستشویی"],
+                                ["hygiene","بهداشت"],["social","اجتماعی"],["fun","سرگرمی"]]) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "emaCityNeed"; b.dataset.need = key;
+      b.title = label; b.setAttribute("aria-label", label);
+      b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+        NEED_SVG[key] + '</svg><i><b></b></i>';
+      b.onclick = () => window.__emaJuniorCity?.open?.("homeInterior");
+      cityNeeds.append(b);
+      needFills[key] = b.querySelector("b");
+    }
+    document.body.append(cityNeeds);
+    const refreshCityHud = () => {
+      let needs = {};
+      try { needs = JSON.parse(localStorage.getItem("ema.sims.home.v2") || "{}")?.needs || {}; } catch { /* fresh */ }
+      for (const [key, fill] of Object.entries(needFills)) {
+        const v = Math.max(0, Math.min(100, Number(needs[key] ?? 80)));
+        fill.style.width = v + "%";
+        fill.dataset.level = v < 25 ? "low" : v < 50 ? "mid" : "high";
+      }
+      const hidden = document.body.classList.contains("simsOpen") ||
+        document.getElementById("popup")?.open ||
+        document.getElementById("emaTownMap")?.dataset.open === "1" ||
+        document.body.dataset.view === "build";
+      cityNeeds.hidden = !!hidden;
+      homeBtn.hidden = !!hidden;
+    };
     /* start the game at home, like Sims; city is one tap away */
     const homeBtn = document.createElement("button");
     homeBtn.id = "emaHomeBtn"; homeBtn.type = "button";
-    homeBtn.textContent = "🏠 خانهٔ من";
-    homeBtn.style.cssText = "position:fixed;z-index:45;bottom:76px;inset-inline-end:14px;" +
-      "background:rgba(255,255,255,.96);color:#263746;border:0;border-radius:999px;" +
-      "padding:10px 16px;font:700 14px Vazirmatn,Tahoma,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.2);cursor:pointer";
+    homeBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>خانهٔ من</span>';
+    homeBtn.title = "خانهٔ من"; homeBtn.setAttribute("aria-label", "خانهٔ من");
     homeBtn.onclick = () => window.__emaJuniorCity?.open?.("homeInterior");
     document.body.append(homeBtn);
+    refreshCityHud();
+    setInterval(refreshCityHud, 900);
     if (!window.__emaStartedAtHome) {
       window.__emaStartedAtHome = true;
       setTimeout(() => {

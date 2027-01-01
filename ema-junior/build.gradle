@@ -1,0 +1,63 @@
+// EMA Junior — standalone Android module that packages the existing web city
+// (website/city/world) inside an installable APK. The city sources are copied
+// read-only at build time; this module never modifies them. Graphics and
+// gameplay are exactly the web game's — the APK is a native shell (WebView)
+// around the same city, not a separate native/Unity build.
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.naeem.ai.junior'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.naeem.ai.junior'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    buildTypes {
+        debug {
+            // Debuggable, signed with the standard Android debug key so the
+            // APK installs directly on a phone for testing.
+        }
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            // Generated copy of the city (see syncCityAssets below).
+            assets.srcDirs = ['src/main/assets', "$buildDir/generated/cityAssets"]
+        }
+    }
+}
+
+// No third-party dependencies: MainActivity serves the bundled city from a
+// stable https origin (https://appassets.androidplatform.net/assets/...)
+// via shouldInterceptRequest, so localStorage, fetch() to the Supabase API
+// and cache-busting "?v=" URLs behave like the website, instead of file://
+// quirks. This also lets the APK be built offline with just SDK build-tools
+// (see build-apk-offline.sh).
+
+// Copy website/city/world -> build/generated/cityAssets/city/world at build
+// time. Test/build helper scripts (*.mjs) are not shipped in the APK.
+tasks.register('syncCityAssets', Sync) {
+    from("$rootDir/website/city/world") {
+        exclude '**/*.mjs'
+    }
+    into("$buildDir/generated/cityAssets/city/world")
+}
+
+tasks.named('preBuild').configure {
+    dependsOn('syncCityAssets')
+}

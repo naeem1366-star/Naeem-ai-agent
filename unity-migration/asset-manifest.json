@@ -1,0 +1,1181 @@
+{
+  "schemaVersion": 1,
+  "generated": "2027-01-01",
+  "note": "Stable IDs copied from web backend data; ownership keys must never be renamed in migration. Prices are server-side reference only; server remains source of truth.",
+  "sources": [
+    "supabase/functions/junior-city-v4-api/shared/city.js",
+    "supabase/functions/junior-city-v4-api/shared/fleet.js",
+    "supabase/migrations/20261231175518_junior_home_store_inventory_and_upgrades.sql"
+  ],
+  "world": {
+    "room": "main",
+    "gridStepM": 46,
+    "edgeM": 15,
+    "limitM": 52,
+    "capacityResidents": 360,
+    "coordinateConversion": "unity=(web.x, web.y, -web.z); unityYaw=-webYaw",
+    "landmarks": [
+      {
+        "gridX": 0,
+        "gridZ": 0,
+        "nameFa": "میدان شادی"
+      },
+      {
+        "gridX": -1,
+        "gridZ": 0,
+        "nameFa": "باغ رنگین‌کمان"
+      },
+      {
+        "gridX": 1,
+        "gridZ": 0,
+        "nameFa": "باشگاه ستاره"
+      },
+      {
+        "gridX": 0,
+        "gridZ": -1,
+        "nameFa": "پایگاه فضا"
+      },
+      {
+        "gridX": -2,
+        "gridZ": -10,
+        "nameFa": "بندر مرجان"
+      },
+      {
+        "gridX": -1,
+        "gridZ": -10,
+        "nameFa": "بازار فانوس"
+      },
+      {
+        "gridX": 0,
+        "gridZ": -10,
+        "nameFa": "درهٔ بلور"
+      },
+      {
+        "gridX": 1,
+        "gridZ": -10,
+        "nameFa": "رصدخانهٔ ماه"
+      },
+      {
+        "gridX": 2,
+        "gridZ": -10,
+        "nameFa": "پیست شفق"
+      },
+      {
+        "gridX": 3,
+        "gridZ": -10,
+        "nameFa": "بندر نیلی"
+      },
+      {
+        "gridX": 4,
+        "gridZ": -10,
+        "nameFa": "باغ یخی"
+      },
+      {
+        "gridX": 5,
+        "gridZ": -10,
+        "nameFa": "جنگل فانوس"
+      },
+      {
+        "gridX": 6,
+        "gridZ": -10,
+        "nameFa": "پیست آذرخش"
+      }
+    ]
+  },
+  "colors": [
+    {
+      "id": "blue",
+      "hex": "#418cfe"
+    },
+    {
+      "id": "teal",
+      "hex": "#06c9cb"
+    },
+    {
+      "id": "mint",
+      "hex": "#69c846"
+    },
+    {
+      "id": "green",
+      "hex": "#229762"
+    },
+    {
+      "id": "red",
+      "hex": "#f44848"
+    },
+    {
+      "id": "orange",
+      "hex": "#ff8434"
+    },
+    {
+      "id": "gold",
+      "hex": "#ffbe26"
+    },
+    {
+      "id": "pink",
+      "hex": "#ff76b4"
+    },
+    {
+      "id": "purple",
+      "hex": "#9160fa"
+    },
+    {
+      "id": "navy",
+      "hex": "#224481"
+    },
+    {
+      "id": "white",
+      "hex": "#fffefa"
+    },
+    {
+      "id": "cream",
+      "hex": "#ffe6b5"
+    },
+    {
+      "id": "brown",
+      "hex": "#ae643e"
+    },
+    {
+      "id": "black",
+      "hex": "#34334b"
+    },
+    {
+      "id": "gray",
+      "hex": "#8293ab"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "house",
+      "nameFa": "خانه",
+      "halfExtentsM": {
+        "x": 5.4,
+        "z": 4.6
+      },
+      "defaultColor": "blue",
+      "defaultFloors": 2,
+      "addressableKey": "city/building/house"
+    },
+    {
+      "id": "villa",
+      "nameFa": "ویلا",
+      "halfExtentsM": {
+        "x": 5.7,
+        "z": 4.7
+      },
+      "defaultColor": "cream",
+      "defaultFloors": 2,
+      "addressableKey": "city/building/villa"
+    },
+    {
+      "id": "tower",
+      "nameFa": "برج",
+      "halfExtentsM": {
+        "x": 4.3,
+        "z": 4.3
+      },
+      "defaultColor": "teal",
+      "defaultFloors": 4,
+      "addressableKey": "city/building/tower"
+    },
+    {
+      "id": "cafe",
+      "nameFa": "کافه",
+      "halfExtentsM": {
+        "x": 4.3,
+        "z": 3.6
+      },
+      "defaultColor": "pink",
+      "defaultFloors": 1,
+      "addressableKey": "city/building/cafe"
+    },
+    {
+      "id": "shop",
+      "nameFa": "فروشگاه",
+      "halfExtentsM": {
+        "x": 4.3,
+        "z": 3.6
+      },
+      "defaultColor": "gold",
+      "defaultFloors": 1,
+      "addressableKey": "city/building/shop"
+    },
+    {
+      "id": "school",
+      "nameFa": "مدرسه",
+      "halfExtentsM": {
+        "x": 5.1,
+        "z": 4
+      },
+      "defaultColor": "orange",
+      "defaultFloors": 2,
+      "addressableKey": "city/building/school"
+    },
+    {
+      "id": "library",
+      "nameFa": "کتابخانه",
+      "halfExtentsM": {
+        "x": 4.8,
+        "z": 3.9
+      },
+      "defaultColor": "purple",
+      "defaultFloors": 2,
+      "addressableKey": "city/building/library"
+    },
+    {
+      "id": "hospital",
+      "nameFa": "درمانگاه",
+      "halfExtentsM": {
+        "x": 5,
+        "z": 4
+      },
+      "defaultColor": "white",
+      "defaultFloors": 2,
+      "addressableKey": "city/building/hospital"
+    },
+    {
+      "id": "castle",
+      "nameFa": "قلعه",
+      "halfExtentsM": {
+        "x": 5.7,
+        "z": 5.7
+      },
+      "defaultColor": "purple",
+      "defaultFloors": 2,
+      "addressableKey": "city/building/castle"
+    },
+    {
+      "id": "mill",
+      "nameFa": "آسیاب بادی",
+      "halfExtentsM": {
+        "x": 3.6,
+        "z": 3
+      },
+      "defaultColor": "cream",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/mill"
+    },
+    {
+      "id": "rocket",
+      "nameFa": "موشک",
+      "halfExtentsM": {
+        "x": 2.4,
+        "z": 2.4
+      },
+      "defaultColor": "white",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/rocket"
+    },
+    {
+      "id": "tent",
+      "nameFa": "چادر",
+      "halfExtentsM": {
+        "x": 2.5,
+        "z": 2.4
+      },
+      "defaultColor": "orange",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/tent"
+    },
+    {
+      "id": "tree",
+      "nameFa": "درخت",
+      "halfExtentsM": {
+        "x": 1.9,
+        "z": 1.9
+      },
+      "defaultColor": "mint",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/tree"
+    },
+    {
+      "id": "pine",
+      "nameFa": "کاج",
+      "halfExtentsM": {
+        "x": 1.6,
+        "z": 1.6
+      },
+      "defaultColor": "green",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/pine"
+    },
+    {
+      "id": "palm",
+      "nameFa": "نخل",
+      "halfExtentsM": {
+        "x": 2.4,
+        "z": 2.4
+      },
+      "defaultColor": "mint",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/palm"
+    },
+    {
+      "id": "blossom",
+      "nameFa": "شکوفه",
+      "halfExtentsM": {
+        "x": 2,
+        "z": 2
+      },
+      "defaultColor": "pink",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/blossom"
+    },
+    {
+      "id": "flower",
+      "nameFa": "باغچه",
+      "halfExtentsM": {
+        "x": 1.65,
+        "z": 0.85
+      },
+      "defaultColor": "red",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/flower"
+    },
+    {
+      "id": "bush",
+      "nameFa": "بوته",
+      "halfExtentsM": {
+        "x": 1,
+        "z": 1
+      },
+      "defaultColor": "mint",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/bush"
+    },
+    {
+      "id": "fountain",
+      "nameFa": "آبنما",
+      "halfExtentsM": {
+        "x": 2.65,
+        "z": 2.65
+      },
+      "defaultColor": "teal",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/fountain"
+    },
+    {
+      "id": "pool",
+      "nameFa": "استخر",
+      "halfExtentsM": {
+        "x": 4.1,
+        "z": 2.9
+      },
+      "defaultColor": "blue",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/pool"
+    },
+    {
+      "id": "pond",
+      "nameFa": "برکه",
+      "halfExtentsM": {
+        "x": 2.95,
+        "z": 2.95
+      },
+      "defaultColor": "teal",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/pond"
+    },
+    {
+      "id": "path",
+      "nameFa": "سنگ‌فرش",
+      "halfExtentsM": {
+        "x": 0.95,
+        "z": 0.95
+      },
+      "defaultColor": "cream",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/path"
+    },
+    {
+      "id": "fence",
+      "nameFa": "حصار",
+      "halfExtentsM": {
+        "x": 1.52,
+        "z": 0.35
+      },
+      "defaultColor": "cream",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/fence"
+    },
+    {
+      "id": "bench",
+      "nameFa": "نیمکت",
+      "halfExtentsM": {
+        "x": 1.7,
+        "z": 0.8
+      },
+      "defaultColor": "orange",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/bench"
+    },
+    {
+      "id": "lamp",
+      "nameFa": "چراغ",
+      "halfExtentsM": {
+        "x": 0.65,
+        "z": 0.65
+      },
+      "defaultColor": "gold",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/lamp"
+    },
+    {
+      "id": "flag",
+      "nameFa": "پرچم",
+      "halfExtentsM": {
+        "x": 1,
+        "z": 1
+      },
+      "defaultColor": "purple",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/flag"
+    },
+    {
+      "id": "swing",
+      "nameFa": "تاب",
+      "halfExtentsM": {
+        "x": 2.4,
+        "z": 1.4
+      },
+      "defaultColor": "gold",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/swing"
+    },
+    {
+      "id": "slide",
+      "nameFa": "سرسره",
+      "halfExtentsM": {
+        "x": 2.85,
+        "z": 1.5
+      },
+      "defaultColor": "red",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/slide"
+    },
+    {
+      "id": "court",
+      "nameFa": "فوتبال",
+      "halfExtentsM": {
+        "x": 6,
+        "z": 4.2
+      },
+      "defaultColor": "green",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/court"
+    },
+    {
+      "id": "car",
+      "nameFa": "ماشین",
+      "halfExtentsM": {
+        "x": 1.35,
+        "z": 2.4
+      },
+      "defaultColor": "red",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/car"
+    },
+    {
+      "id": "cube",
+      "nameFa": "مکعب",
+      "halfExtentsM": {
+        "x": 1.5,
+        "z": 1.5
+      },
+      "defaultColor": "blue",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/cube"
+    },
+    {
+      "id": "orb",
+      "nameFa": "کره",
+      "halfExtentsM": {
+        "x": 1.5,
+        "z": 1.5
+      },
+      "defaultColor": "pink",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/orb"
+    },
+    {
+      "id": "pyramid",
+      "nameFa": "هرم",
+      "halfExtentsM": {
+        "x": 1.55,
+        "z": 1.55
+      },
+      "defaultColor": "gold",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/pyramid"
+    },
+    {
+      "id": "drum",
+      "nameFa": "استوانه",
+      "halfExtentsM": {
+        "x": 1.5,
+        "z": 1.5
+      },
+      "defaultColor": "purple",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/drum"
+    },
+    {
+      "id": "arch",
+      "nameFa": "طاق",
+      "halfExtentsM": {
+        "x": 2.25,
+        "z": 0.66
+      },
+      "defaultColor": "orange",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/arch"
+    },
+    {
+      "id": "pad",
+      "nameFa": "سکوی پرش",
+      "halfExtentsM": {
+        "x": 1.4,
+        "z": 1.4
+      },
+      "defaultColor": "purple",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/pad"
+    },
+    {
+      "id": "boost",
+      "nameFa": "شتاب‌دهنده",
+      "halfExtentsM": {
+        "x": 1.45,
+        "z": 1.45
+      },
+      "defaultColor": "teal",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/boost"
+    },
+    {
+      "id": "star",
+      "nameFa": "ستاره",
+      "halfExtentsM": {
+        "x": 0.83,
+        "z": 0.83
+      },
+      "defaultColor": "gold",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/star"
+    },
+    {
+      "id": "gate",
+      "nameFa": "دروازه",
+      "halfExtentsM": {
+        "x": 2.15,
+        "z": 0.6
+      },
+      "defaultColor": "pink",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/gate"
+    },
+    {
+      "id": "target",
+      "nameFa": "سیبل",
+      "halfExtentsM": {
+        "x": 1.1,
+        "z": 0.5
+      },
+      "defaultColor": "red",
+      "defaultFloors": 0,
+      "addressableKey": "city/building/target"
+    }
+  ],
+  "challengeKinds": [
+    "star",
+    "gate",
+    "target"
+  ],
+  "homeStoreItems": [
+    {
+      "id": "sofa_modern",
+      "nameFa": "مبل راحتی مدرن",
+      "category": "living",
+      "priceCredits": 85,
+      "assetKey": "sofa-modern",
+      "dimensionsM": {
+        "w": 2.5,
+        "d": 0.95,
+        "h": 0.9
+      },
+      "addressableKey": "home/item/sofa-modern"
+    },
+    {
+      "id": "sofa_corner",
+      "nameFa": "مبل ال‌شکل بزرگ",
+      "category": "living",
+      "priceCredits": 145,
+      "assetKey": "sofa-corner",
+      "dimensionsM": {
+        "w": 3.2,
+        "d": 2.2,
+        "h": 0.9
+      },
+      "addressableKey": "home/item/sofa-corner"
+    },
+    {
+      "id": "armchair",
+      "nameFa": "صندلی راحتی",
+      "category": "living",
+      "priceCredits": 42,
+      "assetKey": "armchair",
+      "dimensionsM": {
+        "w": 0.9,
+        "d": 0.9,
+        "h": 0.95
+      },
+      "addressableKey": "home/item/armchair"
+    },
+    {
+      "id": "coffee_table",
+      "nameFa": "میز جلو مبلی",
+      "category": "living",
+      "priceCredits": 28,
+      "assetKey": "coffee-table",
+      "dimensionsM": {
+        "w": 1.2,
+        "d": 0.65,
+        "h": 0.42
+      },
+      "addressableKey": "home/item/coffee-table"
+    },
+    {
+      "id": "tv_console",
+      "nameFa": "میز تلویزیون",
+      "category": "living",
+      "priceCredits": 48,
+      "assetKey": "tv-console",
+      "dimensionsM": {
+        "w": 1.8,
+        "d": 0.45,
+        "h": 0.55
+      },
+      "addressableKey": "home/item/tv-console"
+    },
+    {
+      "id": "double_bed",
+      "nameFa": "تخت دونفره",
+      "category": "bedroom",
+      "priceCredits": 110,
+      "assetKey": "double-bed",
+      "dimensionsM": {
+        "w": 2.1,
+        "d": 2.2,
+        "h": 0.65
+      },
+      "addressableKey": "home/item/double-bed"
+    },
+    {
+      "id": "wardrobe",
+      "nameFa": "کمد لباس",
+      "category": "bedroom",
+      "priceCredits": 75,
+      "assetKey": "wardrobe",
+      "dimensionsM": {
+        "w": 1.6,
+        "d": 0.65,
+        "h": 2.1
+      },
+      "addressableKey": "home/item/wardrobe"
+    },
+    {
+      "id": "dining_table",
+      "nameFa": "میز غذاخوری",
+      "category": "kitchen",
+      "priceCredits": 125,
+      "assetKey": "dining-table",
+      "dimensionsM": {
+        "w": 2.1,
+        "d": 1.0,
+        "h": 0.78
+      },
+      "addressableKey": "home/item/dining-table"
+    },
+    {
+      "id": "fridge",
+      "nameFa": "یخچال",
+      "category": "kitchen",
+      "priceCredits": 95,
+      "assetKey": "fridge",
+      "dimensionsM": {
+        "w": 0.9,
+        "d": 0.8,
+        "h": 1.9
+      },
+      "addressableKey": "home/item/fridge"
+    },
+    {
+      "id": "kitchen_set",
+      "nameFa": "ست کابینت آشپزخانه",
+      "category": "kitchen",
+      "priceCredits": 180,
+      "assetKey": "kitchen-set",
+      "dimensionsM": {
+        "w": 3.0,
+        "d": 0.65,
+        "h": 2.2
+      },
+      "addressableKey": "home/item/kitchen-set"
+    },
+    {
+      "id": "rug_persian",
+      "nameFa": "فرش ایرانی",
+      "category": "decor",
+      "priceCredits": 55,
+      "assetKey": "rug-persian",
+      "dimensionsM": {
+        "w": 2.4,
+        "d": 1.7,
+        "h": 0.03
+      },
+      "addressableKey": "home/item/rug-persian"
+    },
+    {
+      "id": "floor_lamp",
+      "nameFa": "چراغ ایستاده",
+      "category": "decor",
+      "priceCredits": 24,
+      "assetKey": "floor-lamp",
+      "dimensionsM": {
+        "w": 0.35,
+        "d": 0.35,
+        "h": 1.7
+      },
+      "addressableKey": "home/item/floor-lamp"
+    },
+    {
+      "id": "wall_art",
+      "nameFa": "تابلو دیواری",
+      "category": "decor",
+      "priceCredits": 18,
+      "assetKey": "wall-art",
+      "dimensionsM": {
+        "w": 0.9,
+        "d": 0.08,
+        "h": 0.65
+      },
+      "addressableKey": "home/item/wall-art"
+    },
+    {
+      "id": "television",
+      "nameFa": "تلویزیون هوشمند",
+      "category": "electronics",
+      "priceCredits": 135,
+      "assetKey": "television",
+      "dimensionsM": {
+        "w": 1.5,
+        "d": 0.12,
+        "h": 0.9
+      },
+      "addressableKey": "home/item/television"
+    },
+    {
+      "id": "desk_pc",
+      "nameFa": "میز کامپیوتر",
+      "category": "electronics",
+      "priceCredits": 105,
+      "assetKey": "desk-pc",
+      "dimensionsM": {
+        "w": 1.4,
+        "d": 0.7,
+        "h": 0.75
+      },
+      "addressableKey": "home/item/desk-pc"
+    },
+    {
+      "id": "garden_set",
+      "nameFa": "ست مبلمان فضای باز",
+      "category": "outdoor",
+      "priceCredits": 88,
+      "assetKey": "garden-set",
+      "dimensionsM": {
+        "w": 2.0,
+        "d": 1.6,
+        "h": 0.8
+      },
+      "addressableKey": "home/item/garden-set"
+    }
+  ],
+  "vehicles": [
+    {
+      "id": "hatch",
+      "nameFa": "تپش ۲۰۶",
+      "styleFa": "هاچ‌بک",
+      "priceCredits": 0,
+      "defaultPaint": "red",
+      "free": true,
+      "topSpeed": 18,
+      "acceleration": 12,
+      "steering": 1.94,
+      "braking": 26,
+      "addressableKey": "vehicle/hatch"
+    },
+    {
+      "id": "sedan",
+      "nameFa": "سپهر LX",
+      "styleFa": "سدان",
+      "priceCredits": 0,
+      "defaultPaint": "white",
+      "free": true,
+      "topSpeed": 19,
+      "acceleration": 11,
+      "steering": 1.55,
+      "braking": 24,
+      "addressableKey": "vehicle/sedan"
+    },
+    {
+      "id": "suv",
+      "nameFa": "کوهان",
+      "styleFa": "کراس‌اوور",
+      "priceCredits": 0,
+      "defaultPaint": "teal",
+      "free": true,
+      "topSpeed": 17,
+      "acceleration": 10,
+      "steering": 1.47,
+      "braking": 25,
+      "addressableKey": "vehicle/suv"
+    },
+    {
+      "id": "sport",
+      "nameFa": "آذر ۸۶",
+      "styleFa": "کوپه",
+      "priceCredits": 0,
+      "defaultPaint": "blue",
+      "free": true,
+      "topSpeed": 23,
+      "acceleration": 13,
+      "steering": 1.73,
+      "braking": 27,
+      "addressableKey": "vehicle/sport"
+    },
+    {
+      "id": "mini",
+      "nameFa": "فندق",
+      "styleFa": "کلاسیک",
+      "priceCredits": 35,
+      "defaultPaint": "green",
+      "free": false,
+      "topSpeed": 18,
+      "acceleration": 14,
+      "steering": 2.18,
+      "braking": 27,
+      "addressableKey": "vehicle/mini"
+    },
+    {
+      "id": "rally",
+      "nameFa": "کولاک R",
+      "styleFa": "رالی",
+      "priceCredits": 55,
+      "defaultPaint": "blue",
+      "free": false,
+      "topSpeed": 24,
+      "acceleration": 16,
+      "steering": 1.99,
+      "braking": 31,
+      "addressableKey": "vehicle/rally"
+    },
+    {
+      "id": "pickup",
+      "nameFa": "تندر ۴×۴",
+      "styleFa": "وانت",
+      "priceCredits": 75,
+      "defaultPaint": "orange",
+      "free": false,
+      "topSpeed": 21,
+      "acceleration": 13,
+      "steering": 1.39,
+      "braking": 27,
+      "addressableKey": "vehicle/pickup"
+    },
+    {
+      "id": "muscle",
+      "nameFa": "رعد GT",
+      "styleFa": "ماسل",
+      "priceCredits": 95,
+      "defaultPaint": "gold",
+      "free": false,
+      "topSpeed": 27,
+      "acceleration": 17,
+      "steering": 1.49,
+      "braking": 30,
+      "addressableKey": "vehicle/muscle"
+    },
+    {
+      "id": "box",
+      "nameFa": "دماوند G",
+      "styleFa": "آفرود",
+      "priceCredits": 120,
+      "defaultPaint": "gray",
+      "free": false,
+      "topSpeed": 22,
+      "acceleration": 14,
+      "steering": 1.58,
+      "braking": 30,
+      "addressableKey": "vehicle/box"
+    },
+    {
+      "id": "retro",
+      "nameFa": "شفق ۹۱",
+      "styleFa": "اسپرت کلاسیک",
+      "priceCredits": 145,
+      "defaultPaint": "cream",
+      "free": false,
+      "topSpeed": 26,
+      "acceleration": 16,
+      "steering": 1.93,
+      "braking": 33,
+      "addressableKey": "vehicle/retro"
+    },
+    {
+      "id": "drift",
+      "nameFa": "نئون ۳۴",
+      "styleFa": "تیونینگ",
+      "priceCredits": 170,
+      "defaultPaint": "purple",
+      "free": false,
+      "topSpeed": 28,
+      "acceleration": 18,
+      "steering": 2.05,
+      "braking": 32,
+      "addressableKey": "vehicle/drift"
+    },
+    {
+      "id": "volt",
+      "nameFa": "مدار E",
+      "styleFa": "برقی",
+      "priceCredits": 200,
+      "defaultPaint": "teal",
+      "free": false,
+      "topSpeed": 29,
+      "acceleration": 21,
+      "steering": 1.72,
+      "braking": 36,
+      "addressableKey": "vehicle/volt"
+    },
+    {
+      "id": "viper",
+      "nameFa": "شاهین V",
+      "styleFa": "سوپراسپرت",
+      "priceCredits": 235,
+      "defaultPaint": "orange",
+      "free": false,
+      "topSpeed": 30,
+      "acceleration": 19,
+      "steering": 1.85,
+      "braking": 35,
+      "addressableKey": "vehicle/viper"
+    },
+    {
+      "id": "nova",
+      "nameFa": "ابرنوا X",
+      "styleFa": "هایپرکار",
+      "priceCredits": 280,
+      "defaultPaint": "red",
+      "free": false,
+      "topSpeed": 32,
+      "acceleration": 22,
+      "steering": 1.78,
+      "braking": 39,
+      "addressableKey": "vehicle/nova"
+    }
+  ],
+  "vehicleFinishes": [
+    {
+      "id": "blue",
+      "hex": "#1764e8"
+    },
+    {
+      "id": "red",
+      "hex": "#ed2535"
+    },
+    {
+      "id": "gold",
+      "hex": "#ffbd12"
+    },
+    {
+      "id": "orange",
+      "hex": "#ff5a06"
+    },
+    {
+      "id": "mint",
+      "hex": "#91dc27"
+    },
+    {
+      "id": "green",
+      "hex": "#00845f"
+    },
+    {
+      "id": "teal",
+      "hex": "#00c4bc"
+    },
+    {
+      "id": "purple",
+      "hex": "#8b45ee"
+    },
+    {
+      "id": "pink",
+      "hex": "#fa60a6"
+    },
+    {
+      "id": "navy",
+      "hex": "#18387f"
+    },
+    {
+      "id": "white",
+      "hex": "#f7fcff"
+    },
+    {
+      "id": "gray",
+      "hex": "#8695a7"
+    },
+    {
+      "id": "black",
+      "hex": "#23283b"
+    },
+    {
+      "id": "cream",
+      "hex": "#f5dda4"
+    },
+    {
+      "id": "brown",
+      "hex": "#964c33"
+    }
+  ],
+  "wardrobe": {
+    "outfits": [
+      {
+        "id": "racer",
+        "nameFa": "کاپشن"
+      },
+      {
+        "id": "hood",
+        "nameFa": "هودی"
+      },
+      {
+        "id": "tee",
+        "nameFa": "تی‌شرت"
+      },
+      {
+        "id": "classic",
+        "nameFa": "پیراهن"
+      }
+    ],
+    "accessories": [
+      {
+        "id": "none",
+        "nameFa": "بدون وسیله"
+      },
+      {
+        "id": "cap",
+        "nameFa": "کلاه"
+      },
+      {
+        "id": "shades",
+        "nameFa": "عینک"
+      },
+      {
+        "id": "headset",
+        "nameFa": "هدفون"
+      }
+    ],
+    "haircuts": [
+      {
+        "id": "swept",
+        "nameFa": "کوتاه"
+      },
+      {
+        "id": "curls",
+        "nameFa": "فر"
+      },
+      {
+        "id": "long",
+        "nameFa": "بلند"
+      },
+      {
+        "id": "pony",
+        "nameFa": "دم‌اسبی"
+      },
+      {
+        "id": "buns",
+        "nameFa": "دو گوجه‌ای"
+      }
+    ],
+    "hairColors": [
+      "black",
+      "brown",
+      "gold",
+      "red",
+      "purple",
+      "pink",
+      "blue"
+    ],
+    "skinTones": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "toys": [
+      {
+        "id": "bubble",
+        "nameFa": "حباب‌ساز"
+      },
+      {
+        "id": "splash",
+        "nameFa": "آب‌پاش"
+      },
+      {
+        "id": "paint",
+        "nameFa": "رنگ‌پاش"
+      }
+    ]
+  },
+  "characters": {
+    "actors": [
+      "arad",
+      "raha",
+      "kian",
+      "nika"
+    ],
+    "roles": [
+      {
+        "id": "architect",
+        "nameFa": "معمار"
+      },
+      {
+        "id": "pilot",
+        "nameFa": "خلبان"
+      },
+      {
+        "id": "gardener",
+        "nameFa": "باغبان"
+      },
+      {
+        "id": "driver",
+        "nameFa": "راننده"
+      },
+      {
+        "id": "engineer",
+        "nameFa": "مهندس"
+      },
+      {
+        "id": "explorer",
+        "nameFa": "کاوشگر"
+      },
+      {
+        "id": "artist",
+        "nameFa": "هنرمند"
+      },
+      {
+        "id": "athlete",
+        "nameFa": "ورزشکار"
+      }
+    ]
+  }
+}

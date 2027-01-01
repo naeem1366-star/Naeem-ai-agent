@@ -635,8 +635,8 @@
     ctx.beginPath(); ctx.arc(w * .3, h * .62, 64, Math.PI, 0); ctx.stroke();
     for (let ry = 0; ry < 4; ry++) for (let rx = 0; rx < 6; rx++)
       diamond(ctx, 62 + rx * 78, 52 + ry * 84, 13, (rx + ry) % 2 ? "#c8a87e" : "#8fae94");
-    ctx.fillStyle = "#8fae94"; ctx.beginPath(); ctx.arc(w * .72, h * .36, 44, 0, 7); ctx.fill();
-    ctx.fillStyle = "#2b2b2e"; ctx.beginPath(); ctx.arc(w * .72, h * .36, 15, 0, 7); ctx.fill();
+    ctx.fillStyle = "rgba(143,174,148,.55)"; ctx.beginPath(); ctx.arc(w * .72, h * .36, 38, 0, 7); ctx.fill();
+    ctx.fillStyle = "rgba(200,168,126,.8)"; ctx.beginPath(); ctx.arc(w * .72, h * .36, 13, 0, 7); ctx.fill();
     ctx.strokeStyle = "#b7ab94"; ctx.lineWidth = 5;
     for (let i = 0; i < 4; i++) {
       ctx.beginPath(); ctx.moveTo(w * .55, h * .66 + i * 20); ctx.lineTo(w * .88, h * .66 + i * 20); ctx.stroke();
@@ -909,8 +909,8 @@
         break;
       }
       case "rug_modern": {
-        box(g, 3.1, .03, 2.2, M(0xe9e0cf, .97), 0, .018, 0);
-        flatTop(g, 3.04, 2.14, texMat(rugTexture(), .97), 0, .036, 0);
+        box(g, 2.75, .03, 1.95, M(0xe9e0cf, .97), 0, .018, 0);
+        flatTop(g, 2.69, 1.89, texMat(rugTexture(), .97), 0, .036, 0);
         break;
       }
       case "rug_persian": {
@@ -2596,7 +2596,7 @@
         place("heater", -1.05, -4.95), place("ac", 4.5, -.8), place("curtain", -4.5, -5.75),
       ],
       inventory: {},
-      needs: { hunger: 82, energy: 86, hygiene: 88, social: 74, fun: 78 },
+      needs: { hunger: 82, energy: 86, hygiene: 88, bladder: 84, social: 74, fun: 78 },
       clockMin: 9 * 60, relationships: { mother: 65, father: 60, sister: 58 },
       expansion: 0,
     };
@@ -2604,7 +2604,7 @@
   function loadHome() {
     try {
       const raw = JSON.parse(localStorage.getItem(HOME_KEY) || "null");
-      if (raw && Array.isArray(raw.walls) && Array.isArray(raw.placements)) return { ...defaultHome(), ...raw };
+      if (raw && Array.isArray(raw.walls) && Array.isArray(raw.placements)) { const d = defaultHome(); return { ...d, ...raw, needs: { ...d.needs, ...(raw.needs || {}) } }; }
     } catch { /* fresh home */ }
     return defaultHome();
   }
@@ -2698,7 +2698,7 @@
       setPanel("shop");
     });
     const invBtn = btn("🎒 وسایل من", () => setPanel(panel === "inventory" ? null : "inventory"));
-    const wallBtn = btn("🧱 دیوارها: کوتاه", () => { wallsUp = !wallsUp; iconBtn(wallBtn, "🧱", wallsUp ? "دیوار بلند" : "دیوار کوتاه"); });
+    const wallBtn = btn("🧱 دیوارها: کوتاه", () => { wallsUp = !wallsUp; iconBtn(wallBtn, ICONS.wall, wallsUp ? "دیوار بلند" : "دیوار کوتاه"); });
     const speedBtn = btn("▶️ سرعت: عادی", () => setSpeed(speed === 1 ? 3 : speed === 3 ? 0 : 1));
     speedBtn.title = "سرعت بازی: عادی، تند، توقف";
     root.dataset.speed = "1";
@@ -2712,23 +2712,38 @@
     const iconBtn = (b, icon, label, cls = "") => {
       b.className = "simsBtn simsIconBtn " + cls;
       b.innerHTML = "";
-      const i = el("span", "simsIconGlyph", icon), t = el("span", "simsIconLabel", label);
+      const i = el("span", "simsIconGlyph"); if (String(icon).startsWith("<svg")) i.innerHTML = icon; else i.textContent = icon;
+      const t = el("span", "simsIconLabel", label);
       b.append(i, t); b.title = label; b.setAttribute("aria-label", label);
       b.dataset.icon = icon; b.dataset.label = label;
       return b;
     };
+    const SVG = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+    const ICONS = {
+      chair: SVG('<path d="M7 3v9h10V3"/><path d="M5 12h14v3H5z"/><path d="M7 15v6M17 15v6"/>'),
+      city: SVG('<path d="M4 21V8h6v13M10 21V4h7v17M17 21v-8h3v8"/><path d="M2 21h20M7 11h.01M7 15h.01M13.5 8h.01M13.5 12h.01M13.5 16h.01"/>'),
+      mail: SVG('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'),
+      cart: SVG('<circle cx="9" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/><path d="M2 3h3l2.6 12.5a2 2 0 0 0 2 1.5h8.9a2 2 0 0 0 2-1.6L22 7H6"/>'),
+      dots: SVG('<circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/>'),
+      clipboard: SVG('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4a3 3 0 0 1 6 0M9 11h6M9 15h6"/>'),
+      layers: SVG('<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/>'),
+      wall: SVG('<path d="M3 9h18M3 15h18M7 4v5M15 4v5M11 9v6M18 15v5M6 15v5"/><rect x="3" y="4" width="18" height="16" rx="1"/>'),
+      people: SVG('<circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.6-3.2 2.7-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 15.2c2.3.3 3.7 1.9 4.1 4.3"/>'),
+      bank: SVG('<path d="m3 9 9-6 9 6M4 9v10M20 9v10M8 12v5M12 12v5M16 12v5M2 21h20"/>'),
+    };
     const ageBadge = el("span", "simsAgeBadge", "⭐");
-    const avatarBadge = el("div", "simsAvatarBadge");
-    avatarBadge.innerHTML = "<b></b><small></small>";
+    const avatarBadge = el("button", "simsAvatarBadge"); avatarBadge.type = "button";
+    avatarBadge.title = "دوستان"; avatarBadge.setAttribute("aria-label", "دوستان");
+    avatarBadge.onclick = () => openFriends();
     iconBtn(speedBtn, "▶️", "سرعت", "simsTopIcon");
-    iconBtn(camBtn, "📷", "دوربین");
-    iconBtn(wallBtn, "🧱", "دیوارها");
+    iconBtn(camBtn, ICONS.layers, "طبقه و نما");
+    iconBtn(wallBtn, ICONS.wall, "دیوارها");
     iconBtn(classesBtn, "🎓", "کلاس‌ها");
     iconBtn(invBtn, "🎒", "وسایل من");
-    iconBtn(buildBtn, "🪑", "ساختن", "simsDockBuild");
-    iconBtn(shopBtn, "🛒", "فروشگاه", "simsDockShop");
-    iconBtn(friendsBtn, "✉️", "دوستان", "simsDockMail");
-    iconBtn(exitBtn, isVenue || visit ? "🏠" : "🏙️", visit ? "خانهٔ من" : isVenue ? "شهر" : "شهر", "simsDockCity");
+    iconBtn(buildBtn, ICONS.chair, "ساختن", "simsDockBuild");
+    iconBtn(shopBtn, ICONS.cart, "فروشگاه", "simsDockShop");
+    iconBtn(friendsBtn, ICONS.mail, "دوستان", "simsDockMail");
+    iconBtn(exitBtn, ICONS.city, visit ? "خانهٔ من" : "شهر", "simsDockCity");
     const familyBtn = btn("", () => openFamilyBuilder());
     iconBtn(familyBtn, "👨‍👩‍👧", "خانواده");
     const gardenBtn = btn("", () => focusGarden());
@@ -2737,14 +2752,20 @@
       moreMenu.hidden = !moreMenu.hidden;
       root.dataset.more = moreMenu.hidden ? "" : "1";
     });
-    iconBtn(moreBtn, "•••", "بیشتر", "simsDockMore");
+    iconBtn(moreBtn, ICONS.dots, "بیشتر", "simsDockMore");
     const dock = el("nav", "simsDock");
     dock.setAttribute("aria-label", "دکمه‌های اصلی");
     dock.append(buildBtn, exitBtn, friendsBtn, shopBtn, moreBtn);
     const moreMenu = el("div", "simsMoreMenu"); moreMenu.hidden = true;
-    moreMenu.append(camBtn, wallBtn, classesBtn, invBtn, familyBtn, gardenBtn);
+    moreMenu.append(classesBtn, invBtn, familyBtn, gardenBtn);
+    const missionBtn = btn("", () => openClasses(), "simsMissionBtn");
+    iconBtn(missionBtn, ICONS.clipboard, "مأموریت‌ها", "simsMissionBtn");
+    const bankBtn = btn("", () => { if (isVenue && venueKey === "bank") doContextAction(); else toast("🏦 بانک شهر در نقشهٔ شهر است؛ موجودی‌ات بالای صفحه دیده می‌شود."); }, "simsBankBtn");
+    iconBtn(bankBtn, ICONS.bank, "بانک", "simsBankBtn");
+    const leftRail = el("nav", "simsLeftRail"); leftRail.setAttribute("aria-label", "طبقه و دیوار");
+    leftRail.append(camBtn, wallBtn);
     if (isVenue || visit) { gardenBtn.hidden = true; familyBtn.hidden = true; }
-    top.append(title, clockEl, walletEl, ageBadge, speedBtn);
+    top.append(missionBtn, title, ageBadge, walletEl, clockEl, bankBtn, speedBtn);
     root.dataset.ui = "delicate"; root.dataset.mode = "life";
     const panelEl = el("aside", "simsPanel"); panelEl.hidden = true;
     const buildBar = el("div", "simsBuildBar"); buildBar.hidden = true;
@@ -2761,7 +2782,7 @@
     zoomBar.append(zoomInBtn, zoomOutBtn, zoomResetBtn);
     const actionMenuEl = el("div", "simsActionMenu"); actionMenuEl.hidden = true;
     const seedBarEl = el("div", "simsSeedBar"); seedBarEl.hidden = true;
-    root.append(canvas, labels, top, needsEl, panelEl, buildBar, actionBtn, toastEl, stick, zoomBar, dock, moreMenu, actionMenuEl, seedBarEl);
+    root.append(canvas, labels, top, leftRail, needsEl, panelEl, buildBar, actionBtn, toastEl, stick, zoomBar, dock, moreMenu, actionMenuEl, seedBarEl);
     host.append(root); // inside the dialog top layer so it truly covers the screen
     document.body.classList.add("simsOpen");
 
@@ -2776,8 +2797,9 @@
       root.dataset.toast = text;
     };
     const refreshWallet = () => {
-      walletEl.textContent = "🪙 " + fa(wallet.get()) + " کردیت محلی" +
-        (apiBalance !== null ? " · حساب: " + fa(apiBalance) + " کردیت" : "");
+      walletEl.innerHTML = "<i>🪙</i><b>" + fa(wallet.get()) + "</b>" +
+        (apiBalance !== null ? "<small>حساب " + fa(apiBalance) + "</small>" : "");
+      walletEl.title = fa(wallet.get()) + " کردیت محلی" + (apiBalance !== null ? " · حساب: " + fa(apiBalance) : "");
     };
     let lastBalance = wallet.get();
     const offWallet = wallet.onChange((balance) => {
@@ -2858,7 +2880,7 @@
       scene.background.copy(tmpC.copy(NIGHT.bg).lerp(DAY.bg, dayF)).lerp(GOLD.bg, goldF * .65);
       scene.fog.color.copy(scene.background);
       for (const p of roomLights) p.intensity = 9 + (1 - dayF) * 17;
-      renderer.toneMappingExposure = 1.02 + dayF * .16 + goldF * .05;
+      renderer.toneMappingExposure = .96 + dayF * .1 + goldF * .04;
       root.dataset.daynight = dayF > .75 ? "day" : goldF > .45 ? "golden" : dayF > .25 ? "dusk" : "night";
     }
     const camera = new T.PerspectiveCamera(50, 1, .1, 220);
@@ -2872,10 +2894,7 @@
     function floorZone(x, z, w, d, color, label) {
       const f = box(worldGroup, w, .12, d, M(color, .9), x, -.06, z);
       f.castShadow = false;
-      if (label) {
-        const tag = el("span", "simsRoomTag", label);
-        tag.dataset.x = x; tag.dataset.z = z; labels.append(tag);
-      }
+      void label; // Sims-clean: no big room sentences over the scene
       return f;
     }
     function wallMesh(len, color = 0xf5f1e8) {
@@ -2952,10 +2971,21 @@
       // shop item: bought shed/tank/wheelbarrow only appear when placed.
       {
         const rnd = seeded(20270101);
-        const leafMats = [0x4c9455, 0x5da354, 0x3e7d4e, 0x6fae5f, 0x35704a].map((c) => M(c, .95));
+        const leafMats = [0x4c9455, 0x5da354, 0x3e7d4e, 0x6fae5f, 0x35704a].map((c) => new T.MeshStandardMaterial({ color: c, roughness: .95, flatShading: true }));
         const leafBall = (g, r, x, y, z, i = 0) => {
-          const b = sph(g, r, leafMats[Math.abs(Math.floor(i)) % leafMats.length], x, y, z);
-          b.scale.y = .82; return b;
+          const b = new T.Mesh(new T.IcosahedronGeometry(r, 1),
+            leafMats[Math.abs(Math.floor(i)) % leafMats.length]);
+          b.position.set(x, y, z); b.scale.y = .82;
+          b.rotation.set(i * .7, i * 1.3, i * .4);
+          b.castShadow = true; b.receiveShadow = true; g.add(b);
+          for (const [dx, dy, dz, rr] of [[.55, .18, .2, .55], [-.5, .1, -.25, .48], [.1, .42, -.3, .42]]) {
+            const c = new T.Mesh(new T.IcosahedronGeometry(r * rr, 1),
+              leafMats[(Math.abs(Math.floor(i)) + 2) % leafMats.length]);
+            c.position.set(x + dx * r, y + dy * r, z + dz * r);
+            c.rotation.set(i + dx, i * 2 + dz, dy);
+            c.castShadow = true; c.receiveShadow = true; g.add(c);
+          }
+          return b;
         };
         // lawn: grass texture + very soft mowing stripes
         const yard = box(worldGroup, 34, .1, 26, texTint(grassTexture(), 0xffffff, .98, 13, 10), 0, -.16, 2);
@@ -3000,7 +3030,7 @@
         // layered trees: tapered trunk, branches, 6 soft leaf layers, fruit
         const treeAt = (x, z, big = 1) => {
           const tree = new T.Group(); tree.position.set(x, 0, z); tree.scale.setScalar(big);
-          cyl(tree, .13, .24, 2.0, texTint(woodTexture(), 0x8a6844, .92), 0, 1.0, 0);
+          cyl(tree, .18, .3, 2.0, texTint(woodTexture(), 0x8a6844, .92), 0, 1.0, 0);
           for (const [rx, rz, a] of [[.5, 0, .7], [-.5, .2, -.7], [.1, -.5, .25]]) {
             const br = cyl(tree, .05, .09, 1.15, M(0x6b4a2f, .92), rx * .55, 2.15, rz * .55);
             br.rotation.z = a; br.rotation.x = rz * .8;
@@ -3349,8 +3379,9 @@
         noCast(box(doorG, .7, .8, .03, M(0x3a3a3e, .65), .48, .55, .045));
         worldGroup.add(doorG);
         const porch = box(worldGroup, 3.4, .09, 1.7, texTint(shingleTexture(), 0xffffff, .85, 4, 2), 2, 2.62, 6.95);
-        porch.rotation.x = .3;
+        porch.rotation.x = .3; porch.name = "emaRoofCutaway"; porch.visible = false;
         const fascia = box(worldGroup, 3.5, .14, .07, M(0xf7efdc, .9), 2, 2.38, 7.72); fascia.castShadow = false;
+        fascia.name = "emaRoofCutaway"; fascia.visible = false;
         for (const x of [.55, 3.45]) cyl(worldGroup, .06, .07, 2.35, M(0xf3ead9, .9), x, 1.18, 7.6);
         box(worldGroup, 3.1, .13, 1.75, texTint(woodTexture(), 0xc9a06e, .85, 4, 2), 2, .045, 6.85);  // deck into the path
         box(worldGroup, 2.2, .12, .55, texTint(stoneTexture(), 0xe8dfca, .92, 3, 1), 2, .02, 7.95);
@@ -3443,6 +3474,23 @@
           new T.MeshStandardMaterial({ color: 0xfff2d8, emissive: 0xffd9a1, emissiveIntensity: .9, roughness: .4 }), 3.25, 3.06, -5.86));
         led2.castShadow = false;
       }
+      // living decor that always reads: art, plants, pendant warmth
+      for (const [x, c] of [[.1, 0x8fae94], [5.1, 0xd9cdb4]]) {
+        noCast(box(worldGroup, 1.05, 1.3, .06, M(0x2b2b2e, .6), x, 1.85, -5.9));
+        noCast(box(worldGroup, .9, 1.15, .03, M(c, .95), x, 1.85, -5.86));
+        noCast(sph(worldGroup, .2, M(0xf2b134, .8), x, 2.05, -5.83)).scale.z = .25;
+      }
+      for (const [x, z] of [[-.9, -5.2], [7.4, 5.3], [-7.4, 5.4]]) {
+        cyl(worldGroup, .26, .2, .5, M(0xb56545, .9), x, .25, z);
+        sph(worldGroup, .42, M(0x4c9455, .95), x, .82, z).scale.y = .9;
+        sph(worldGroup, .3, M(0x5da354, .95), x + .28, .66, z + .12);
+      }
+      for (const x of [1.2, 4.0]) {
+        noCast(cyl(worldGroup, .015, .015, .8, DARK(), x, 3.0, 1.6)).castShadow = false;
+        const shade = cyl(worldGroup, .14, .3, .3,
+          new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffb84d, emissiveIntensity: .6, roughness: .8 }), x, 2.5, 1.6);
+        shade.castShadow = false;
+      }
       for (const x of [-.2, 6.9]) {
         noCast(box(worldGroup, .16, .34, .05, M(0x2b2b2e, .5), x, 2.1, -5.88));
         const shade = cyl(worldGroup, .09, .17, .22,
@@ -3473,11 +3521,13 @@
         const cushionSeat = sph(worldGroup, .5, M(0xd9cdb4, .98), -2.35, .28, 4.35);
         cushionSeat.scale.set(1, .55, 1);
       }
-      // ---- pitched suburban roof, cut away so the plan stays open:
-      // gable ends, ridge, eave strips with shingles, chimney ----
-      for (const x of [-8, 8]) box(worldGroup, .22, .22, 12.4, WOOD(), x, 3.25, 0);
-      for (const z of [-6, 6]) box(worldGroup, 16.4, .22, .22, WOOD(), 0, 3.25, z);
-      const ridge = cyl(worldGroup, .13, .13, 16.6, M(0x3a3a3e, .8), 0, 4.62, 0, 14);
+      // ---- pitched suburban roof, fully cut away in plan view so the
+      // interior is always visible (Sims cutaway); shown in third person
+      const roofGroup = new T.Group(); roofGroup.name = "emaRoofCutaway";
+      roofGroup.visible = false; worldGroup.add(roofGroup);
+      for (const x of [-8, 8]) box(roofGroup, .22, .22, 12.4, WOOD(), x, 3.25, 0);
+      for (const z of [-6, 6]) box(roofGroup, 16.4, .22, .22, WOOD(), 0, 3.25, z);
+      const ridge = cyl(roofGroup, .13, .13, 16.6, M(0x3a3a3e, .8), 0, 4.62, 0, 14);
       ridge.rotation.z = Math.PI / 2;
       for (const s of [-1, 1]) {
         const shape = new T.Shape();
@@ -3485,32 +3535,32 @@
         const gable = new T.Mesh(new T.ShapeGeometry(shape),
           new T.MeshStandardMaterial({ color: 0xf3e3cf, roughness: .92, side: T.DoubleSide }));
         gable.rotation.y = Math.PI / 2; gable.position.x = s * 8.02;
-        gable.castShadow = true; worldGroup.add(gable);
-        const attic = cyl(worldGroup, .34, .34, .08, M(0xbfe3f2, .25), s * 8.06, 3.85, 0, 22);
+        gable.castShadow = true; roofGroup.add(gable);
+        const attic = cyl(roofGroup, .34, .34, .08, M(0xbfe3f2, .25), s * 8.06, 3.85, 0, 22);
         attic.rotation.z = Math.PI / 2; attic.castShadow = false;
         const atticRing = new T.Mesh(new T.TorusGeometry(.36, .045, 8, 24), M(0xffffff, .85));
-        atticRing.position.set(s * 8.08, 3.85, 0); atticRing.rotation.y = Math.PI / 2; worldGroup.add(atticRing);
+        atticRing.position.set(s * 8.08, 3.85, 0); atticRing.rotation.y = Math.PI / 2; roofGroup.add(atticRing);
         for (const e of [-1, 1]) {                                      // gable rafter edges
-          const rafter = box(worldGroup, .14, .16, 6.9, M(0x4a4a4e, .82), s * 8.05, 3.9, e * 3.02);
+          const rafter = box(roofGroup, .14, .16, 6.9, M(0x4a4a4e, .82), s * 8.05, 3.9, e * 3.02);
           rafter.rotation.x = e * .235;
         }
       }
       for (const e of [-1, 1]) {                                        // eave strips + shingle lines
-        const eave = box(worldGroup, 16.7, .09, 1.55, texTint(shingleTexture(), 0xffffff, .85, 14, 1.4), 0, 3.32, e * 6.62);
-        const fascia = box(worldGroup, 16.7, .16, .08, M(0xf7efdc, .9), 0, 3.16, e * 7.34); fascia.castShadow = false;
+        const eave = box(roofGroup, 16.7, .09, 1.55, texTint(shingleTexture(), 0xffffff, .85, 14, 1.4), 0, 3.32, e * 6.62);
+        const fascia = box(roofGroup, 16.7, .16, .08, M(0xf7efdc, .9), 0, 3.16, e * 7.34); fascia.castShadow = false;
         eave.rotation.x = e * .235;
         for (let i = 0; i < 3; i++) {
-          const line = box(worldGroup, 16.7, .035, .09, M(0x3a3a3e, .88), 0, 3.42 - i * .11, e * (6.25 + i * .42));
+          const line = box(roofGroup, 16.7, .035, .09, M(0x3a3a3e, .88), 0, 3.42 - i * .11, e * (6.25 + i * .42));
           line.rotation.x = e * .235; line.castShadow = false;
         }
-        const gutter = cyl(worldGroup, .07, .07, 16.7, M(0xe8edf0, .6), 0, 3.08, e * 7.32, 12);
+        const gutter = cyl(roofGroup, .07, .07, 16.7, M(0xe8edf0, .6), 0, 3.08, e * 7.32, 12);
         gutter.rotation.z = Math.PI / 2; gutter.castShadow = false;
       }
       { // chimney with soft smoke puffs
-        box(worldGroup, .62, 1.5, .62, M(0xa85a48, .92), -6, 3.9, -5.6);
-        box(worldGroup, .78, .14, .78, M(0x8a4a3a, .9), -6, 4.68, -5.6);
+        box(roofGroup, .62, 1.5, .62, M(0xa85a48, .92), -6, 3.9, -5.6);
+        box(roofGroup, .78, .14, .78, M(0x8a4a3a, .9), -6, 4.68, -5.6);
         for (let i = 0; i < 3; i++) {
-          const puff = sph(worldGroup, .17 + i * .07,
+          const puff = sph(roofGroup, .17 + i * .07,
             new T.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .65 - i * .15, roughness: 1 }),
             -6 + i * .14, 4.95 + i * .3, -5.6);
           puff.castShadow = false;
@@ -3519,7 +3569,7 @@
       // string lights under the front eave
       for (let x = -7.2; x <= 7.2; x += .9) {
         const sag = Math.abs(Math.sin(x * 1.4)) * .16;
-        noCast(sph(worldGroup, .055,
+        noCast(sph(roofGroup, .055,
           new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .9, roughness: .4 }),
           x, 3.02 - sag, 6.35));
       }
@@ -3544,8 +3594,7 @@
       const room = (cx, cz, w, d, label, color) => {
         const f = box(annexGroup, w, .12, d, M(color, .92), cx, -.06, cz);
         f.castShadow = false;
-        const tag = el("span", "simsRoomTag simsAnnexTag", label);
-        tag.dataset.x = cx; tag.dataset.z = cz; labels.append(tag);
+        void label; // no annex sentence over the room
         const seg = (x, z, len, rot) => {
           const m = wallMesh(len); m.position.set(x, 0, z); m.rotation.y = rot;
           m.userData.annex = true; annexGroup.add(m); outerWalls.push(m);
@@ -3602,8 +3651,8 @@
       applyWallHeights(true);
     }
     function applyWallHeights(instant = false) {
-      const target = wallsUp || cameraMode === "third" ? 3.1 : 2.05;
-      const frontTarget = cameraMode === "plan" ? .85 : 1.05;
+      const target = wallsUp || cameraMode === "third" ? 3.1 : 1.18;
+      const frontTarget = cameraMode === "plan" ? .52 : 1.05;
       const set = (mesh, h) => {
         const body = mesh.getObjectByName("wallBody"), trim = mesh.getObjectByName("wallTrim");
         if (!body) return;
@@ -3614,7 +3663,10 @@
       };
       for (const mesh of wallMeshes.values()) set(mesh, target);
       for (const mesh of outerWalls) set(mesh, mesh.userData.front && !wallsUp ? frontTarget : target);
-      worldGroup.traverse((o) => { if (o.userData.windowGlass) o.visible = wallsUp || cameraMode === "third"; });
+      worldGroup.traverse((o) => {
+        if (o.userData.windowGlass) o.visible = wallsUp || cameraMode === "third";
+        if (o.name === "emaRoofCutaway") o.visible = wallsUp || cameraMode === "third";
+      });
     }
     function rebuildItems() {
       for (const [, mesh] of itemMeshes) worldGroup.remove(mesh);
@@ -3622,7 +3674,7 @@
       if (isVenue) return;
       for (const p of home.placements) {
         const mesh = model(p.key);
-        mesh.scale.set(1 / HS, 1, 1 / HS); // real furniture size, wider spacing
+        mesh.scale.set(1.18 / HS, 1.06, 1.18 / HS); // furniture reads at house scale
         mesh.position.set(p.x, 0, p.z);
         mesh.rotation.y = (p.rot || 0) * Math.PI / 180;
         mesh.userData.placementId = p.id;
@@ -3711,10 +3763,9 @@
         (age !== null && Number.isFinite(age) ? " · " + fa(Math.floor(age)) + " ساله" : "");
       root.dataset.playerAge = age === null ? "" : String(Math.floor(age));
       root.dataset.playerName = creator.name;
-      ageBadge.textContent = age !== null && Number.isFinite(age) ? "⭐ سن " + fa(Math.floor(age)) : "⭐";
-      avatarBadge.querySelector("b").textContent = (creator.name || "من").slice(0, 1);
-      avatarBadge.querySelector("small").textContent = creator.name || "";
-      avatarBadge.title = creator.name || "";
+      ageBadge.innerHTML = "<i>⭐</i><b>" + (age !== null && Number.isFinite(age) ? fa(Math.floor(age)) : "–") + "</b>"; ageBadge.title = "سن";
+      avatarBadge.innerHTML = ICONS.people + "<small>" + (creator.name || "دوستان") + "</small>";
+      avatarBadge.title = "دوستان · " + (creator.name || "");
     };
     renderPlayerLabel();
     const onAgeEvent = () => {
@@ -3731,7 +3782,16 @@
     const sayMine = (text) => { myBubble.textContent = text; myBubble.hidden = false; myBubbleUntil = performance.now() + 2400; };
 
     /* ----- needs / clock ----- */
-    const NEEDS = [["hunger", "🍎", "گرسنگی"], ["energy", "💤", "انرژی"], ["hygiene", "🚿", "بهداشت"], ["social", "💬", "اجتماعی"], ["fun", "🎮", "سرگرمی"]];
+    const NEED_ICONS = {
+      hunger: SVG('<path d="M7 2v8M4 2v4a3 3 0 0 0 6 0V2M7 10v12"/><path d="M17 2c-2 2-2.5 6 0 8v12M17 2v20"/>'),
+      energy: SVG('<path d="M4 6h9l-9 8h9M14 14h6l-6 6h6"/>'),
+      hygiene: SVG('<path d="M5 12h14l-1.5 5h-11L5 12Z"/><path d="M6 12V6a3 3 0 0 1 6 0M9 21l-1 1M17 21l1 1"/>'),
+      bladder: SVG('<path d="M6 3h5v7H6zM6 10h13v3a5 5 0 0 1-5 5h-3a5 5 0 0 1-5-5v-3Z"/><path d="M8 21h8"/>'),
+      social: SVG('<path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/>'),
+      fun: SVG('<path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/>'),
+    };
+    const NEEDS = [["hunger", "🍎", "گرسنگی"], ["energy", "💤", "انرژی"], ["bladder", "🚽", "دستشویی"],
+                   ["hygiene", "🚿", "بهداشت"], ["social", "💬", "اجتماعی"], ["fun", "🎮", "سرگرمی"]];
     const needRows = {};
     needsEl.append(avatarBadge);
     for (const [key, icon, label] of NEEDS) {
@@ -3740,7 +3800,7 @@
       row.setAttribute("aria-label", label);
       row.dataset.need = key;
       row.onclick = () => needAction(key);
-      row.append(el("span", "simsNeedIcon", icon));
+      const ic = el("span", "simsNeedIcon"); ic.innerHTML = NEED_ICONS[key] || icon; row.append(ic);
       const track = el("i", "simsNeedTrack"); const fill = el("b", ""); track.append(fill); row.append(track);
       needsEl.append(row); needRows[key] = fill;
     }
@@ -3762,9 +3822,9 @@
         needRows[k].dataset.level = v < 25 ? "low" : v < 50 ? "mid" : "high";
       }
       const h = Math.floor(home.clockMin / 60) % 24, m = Math.floor(home.clockMin % 60);
-      clockEl.textContent = (h >= 6 && h < 19 ? "☀️ " : "🌙 ") +
-        String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") +
-        " · حال: " + (mood() > 70 ? "شاد 😊" : mood() > 45 ? "خوب 🙂" : mood() > 25 ? "خسته 😐" : "ناراحت 😖");
+      clockEl.innerHTML = "<i>" + (mood() > 70 ? "😊" : mood() > 45 ? "🙂" : mood() > 25 ? "😐" : "😖") + "</i><b>" +
+        fa(Math.round(mood())) + "٪</b><small>" + String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + "</small>";
+      clockEl.title = "حال و ساعت بازی";
       plumbob.material.color.set(mood() > 55 ? 0x39d353 : mood() > 32 ? 0xf5c542 : 0xe23b3b);
       plumbob.material.emissive.set(mood() > 55 ? 0x1d9e42 : mood() > 32 ? 0xb8860b : 0xa11);
     }
@@ -3799,15 +3859,9 @@
       const d = Math.hypot(x - avatarState.x, z - avatarState.z);
       if (d < .5) { avatarState.angle = faceAngle; begin(); }
       else {
-        avatarState.target = { x, z, then: () => { avatarState.angle = faceAngle; begin(); } };
-        // straight-line walking can catch on a wall; never leave the
-        // action hanging — after a few seconds start it at the spot
-        setTimeout(() => {
-          if (!activity && avatarState.target) {
-            avatarState.x = x; avatarState.z = z; avatarState.target = null;
-            avatarState.angle = faceAngle; begin();
-          }
-        }, 4200);
+        // walk there through doors (pathfinding); if no route exists the
+        // action simply does not start — nobody teleports through a wall
+        setAvatarTarget(x, z, () => { avatarState.angle = faceAngle; begin(); });
       }
     }
     function tickActivity(now) {
@@ -4121,7 +4175,7 @@
         sph(gardenGroup, .075, M(0x7cb342, .8), x, .38, z).castShadow = false;
       }
       if (builtCount() === 0) {
-        const tag = el("span", "simsRoomTag simsGardenTag", "🌱 محدودهٔ باغچه — بزن و کرت بساز");
+        const tag = el("span", "simsRoomTag simsGardenTag", "🌱");
         tag.dataset.x = -4.6; tag.dataset.z = 9.7; labels.append(tag);
       }
       PLOT_POS.forEach(([x, z], i) => {
@@ -4162,9 +4216,7 @@
         gardenGroup.add(g); gardenMeshes.push(g);
         const stage = plot ? Math.min(3, Math.floor(plot.g || 0)) : -1;
         const tag = el("span", "simsRoomTag simsGardenTag",
-          plot ? CROPS[plot.crop].icon + " " + STAGE_NAMES[stage]
-            : garden.built[i] ? "🌱 کرت خالی"
-            : "➕ کرت بساز" + (cost === 0 ? " · رایگان" : " · " + fa(cost) + " کردیت"));
+          plot ? (stage >= 3 ? "🧺" : "💧") : garden.built[i] ? "🌱" : "➕");
         tag.dataset.x = x; tag.dataset.z = z; tag.dataset.plot = String(i);
         labels.append(tag);
       });
@@ -4176,7 +4228,7 @@
     }
     function walkToPlot(i) {
       const [x, z] = PLOT_POS[i];
-      avatarState.target = { x: x * HS, z: Math.min(11.25, z + 1.0) * HS };
+      setAvatarTarget(x * HS, Math.min(11.25, z + 1.0) * HS);
     }
     function buildPlot(i) {
       if (isVenue || visit || garden.built[i]) return false;
@@ -4196,57 +4248,40 @@
       return true;
     }
     function hideSeedBar() { seedBarEl.hidden = true; root.dataset.seedBar = ""; }
-    function openGardenMenu(i) {
+    function gardenChip(i, text) {
+      seedBarEl.replaceChildren(el("div", "simsSeedChip", text));
+      seedBarEl.hidden = false; root.dataset.seedBar = String(i);
+      clearTimeout(seedBarEl._t);
+      seedBarEl._t = setTimeout(hideSeedBar, 4200);
+    }
+    function openGardenMenu(i, opts = {}) {
+      // one tap does it (Sims-style): build / water / harvest directly;
+      // only choosing a seed shows a tiny icon row, no text panel.
       if (isVenue || visit) return;
       hideActionMenu();
       const plot = garden.plots[i];
+      if (!garden.built[i]) { buildPlot(i); return; }
+      if (plot && (plot.g || 0) >= 3) { harvestPlot(i); return; }
+      if (plot) {
+        if (!opts.chipOnly) waterPlot(i);
+        const g = Math.min(3, Math.floor(garden.plots[i]?.g || 0));
+        gardenChip(i, g >= 3 ? "🧺" : "💧 " + "●".repeat(g + 1) + "○".repeat(2 - g));
+        return;
+      }
       seedBarEl.replaceChildren();
-      const head = el("div", "simsSeedHead");
-      head.append(el("b", "", plot
-        ? CROPS[plot.crop].icon + " " + CROPS[plot.crop].name + " · " + STAGE_NAMES[Math.min(3, Math.floor(plot.g || 0))]
-        : garden.built[i] ? "🌱 کرت خالی؛ بذر انتخاب کن" : "🌱 اینجا هنوز کرت نیست؛ خودت بسازش"));
-      head.append(btn("✕", () => hideSeedBar(), "simsActionClose"));
-      seedBarEl.append(head);
-      const row = el("div", "simsSeedRow");
-      if (!garden.built[i]) {
-        const cost = plotCost();
-        const b = el("button", "simsSeedPacket simsBuildPlot");
-        b.type = "button"; b.dataset.buildPlot = String(i);
-        b.append(el("span", "simsSeedIcon", "🪵"), el("b", "", "کرت بساز"),
-          el("small", "", cost === 0 ? "اولین کرت رایگان 🎉" : fa(cost) + " کردیت محلی"));
-        b.onclick = () => buildPlot(i);
-        row.append(b);
-        row.append(el("p", "simsSeedNote", "کرت را خودت می‌سازی؛ بعد بذر می‌کاری، آبیاری می‌کنی و برداشت می‌کنی. کرت‌های بعدی کردیت می‌خواهند."));
-      } else if (!plot) {
-        const age = playerAge.age ?? 12;
-        for (const [key, crop] of Object.entries(CROPS)) {
-          const locked = age < crop.unlockAge;
-          const count = garden.seeds[key] || 0;
-          const card = el("button", "simsSeedPacket" + (locked ? " locked" : ""));
-          card.type = "button"; card.dataset.crop = key;
-          card.style.setProperty("--packet", crop.packet);
-          card.append(el("span", "simsSeedIcon", locked ? "🔒" : crop.icon),
-            el("b", "", crop.name),
-            el("small", "", locked ? "از سن " + fa(crop.unlockAge) + " باز می‌شود"
-              : count > 0 ? "بذر داری: " + fa(count) : fa(crop.seedPrice) + " کردیت"));
-          card.onclick = () => plantSeed(i, key);
-          row.append(card);
-        }
-      } else if ((plot.g || 0) >= 3) {
-        const b = el("button", "simsSeedPacket simsHarvest");
-        b.type = "button";
-        b.append(el("span", "simsSeedIcon", "🧺"), el("b", "", "برداشت کن"),
-          el("small", "", "+" + fa(CROPS[plot.crop].reward) + " کردیت"));
-        b.onclick = () => harvestPlot(i);
-        row.append(b);
-      } else {
-        const b = el("button", "simsSeedPacket simsWater");
-        b.type = "button";
-        b.append(el("span", "simsSeedIcon", "💧"), el("b", "", "آبیاری کن"),
-          el("small", "", "رشد جلو می‌افتد"));
-        b.onclick = () => { waterPlot(i); openGardenMenu(i); };
-        row.append(b);
-        row.append(el("p", "simsSeedNote", "با گذشت زمان بازی هم رشد می‌کند؛ چند بار آبیاری محصول را آماده می‌کند."));
+      const row = el("div", "simsSeedRow simsSeedIcons");
+      const age = playerAge.age ?? 12;
+      for (const [key, crop] of Object.entries(CROPS)) {
+        const locked = age < crop.unlockAge;
+        const count = garden.seeds[key] || 0;
+        const card = el("button", "simsSeedPacket simsSeedOnly" + (locked ? " locked" : ""));
+        card.type = "button"; card.dataset.crop = key;
+        card.style.setProperty("--packet", crop.packet);
+        card.title = crop.name; card.setAttribute("aria-label", crop.name);
+        card.append(el("span", "simsSeedIcon", locked ? "🔒" : crop.icon),
+          el("small", "", locked ? fa(crop.unlockAge) + "+" : count > 0 ? "×" + fa(count) : "🪙" + fa(crop.seedPrice)));
+        card.onclick = () => plantSeed(i, key);
+        row.append(card);
       }
       seedBarEl.append(row);
       seedBarEl.hidden = false;
@@ -4264,9 +4299,8 @@
       }
       garden.plots[i] = { crop: key, g: 0, plantedAt: Date.now() };
       saveGarden(); buildGarden(); refreshWallet();
-      toast(crop.icon + " بذر " + crop.name + " کاشته شد؛ آبیاری کن تا رشد کند 💧");
       sayMine(crop.name + " کاشتم 🌱");
-      openGardenMenu(i);
+      openGardenMenu(i, { chipOnly: true });
     }
     function waterPlot(i) {
       const plot = garden.plots[i];
@@ -4308,7 +4342,7 @@
           ? "🌱 باغچهٔ خانه؛ کرت تازه بساز یا روی کرت خالی بذر بکار"
           : "🌱 باغچهٔ خانه؛ روی کرت خالی بزن و بذر بکار");
       root.dataset.focus = "garden";
-      if (firstUnbuilt >= 0) openGardenMenu(firstUnbuilt);
+      void firstUnbuilt; // tap the patch itself to build (one tap)
     }
     /* ----- school: short interactive lessons with credit ----- */
     const LESSONS = [
@@ -4515,7 +4549,7 @@
       if (buildMode) { toast("در حالت ساختن بازی متوقف است؛ «تمام شد» را بزن تا ادامه پیدا کند ▶️"); return; }
       if (key === "hunger") { openFoodMenu(); return; }
       const map = { hygiene: ["shower", "bathtub", "washbasin"], energy: ["double_bed", "bed_single", "sofa_l", "sofa3"],
-        fun: ["television", "piano", "bookshelf", "console"], social: ["cat_bed"] };
+        fun: ["television", "piano", "bookshelf", "console"], social: ["cat_bed"], bladder: ["toilet"] };
       const p = findPlacement(...(map[key] || []));
       if (p) { const placement = p; lifeAction(placement); }
       else toast("وسیلهٔ این نیاز در خانه نیست؛ از فروشگاه بالای صفحه بخر 🛍️");
@@ -4854,7 +4888,7 @@
       if (!buildMode && was) { setSpeed(speedBeforeBuild); toast("▶️ بازی ادامه پیدا کرد."); }
       root.dataset.build = buildMode ? "1" : "0";
       buildBtn.classList.toggle("active", buildMode);
-      iconBtn(buildBtn, buildMode ? "✔️" : "🪑", buildMode ? "تمام شد" : "ساختن", "simsDockBuild");
+      iconBtn(buildBtn, buildMode ? "✔️" : ICONS.chair, buildMode ? "تمام شد" : "ساختن", "simsDockBuild");
       root.dataset.mode = buildMode ? "build" : "life";
       if (buildMode) { moreMenu.hidden = true; root.dataset.more = ""; hideActionMenu(); hideSeedBar(); }
       buildBar.hidden = !buildMode;
@@ -5092,7 +5126,7 @@
         }
       }
       // Sims click-to-walk
-      avatarState.target = { x: clampWorldX(p.x), z: clampWorldZ(p.z) };
+      setAvatarTarget(clampWorldX(p.x), clampWorldZ(p.z));
     });
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
@@ -5103,32 +5137,130 @@
       setZoom(zoomTarget > 1.4 ? 1 : 2);
     });
 
-    /* ----- movement + collision ----- */
-    function collide(x, z) {
-      if (isVenue) {
-        x = Math.max(-8.4, Math.min(8.4, x));
-        z = Math.max(-5.4, Math.min(5.4, z));
-      } else {
-        x = clampWorldX(x); z = clampWorldZ(z);
+    /* ----- movement + collision: real walls, doors only -----
+       Every actor (player, family, guests, venue staff) moves with
+       segment collision against the shell + interior walls, and
+       click/activity/NPC targets are routed with grid A* so routes
+       go through door gaps instead of through walls. */
+    const ACTOR_R = .34;
+    function wallSegments() {
+      const segs = [];
+      if (isVenue) return segs;
+      const b = bounds();
+      const x0 = b.minX * HS, x1 = b.maxX * HS, z0 = b.minZ * HS, zF = 6 * HS;
+      segs.push({ x0, z0, x1, z1: z0 });                 // back wall
+      segs.push({ x0, z0, x1: x0, z1: zF });             // left wall
+      segs.push({ x0: x1, z0, x1, z1: zF });             // right wall
+      segs.push({ x0, z0: zF, x1: 1.08 * HS, z1: zF });  // front wall, door gap
+      segs.push({ x0: 2.92 * HS, z0: zF, x1, z1: zF });
+      for (const wall of home.walls) {
+        const horiz = wall.rot === 0, half = wall.len * HS / 2;
+        const wx = wall.x * HS, wz = wall.z * HS;
+        segs.push(horiz ? { x0: wx - half, z0: wz, x1: wx + half, z1: wz }
+                        : { x0: wx, z0: wz - half, x1: wx, z1: wz + half });
       }
-      if (!isVenue) {
-        for (const wall of home.walls) {
-          const horiz = wall.rot === 0;
-          const wx = wall.x * HS, wz = wall.z * HS, half = wall.len * HS / 2;
-          const dx = horiz ? Math.max(Math.abs(x - wx) - half, 0) : Math.abs(x - wx);
-          const dz = horiz ? Math.abs(z - wz) : Math.max(Math.abs(z - wz) - half, 0);
-          if (dx < .34 && dz < .34) {
-            if (horiz) z = wz + (z >= wz ? .36 : -.36);
-            else x = wx + (x >= wx ? .36 : -.36);
+      return segs;
+    }
+    function pointBlocked(x, z, r = ACTOR_R) {
+      if (isVenue) return x < -8.4 || x > 8.4 || z < -5.4 || z > 5.4;
+      const b = bounds();
+      if (x < (b.minX + .45) * HS || x > (b.maxX - .45) * HS ||
+          z < (b.minZ + .45) * HS || z > (b.maxZ + 5.4) * HS) return true;
+      for (const sg of wallSegments()) {
+        const minX = Math.min(sg.x0, sg.x1) - r, maxX = Math.max(sg.x0, sg.x1) + r;
+        const minZ = Math.min(sg.z0, sg.z1) - r, maxZ = Math.max(sg.z0, sg.z1) + r;
+        if (x > minX && x < maxX && z > minZ && z < maxZ) return true;
+      }
+      return false;
+    }
+    function segmentBlocked(x0, z0, x1, z1, r = ACTOR_R) {
+      const d = Math.hypot(x1 - x0, z1 - z0), steps = Math.max(1, Math.ceil(d / .1));
+      for (let i = 1; i <= steps; i++)
+        if (pointBlocked(x0 + (x1 - x0) * i / steps, z0 + (z1 - z0) * i / steps, r)) return true;
+      return false;
+    }
+    // axis-separated slide: diagonal input slides along a wall, never crosses it
+    function resolveMove(px, pz, nx, nz, r = ACTOR_R) {
+      if (!segmentBlocked(px, pz, nx, nz, r)) return [nx, nz];
+      if (!segmentBlocked(px, pz, nx, pz, r)) return [nx, pz];
+      if (!segmentBlocked(px, pz, px, nz, r)) return [px, nz];
+      return [px, pz];
+    }
+    function collide(x, z) { // legacy point resolve (separation pushes)
+      if (!pointBlocked(x, z)) return [x, z];
+      for (let d = .12; d < 1.6; d += .12)
+        for (const [dx, dz] of [[d,0],[-d,0],[0,d],[0,-d],[d,d],[-d,d],[d,-d],[-d,-d]])
+          if (!pointBlocked(x + dx, z + dz)) return [x + dx, z + dz];
+      return [x, z];
+    }
+    function findPath(sx, sz, tx, tz) {
+      if (!segmentBlocked(sx, sz, tx, tz)) return [{ x: tx, z: tz }];
+      const cell = .45;
+      const b = bounds();
+      const minX = isVenue ? -8.4 : (b.minX + .3) * HS, maxX = isVenue ? 8.4 : (b.maxX - .3) * HS;
+      const minZ = isVenue ? -5.4 : (b.minZ + .3) * HS, maxZ = isVenue ? 5.4 : (b.maxZ + 5.55) * HS;
+      const W = Math.ceil((maxX - minX) / cell) + 1, H = Math.ceil((maxZ - minZ) / cell) + 1;
+      const cx = (x) => Math.max(0, Math.min(W - 1, Math.round((x - minX) / cell)));
+      const cz = (z) => Math.max(0, Math.min(H - 1, Math.round((z - minZ) / cell)));
+      const wx = (i) => minX + i * cell, wz = (j) => minZ + j * cell;
+      const free = new Uint8Array(W * H);
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++)
+        free[j * W + i] = pointBlocked(wx(i), wz(j), .3) ? 0 : 1;
+      const nearestFree = (i, j) => {
+        if (free[j * W + i]) return [i, j];
+        for (let d = 1; d < 8; d++)
+          for (let dj = -d; dj <= d; dj++) for (let di = -d; di <= d; di++) {
+            const ni = i + di, nj = j + dj;
+            if (ni >= 0 && nj >= 0 && ni < W && nj < H && free[nj * W + ni]) return [ni, nj];
+          }
+        return [i, j];
+      };
+      const [si, sj] = nearestFree(cx(sx), cz(sz));
+      const [ti, tj] = nearestFree(cx(tx), cz(tz));
+      const open = [[0, si, sj]], came = new Map(), gScore = new Map([[sj * W + si, 0]]);
+      const heur = (i, j) => Math.hypot(i - ti, j - tj);
+      let found = false;
+      while (open.length) {
+        let bi = 0;
+        for (let k = 1; k < open.length; k++) if (open[k][0] < open[bi][0]) bi = k;
+        const [, i, j] = open.splice(bi, 1)[0];
+        if (i === ti && j === tj) { found = true; break; }
+        const g = gScore.get(j * W + i) ?? Infinity;
+        for (const [di, dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]) {
+          const ni = i + di, nj = j + dj;
+          if (ni < 0 || nj < 0 || ni >= W || nj >= H || !free[nj * W + ni]) continue;
+          if (di && dj && (!free[j * W + ni] || !free[nj * W + i])) continue; // no corner cutting
+          const ng = g + Math.hypot(di, dj);
+          if (ng < (gScore.get(nj * W + ni) ?? Infinity)) {
+            gScore.set(nj * W + ni, ng);
+            came.set(nj * W + ni, j * W + i);
+            open.push([ng + heur(ni, nj), ni, nj]);
           }
         }
-        // outer front wall (z = 6): only the open door gap lets you pass,
-        // so inside and yard stay one continuous 3D space
-        const wallZ = 6 * HS, pz = avatarState.z;
-        if ((pz - wallZ) * (z - wallZ) < 0 && (x < 1.08 * HS || x > 2.92 * HS))
-          z = pz + (pz < wallZ ? -.02 : .02);
       }
-      return [x, z];
+      if (!found) return null;
+      const cells = [];
+      let cur = tj * W + ti;
+      while (cur !== undefined) { cells.push([cur % W, Math.floor(cur / W)]); cur = came.get(cur); }
+      cells.reverse();
+      let pts = cells.map(([i, j]) => ({ x: wx(i), z: wz(j) }));
+      pts.push({ x: tx, z: tz });
+      // line-of-sight smoothing, still wall-checked
+      const smooth = [];
+      let from = { x: sx, z: sz }, idx = 0;
+      while (idx < pts.length) {
+        let far = idx;
+        for (let k = pts.length - 1; k > idx; k--)
+          if (!segmentBlocked(from.x, from.z, pts[k].x, pts[k].z, .3)) { far = k; break; }
+        smooth.push(pts[far]); from = pts[far]; idx = far + 1;
+      }
+      return smooth;
+    }
+    function setAvatarTarget(x, z, then = null) {
+      const path = findPath(avatarState.x, avatarState.z, x, z);
+      if (!path || !path.length) { avatarState.target = null; return false; }
+      avatarState.target = { ...path[0], queue: path.slice(1), then };
+      return true;
     }
     function moveAvatar(dt) {
       let ix = axis.x, iy = axis.y;
@@ -5139,38 +5271,25 @@
       if (mag > .05) {
         avatarState.target = null;
         if (cameraMode === "third") {
-          // camera-relative: up = away from camera, right = screen right
           const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
           vx = (ix * c - iy * s); vz = (-ix * s - iy * c);
-        } else {
-          vx = ix; vz = -iy;
-        }
+        } else { vx = ix; vz = -iy; }
         const m = Math.hypot(vx, vz) || 1;
         vx = vx / m * mag; vz = vz / m * mag;
       } else if (avatarState.target) {
-        if (!isVenue && !avatarState.target.viaDoor) {
-          const wallZ = 6 * HS;
-          const cross = (avatarState.z - wallZ) * (avatarState.target.z - wallZ) < 0;
-          if (cross && Math.abs(avatarState.target.x - 2 * HS) > .5 * HS) {
-            const orig = avatarState.target;
-            const inSide = avatarState.z < wallZ ? -1 : 1;
-            avatarState.target = { x: 2 * HS, z: wallZ + inSide * .95, exact: true, viaDoor: true,
-              then: () => { avatarState.target = { x: 2 * HS, z: wallZ - inSide * .95, exact: true, viaDoor: true,
-                then: () => { avatarState.target = orig; } }; } };
-          }
-        }
         const dx = avatarState.target.x - avatarState.x, dz = avatarState.target.z - avatarState.z;
         const dist = Math.hypot(dx, dz);
-        if (dist < (avatarState.target.exact ? .3 : .22) || (avatarState.target.then && !avatarState.target.exact && dist < 1.05)) {
-          const then = avatarState.target.then;
-          avatarState.target = null;
-          if (then) then();
+        if (dist < .24) {
+          const queue = avatarState.target.queue || [], then = avatarState.target.then;
+          avatarState.target = queue.length ? { ...queue[0], queue: queue.slice(1), then } : null;
+          if (!avatarState.target && then) then();
         } else { vx = dx / dist; vz = dz / dist; }
       }
       const speedNow = Math.hypot(vx, vz) * 3.4;
       avatarState.speed = speedNow;
       if (speedNow > .05) {
-        const [nx, nz] = collide(avatarState.x + vx * 3.4 * dt, avatarState.z + vz * 3.4 * dt);
+        const [nx, nz] = resolveMove(avatarState.x, avatarState.z,
+          avatarState.x + vx * 3.4 * dt, avatarState.z + vz * 3.4 * dt);
         avatarState.x = nx; avatarState.z = nz;
         const want = Math.atan2(vx, vz);
         let diff = want - avatarState.angle;
@@ -5188,25 +5307,35 @@
     function moveNpcs(dt, now) {
       for (const npc of npcs) {
         if (athletes.includes(npc)) continue;
-        const dx = npc.tx - npc.mesh.position.x, dz = npc.tz - npc.mesh.position.z;
-        const dist = Math.hypot(dx, dz);
-        let moving = 0;
-        if (dist > .25) {
-          moving = 1;
-          npc.mesh.position.x += dx / dist * dt * 1.15;
-          npc.mesh.position.z += dz / dist * dt * 1.15;
-          npc.mesh.rotation.y = Math.atan2(dx, dz);
-          npc.phase += dt * 6;
-        } else {
+        if (!npc.path || !npc.path.length) {
           npc.wait -= dt;
           if (npc.wait <= 0) {
             npc.wait = 3 + Math.random() * 5;
-            if (isVenue) { npc.tx = (Math.random() - .5) * 5; npc.tz = -3 + Math.random() * 2; }
+            let tx, tz;
+            if (isVenue) { tx = (Math.random() - .5) * 5; tz = -3 + Math.random() * 2; }
             else {
-              const spots = [[-5.6, -3.2], [4.6, .4], [-5.2, 4.6], [6.2, 3.4], [.6, 4.8], [-3.4, -4.2], [1.8, -2.6], [-6.4, .8]];
+              const spots = [[-5.6, -3.2], [4.6, .4], [-5.2, 4.6], [6.2, 3.4], [.6, 4.8], [-3.4, -4.2], [1.8, -2.6], [-6.4, .8], [2, 8.6]];
               const s = spots[(npcs.indexOf(npc) * 3 + Math.floor(Math.random() * spots.length)) % spots.length];
-              npc.tx = (s[0] + (Math.random() - .5)) * HS; npc.tz = (s[1] + (Math.random() - .5)) * HS;
+              tx = (s[0] + (Math.random() - .5)) * HS; tz = (s[1] + (Math.random() - .5)) * HS;
             }
+            npc.path = findPath(npc.mesh.position.x, npc.mesh.position.z, tx, tz) || [];
+            npc.tx = tx; npc.tz = tz;
+          }
+        }
+        let moving = 0;
+        if (npc.path && npc.path.length) {
+          const wp = npc.path[0];
+          const dx = wp.x - npc.mesh.position.x, dz = wp.z - npc.mesh.position.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < .26) npc.path.shift();
+          else {
+            moving = 1;
+            const step = Math.min(dist, dt * 1.15);
+            const [nx, nz] = resolveMove(npc.mesh.position.x, npc.mesh.position.z,
+              npc.mesh.position.x + dx / dist * step, npc.mesh.position.z + dz / dist * step);
+            npc.mesh.position.x = nx; npc.mesh.position.z = nz;
+            npc.mesh.rotation.y = Math.atan2(dx, dz);
+            npc.phase += dt * 6;
           }
         }
         npc.mesh.userData.pose(npc.phase, moving * .55);
@@ -5221,12 +5350,11 @@
       if (myBubbleUntil && now > myBubbleUntil) { myBubble.hidden = true; myBubbleUntil = 0; }
       separatePeople();
     }
-    // personal space: family, guests and the player never stand inside
-    // each other — NPCs gently step aside to keep ~1.15 m between people
+    // personal space, wall-safe: pushes resolve through the same collision
     function separatePeople() {
       const people = npcs.filter((n) => !athletes.includes(n));
       for (let i = 0; i < people.length; i++) {
-        const a = people[i].mesh.position;
+        const a = people[i].mesh.position, ox = a.x, oz = a.z;
         const pushFrom = (x, z, min) => {
           const dx = a.x - x, dz = a.z - z, d = Math.hypot(dx, dz);
           if (d > .001 && d < min) { a.x += dx / d * (min - d) * .5; a.z += dz / d * (min - d) * .5; }
@@ -5235,7 +5363,7 @@
         pushFrom(avatarState.x, avatarState.z, 1.15);
         for (let j = 0; j < people.length; j++)
           if (j !== i) pushFrom(people[j].mesh.position.x, people[j].mesh.position.z, 1.15);
-        const [cx, cz] = collide(a.x, a.z);
+        const [cx, cz] = resolveMove(ox, oz, a.x, a.z);
         a.x = cx; a.z = cz;
       }
     }
@@ -5299,8 +5427,8 @@
     /* ----- resize + loop ----- */
     function resize() {
       const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
-      const ratio = Math.min(devicePixelRatio || 1, QUALITY[quality].pixelRatio, 1920 / w, 1200 / h);
-      renderer.setPixelRatio(Math.max(1, ratio));
+      const ratio = Math.min(devicePixelRatio || 1, QUALITY[quality].pixelRatio, 1920 / w, 1200 / h) * (Number(document.documentElement.dataset.emaV5Scale || 1) || 1);
+      renderer.setPixelRatio(Math.max(.5, ratio));
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -5308,6 +5436,20 @@
     const observer = new ResizeObserver(resize);
     observer.observe(root);
     resize();
+    // city-v5 graphics panel drives the home/venue scene too
+    const onV5Quality = (e) => {
+      if (dead) return;
+      const q = e.detail?.quality;
+      if (q && QUALITY[q] && q !== quality) {
+        quality = q; root.dataset.quality = quality;
+        sun.shadow.mapSize.set(QUALITY[quality].shadow, QUALITY[quality].shadow);
+        if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+      }
+      resize();
+    };
+    const onV5Scale = () => { if (!dead) resize(); };
+    document.addEventListener("ema-v5-quality", onV5Quality);
+    document.addEventListener("ema-v5-scale", onV5Scale);
     buildShell();
     buildGarden();
     buildAnnex();
@@ -5359,6 +5501,7 @@
           home.needs.hygiene = Math.max(0, home.needs.hygiene - .3);
           home.needs.social = Math.max(0, home.needs.social - .35);
           home.needs.fun = Math.max(0, home.needs.fun - .45);
+          home.needs.bladder = Math.max(0, (home.needs.bladder ?? 84) - .38);
           renderNeeds();
         }
       }
@@ -5406,12 +5549,12 @@
     })();
 
     window.__emaSims = {
-      home, wallet, root,
+      home, wallet, root, scene: () => scene, renderer: () => renderer, camera: () => camera,
       setCamera, setBuild, setPanel, buyItem, startPlacing, placePending, setZoom, resetView, openTypeShop, expandHome, lifeAction, openFoodMenu, eatFood, needAction, previewFor, openLesson, openFriends, openClasses, openFamilyBuilder, dailyLesson,
       notify: notifySims, openActionMenu, hideActionMenu, openGardenMenu, hideSeedBar, buildPlot, plantSeed, waterPlot, harvestPlot, focusGarden, focusPoint, buyRoomPack, sellPlacement, ROOM_PACKS, CROPS,
       gardenState: () => JSON.parse(JSON.stringify(garden)),
       setShopCat: (cat) => { shopCat = cat; if (panel === "shop") renderPanel(); },
-      avatar: avatarState, npcs, axis,
+      avatar: avatarState, npcs, axis, pointBlocked, segmentBlocked, resolveMove, findPath, setAvatarTarget,
       state: () => ({ cameraMode, buildMode, panel, walls: home.walls.length, placements: home.placements.length, balance: wallet.get(), playerName: creator.name, playerAge: playerAge.age, playerScale: playerScale(), homeScale: HS, houseSize: [BOUNDS.x * 2 * HS, BOUNDS.z * 2 * HS], personHeight: 2.13 * PERSON_SCALE * playerScale(), zoom: zoomTarget, speed, wallsUp, expansion: home.expansion || 0, needs: { ...home.needs }, inventory: { ...home.inventory }, activity: activity?.kind || null, shopCat, garden: JSON.parse(JSON.stringify(garden)), actionMenu: root.dataset.actionMenu || "" }),
     };
     return () => {
@@ -5422,6 +5565,8 @@
       window.removeEventListener("keydown", keyDown);
       window.removeEventListener("keyup", keyUp);
       window.removeEventListener("ema-junior-age", onAgeEvent);
+      document.removeEventListener("ema-v5-quality", onV5Quality);
+      document.removeEventListener("ema-v5-scale", onV5Scale);
       save();
       renderer.dispose();
       root.remove();
