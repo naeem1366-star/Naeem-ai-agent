@@ -158,7 +158,7 @@ if (js.includes('autoEntryKey=key;if(!H())')) {
   throw new Error('Buildings must not auto-enter; the interact button is required');
 }
 for (const marker of ['action.dataset.context="door"', 'ورود به کافه', 'ورود به کتابخانه', 'ورود به بیمارستان',
-                      '["shop","cafe","library","hospital"].includes(kind)',
+                      '["shop","cafe","library","hospital","school","bank","pharmacy","gym","municipality","market","garage","icecream"].includes(kind)',
                       'emaJuniorFurnitureStoreScene(on,n,{close:V,toast:pn},H,te)']) {
   if (!js.includes(marker)) throw new Error('Missing door/interior wiring: ' + marker);
 }
@@ -223,11 +223,11 @@ if (js.includes('location.replace("/city#login")') || js.includes('برای ور
 // Door button must not be overridden by the site frame, splash must not hang,
 // and graphics quality values must stay at the restored high-quality settings.
 if (!js.includes('button.dataset.context!=="door"') || !js.includes('window.__emaJuniorCity') ||
-    !html.includes('شهر دیر باز شد') || !html.includes('city-v51.js?v=120') ||
-    !js.includes('HemisphereLight(16777211,16769003,1.975)') ||
-    !js.includes('DirectionalLight(16774108,2.04)') ||
+    !html.includes('شهر دیر باز شد') || !html.includes('city-v51.js?v=123') ||
+    !js.includes('HemisphereLight(16777211,16769003,1.85)') ||
+    !js.includes('DirectionalLight(16774108,2.28)') ||
     !js.includes('FogExp2(12118271,.0018)') ||
-    !js.includes('toneMappingExposure=1.12') ||
+    !js.includes('toneMappingExposure=1.18') ||
     !js.includes('antialias:!0') ||
     !js.includes('r.anisotropy=8') ||
     !js.includes('e.setAttribute("uv"')) {
@@ -252,7 +252,7 @@ for (const marker of ['EXT_color_buffer_half_float', 'EXT_float_blend',
 const sims = fs.readFileSync('website/city/world/city-sims.js', 'utf8');
 const simsCss = fs.readFileSync('website/city/world/city-sims.css', 'utf8');
 new vm.Script(sims, { filename: 'city-sims.js' });
-if (!html.includes('./city-sims.css?v=4') || !html.includes('./city-sims.js?v=4') ||
+if (!html.includes('./city-sims.css?v=6') || !html.includes('./city-sims.js?v=9') ||
     !sims.includes('window.emaJuniorFurnitureStoreScene = function') ||
     !sims.includes('ema.sims.home.v2') || !sims.includes('emaJunior.localCredits.v1') ||
     !sims.includes('window.emaJuniorLocalCredits') ||
@@ -277,7 +277,7 @@ if (!html.includes('./city-sims.css?v=4') || !html.includes('./city-sims.js?v=4'
 const ageJs = fs.readFileSync('website/city/world/city-age.js', 'utf8');
 const ageCss = fs.readFileSync('website/city/world/city-age.css', 'utf8');
 new vm.Script(ageJs, { filename: 'city-age.js' });
-if (!html.includes('./city-v51.js?v=120') ||
+if (!html.includes('./city-v51.js?v=123') ||
     !html.includes('./city-age.css?v=1') || !html.includes('./city-age.js?v=1') ||
     !ageJs.includes('ema.junior.age.v1') || !ageJs.includes('emaAgePicker') ||
     !ageJs.includes('emaAgeBadge') || !ageJs.includes('window.emaJuniorAge') ||
@@ -339,4 +339,91 @@ if (!html.includes('./city-greet.css?v=2') || !html.includes('./city-greet.js?v=
     !simsCss.includes('#knob svg { display: none !important; }') ||
     !simsCss.includes('#pass:not([hidden])')) {
   throw new Error('Greet toast / hollow joystick / pass pill fixes are not wired');
+}
+
+// "گوشی و شهر" (life) must never land on a raw error page: state is
+// normalized (missing studyWeek/rows/etc. cannot crash the hub render),
+// failures show a friendly Persian panel with retry + back to city.
+if (!js.includes('m.studyWeek=Array.isArray(m.studyWeek)?m.studyWeek:[]') ||
+    !js.includes('گوشی و شهر فعلاً باز نشد') ||
+    !js.includes('برگشت به شهر') ||
+    !js.includes('function A2(){') ||
+    !html.includes('./city-v51.js?v=123') || !html.includes('./city-sims.js?v=9')) {
+  throw new Error('Life (گوشی و شهر) error resilience is not wired');
+}
+
+// Cinematic natural graphics: procedural grain + aggregate asphalt,
+// grass blades, stucco walls, sun sparkle, environment reflection,
+// warm grade; home interior gets the same light/reflection treatment.
+if (!js.includes('gNoise(gUv*14.)') || !js.includes('agg=gHash(floor(vWorld.xz*22.))') ||
+    !js.includes('blade=gNoise(vWorld.xz*30.)') ||
+    !js.includes('EquirectangularReflectionMapping') ||
+    !js.includes('environmentIntensity=.55') ||
+    !js.includes('Sa.bumpMap=gt') ||
+    !sims.includes('envMapIntensity: .5') ||
+    !sims.includes('scene.environmentIntensity = .5')) {
+  throw new Error('Cinematic natural graphics upgrade is not wired');
+}
+
+// Fine Sims-3 city life: detailed cars, police/ambulance, motorcycle,
+// citizen+dog, ice-cream cart, mechanic, mailboxes/flowers/varied fronts;
+// central park decluttered and floating stars removed/shrunk.
+const details = fs.readFileSync('website/city/world/city-details.js', 'utf8');
+new vm.Script(details, { filename: 'city-details.js' });
+if (!html.includes('./city-details.js?v=4') ||
+    !details.includes('police: true') || !details.includes('ambulance: true') ||
+    !details.includes('broken: true') || !details.includes('بستنی') ||
+    !details.includes('تعمیرگاه') || !details.includes('mailbox') ||
+    !details.includes('function dog()') || !details.includes('clearcoat') ||
+    js.includes('else if(s===-1){$x(t)') ||
+    !js.includes('star(0,.62,-.1,.34,.14,t)')) {
+  throw new Error('Fine city-life details / park declutter are not wired');
+}
+
+// Life mode vs buy mode: tapping items/needs does actions (food menu,
+// seated eating, shower), shop only from the top button in build mode
+// with the game paused; shop cards show a real render of each model.
+if (!sims.includes('openFoodMenu') || !sims.includes('چلوکباب') ||
+    !sims.includes('lifeAction(placement)') ||
+    sims.includes('if (placement) { openTypeShop(placement.key, placement.id); return; }') ||
+    !sims.includes('if (!isVenue) setBuild(true);           // خرید') ||
+    !sims.includes('previewFor(item.item_key)') || !sims.includes('simsCardPreview') ||
+    !sims.includes('"dishwasher"') || !sims.includes('"coffee_maker"') ||
+    !sims.includes('tickActivity(now)') ||
+    !html.includes('./city-sims.js?v=9')) {
+  throw new Error('Life-mode actions / shop previews are not wired');
+}
+
+// Every building has its own interior and correct destination:
+// bank ATM, pharmacy, gym with lifting athletes, municipality, school,
+// market, garage, ice-cream; door routing sends each kind to its venue.
+for (const kind of ['bank','pharmacy','gym','municipality','market','garage','icecream']) {
+  if (!js.includes(kind + ':[') || !sims.includes(kind + ': { title:')) {
+    throw new Error('Building kind missing: ' + kind);
+  }
+}
+if (!js.includes('"bank","pharmacy","gym","municipality","market","garage","icecream"') ||
+    !js.includes('["shop","cafe","library","hospital","school","bank","pharmacy","gym","municipality","market","garage","icecream"]') ||
+    !sims.includes('card slot') || !sims.includes('dumbbell curls') ||
+    !sims.includes('bench press') || !sims.includes('blackboard')) {
+  throw new Error('Building interiors / destinations are not wired');
+}
+
+// Modern minimal redesign, simple playground park without flag,
+// interactive school lessons, citizens talking to each other.
+if (!js.includes('if(n==="bank")') || !js.includes('if(n==="gym")') ||
+    !js.includes('if(n==="pharmacy")') || js.includes('i=Yw(e,-1,-4.74)') ||
+    !details.includes('simple park: only') || !details.includes('citizenTick') ||
+    !details.includes('emaCitizenBubble') || details.includes('box(school, .95, .55') ||
+    !sims.includes('openLesson') || !sims.includes('LESSONS')) {
+  throw new Error('Redesign / park / lessons / citizen chat not wired');
+}
+
+// Sims-like flow: start at home, family builder, friends/visits,
+// free classes and a daily no-repeat lesson engine.
+if (!details.includes('__emaStartedAtHome') || !details.includes('emaHomeBtn') ||
+    !sims.includes('openFamilyBuilder') || !sims.includes('openFriends') ||
+    !sims.includes('openClasses') || !sims.includes('dailyLesson') ||
+    !sims.includes('lessonsDone') || !sims.includes('رفتن به شهر')) {
+  throw new Error('Home-first flow / family / friends / lessons not wired');
 }
