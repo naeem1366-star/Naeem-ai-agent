@@ -1693,6 +1693,10 @@
     const o = new T.Mesh(geo, m);
     o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o;
   }
+  // Real-world scale (1 unit = 1 m): the raw model is ~2.13 tall, so
+  // PERSON_SCALE brings an adult to ~1.70 m — shorter than the 2.15 m
+  // door and the 1.95 m fridge, like a real Sim in a real house.
+  const PERSON_SCALE = .8;
   function character(opts = {}) {
     const {
       skin = 0xd9966b, hair = 0x39231e, top = 0x0e7c86, pants = 0x33415c,
@@ -1900,7 +1904,7 @@
         watch.position.set(.035, -.5, .01); watch.rotation.x = Math.PI / 2; armR.add(watch);
       }
     }
-    g.scale.setScalar(scale);
+    g.scale.setScalar(scale * PERSON_SCALE);
     g.userData.parts = { legL, legR, armL, armR };
     g.userData.pose = (phase, speed) => {
       const swing = Math.min(1, speed) * Math.sin(phase) * .62;
@@ -2029,6 +2033,12 @@
   /* ================= home state ================= */
   const HOME_KEY = "ema.sims.home.v2";
   const BOUNDS = { x: 8, z: 6 };
+  // The stored plan is 16 x 12; HOME_SCALE stretches the shell, rooms
+  // and furniture spacing to a roomy 20.8 x 15.6 m Sims house while
+  // furniture keeps its real size (counter-scaled in rebuildItems).
+  // Saved layouts keep their stored coordinates, so nothing is lost:
+  // every placed item simply gains breathing room around it.
+  const HOME_SCALE = 1.3;
   let uid = 1;
   const nextId = () => "s" + (uid++) + Date.now().toString(36);
   function defaultHome() {
@@ -2044,7 +2054,7 @@
       ],
       placements: [
         place("rug_modern", 2.6, 1.6), place("sofa_l", 2.6, 3.1, 180), place("coffee_table", 2.3, 1.7),
-        place("television", 2.6, -.4), place("armchair", .2, 1.8, 90), place("floor_lamp", 4.6, 3.2),
+        place("television", 2.6, -.4), place("armchair", -.3, 2.7, 90), place("floor_lamp", 5.15, 2.1),
         place("plant_big", -.6, 4.9), place("plant", 4.7, -.6), place("painting", 2.6, -.75),
         place("bookshelf", 7.3, 1.5, -90), place("dining_table", 5.9, 4.3),
         place("fridge", -7.3, -5.2), place("stove", -5.6, -5.4), place("sink_cabinet", -3.7, -5.5),
@@ -2052,7 +2062,7 @@
         place("double_bed", -5.6, 3.4), place("wardrobe", -7.4, .6, 90), place("desk", -3.2, 5.2, 180),
         place("bedside", -4.2, 2.2), place("mirror", -2.2, .4, -90), place("rug_round", -5.4, 1.2),
         place("bathtub", 6.8, -5.3), place("shower", 5.9, -3.4), place("toilet", 7.4, -3.3), place("washbasin", 6.6, -2.9, 180),
-        place("heater", -.8, 5.3), place("ac", 4.5, -.8), place("curtain", -4.5, -5.75),
+        place("heater", -1.05, -4.95), place("ac", 4.5, -.8), place("curtain", -4.5, -5.75),
       ],
       inventory: {},
       needs: { hunger: 82, energy: 86, hygiene: 88, social: 74, fun: 78 },
@@ -2084,9 +2094,9 @@
     shop: { title: "فروشگاه بزرگ خانه و زندگی 🛋️", wall: 0xf4efe4, floor: 0xd8bd97, accent: 0x2b2b2e, action: ["fun", "در فروشگاه بگرد 🛍️"], staff: { name: "خانم رضایی", role: "فروشنده", scarf: 0x246a83, top: 0x33566b }, lines: ["برای خونه‌ات چی لازم داری؟", "مبل‌های مینیمال اون‌طرفن.", "گلدون‌های تازه رسیدن!"] },
   };
   const FAMILY = [
-    { id: "mother", name: "مامان سارا", role: "مادر", x: -5, z: -3.6, look: { scarf: 0xb84a5e, top: 0x7d3b4d, pants: 0x4a3b52, scale: .97 }, lines: ["غذا حاضره، بیا سر میز!", "اتاقت رو مرتب کردی؟", "چای می‌خوری عزیزم؟"] },
-    { id: "father", name: "بابا رضا", role: "پدر", x: 3.4, z: 2.4, look: { top: 0x33566b, pants: 0x3a3f4a, hair: 0x3a3a3a }, lines: ["امروز تو شهر چی ساختی؟", "آفرین، ادامه بده!", "بیا با هم کتاب بخونیم."] },
-    { id: "sister", name: "نیکا", role: "خواهر", x: -3.4, z: 4.2, look: { scarf: 0xf2b134, top: 0xd95f76, pants: 0x5b7d99, scale: .88 }, lines: ["بیا بازی کنیم!", "نقاشی جدیدم رو دیدی؟", "منم می‌خوام اتاقم رو بچینم."] },
+    { id: "mother", name: "مامان سارا", role: "مادر", x: -5.6, z: -3.2, look: { scarf: 0xb84a5e, top: 0x7d3b4d, pants: 0x4a3b52, scale: .97 }, lines: ["غذا حاضره، بیا سر میز!", "اتاقت رو مرتب کردی؟", "چای می‌خوری عزیزم؟"] },
+    { id: "father", name: "بابا رضا", role: "پدر", x: 4.6, z: .4, look: { top: 0x33566b, pants: 0x3a3f4a, hair: 0x3a3a3a }, lines: ["امروز تو شهر چی ساختی؟", "آفرین، ادامه بده!", "بیا با هم کتاب بخونیم."] },
+    { id: "sister", name: "نیکا", role: "خواهر", x: -5.2, z: 4.6, look: { scarf: 0xf2b134, top: 0xd95f76, pants: 0x5b7d99, scale: .88 }, lines: ["بیا بازی کنیم!", "نقاشی جدیدم رو دیدی؟", "منم می‌خوام اتاقم رو بچینم."] },
   ];
 
   window.emaJuniorFurnitureStoreScene = function (host, api, ctl, initial, meta) {
@@ -2095,6 +2105,7 @@
     const familyCfg = (() => { try { return JSON.parse(localStorage.getItem("ema.junior.family.v1") || "null"); } catch { return null; } })();
     const isVenue = ["cafe", "library", "hospital", "bank", "pharmacy", "gym", "municipality", "school", "market", "garage", "icecream", "shop"].includes(venueKey);
     const venue = VENUES[venueKey] || VENUES.shop;
+    const HS = isVenue ? 1 : HOME_SCALE; // stored plan -> world metres
     let dead = false;
     const home = loadHome();
     if (visit) {
@@ -2226,17 +2237,17 @@
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.radius = 4;
     sun.shadow.bias = -0.0004;
-    sun.shadow.camera.left = -16; sun.shadow.camera.right = 16;
-    sun.shadow.camera.top = 16; sun.shadow.camera.bottom = -16;
+    sun.shadow.camera.left = -20; sun.shadow.camera.right = 20;
+    sun.shadow.camera.top = 20; sun.shadow.camera.bottom = -20;
     scene.add(sun);
-    for (const [x, z] of [[3, 1], [-5, -3.5], [-5, 3], [6.7, -4]]) {
+    for (const [x, z] of [[3, 1], [-5, -3.5], [-5, 3], [6.7, -4]].map(([x, z]) => [x * HS, z * HS])) {
       const p = new T.PointLight(0xffd9a1, 14, 11, 1.8); p.position.set(x, 2.7, z); scene.add(p);
     }
     const camera = new T.PerspectiveCamera(50, 1, .1, 220);
     const ray = new T.Raycaster(), pointer = new T.Vector2();
     const floorPlane = new T.Plane(new T.Vector3(0, 1, 0), 0);
 
-    const worldGroup = new T.Group(); scene.add(worldGroup);
+    const worldGroup = new T.Group(); worldGroup.scale.set(HS, 1, HS); scene.add(worldGroup);
     const wallMeshes = new Map(), itemMeshes = new Map();
     let outerWalls = [];
 
@@ -2853,6 +2864,7 @@
       if (isVenue) return;
       for (const p of home.placements) {
         const mesh = model(p.key);
+        mesh.scale.set(1 / HS, 1, 1 / HS); // real furniture size, wider spacing
         mesh.position.set(p.x, 0, p.z);
         mesh.rotation.y = (p.rot || 0) * Math.PI / 180;
         mesh.userData.placementId = p.id;
@@ -2870,7 +2882,7 @@
     const playerScale = () => playerAge.scale * (creator.heightFactor || 1);
     const avatar = character(creator.look);
     avatar.scale.setScalar(playerScale());
-    avatar.position.set(isVenue ? 0 : 2, 0, 4.6);
+    avatar.position.set(isVenue ? 0 : 2 * HS, 0, 4.6 * HS);
     scene.add(avatar);
     const plumbob = new T.Mesh(new T.OctahedronGeometry(.17),
       new T.MeshStandardMaterial({ color: 0x39d353, emissive: 0x1d9e42, emissiveIntensity: .8, roughness: .25 }));
@@ -2879,14 +2891,14 @@
     const npcs = [];
     function addNpc(def) {
       const mesh = character(def.look || {});
-      mesh.position.set(def.x, 0, def.z);
+      mesh.position.set(def.x * HS, 0, def.z * HS);
       scene.add(mesh);
       const tag = el("span", "simsNameTag");
       tag.innerHTML = "<b></b><small></small><em hidden></em>";
       tag.querySelector("b").textContent = def.name;
       tag.querySelector("small").textContent = def.role;
       labels.append(tag);
-      const npc = { ...def, mesh, tag, bubble: tag.querySelector("em"), tx: def.x, tz: def.z, wait: Math.random() * 4, phase: Math.random() * 6, bubbleUntil: 0, nextLine: 4 + Math.random() * 8 };
+      const npc = { ...def, mesh, tag, bubble: tag.querySelector("em"), tx: def.x * HS, tz: def.z * HS, wait: Math.random() * 4, phase: Math.random() * 6, bubbleUntil: 0, nextLine: 4 + Math.random() * 8 };
       npcs.push(npc);
       return npc;
     }
@@ -2903,8 +2915,8 @@
       ];
       for (const d of defs) {
         const npc = addNpc({ ...d, look: { top: d.top, pants: 0x2b2f36, scale: 1.04 }, lines: ["یک، دو، سه! 💪", "آفرین، ادامه بده!", "عضله با تمرین ساخته می‌شود."] });
-        npc.mesh.scale.set(1.28, 1.04, 1.18);            // muscular build
-        npc.tx = d.x; npc.tz = d.z; npc.wait = 1e9;      // stay and lift
+        npc.mesh.scale.set(1.28 * PERSON_SCALE, 1.04 * PERSON_SCALE, 1.18 * PERSON_SCALE); // muscular build
+        npc.tx = d.x * HS; npc.tz = d.z * HS; npc.wait = 1e9;      // stay and lift
         const parts = npc.mesh.userData.parts;
         for (const arm of [parts?.armL, parts?.armR]) {
           if (!arm) continue;
@@ -2923,10 +2935,10 @@
     }
     else if (!isVenue && !visit) {
       const fam = familyCfg ? [
-        familyCfg.mother && { id: "mother", name: familyCfg.mother, role: "مادر", x: -5, z: -3.6, look: { scarf: 0xb84a5e, top: 0x7d3b4d, pants: 0x4a3b52, scale: .97 }, lines: ["غذا حاضره، بیا سر میز!", "مشق‌هات رو انجام دادی؟", "چای می‌خوری عزیزم؟"] },
-        familyCfg.father && { id: "father", name: familyCfg.father, role: "پدر", x: 3.4, z: 2.4, look: { top: 0x33566b, pants: 0x3a3f4a }, lines: ["امروز تو شهر چی ساختی؟", "آفرین، ادامه بده!", "بیا با هم کتاب بخونیم."] },
+        familyCfg.mother && { id: "mother", name: familyCfg.mother, role: "مادر", x: -5.6, z: -3.2, look: { scarf: 0xb84a5e, top: 0x7d3b4d, pants: 0x4a3b52, scale: .97 }, lines: ["غذا حاضره، بیا سر میز!", "مشق‌هات رو انجام دادی؟", "چای می‌خوری عزیزم؟"] },
+        familyCfg.father && { id: "father", name: familyCfg.father, role: "پدر", x: 4.6, z: .4, look: { top: 0x33566b, pants: 0x3a3f4a }, lines: ["امروز تو شهر چی ساختی؟", "آفرین، ادامه بده!", "بیا با هم کتاب بخونیم."] },
         ...(familyCfg.siblings || []).filter(Boolean).map((name, i) => ({
-          id: "sib" + i, name, role: "خواهر/برادر", x: -3.4 + i * 1.6, z: 4.2,
+          id: "sib" + i, name, role: "خواهر/برادر", x: -5.2 + i * 2.2, z: 4.6,
           look: { top: [0xd95f76, 0x2e9db8, 0xf2b134][i % 3], pants: 0x5b7d99, scale: .88 },
           lines: ["بیا بازی کنیم!", "نقاشی جدیدم رو دیدی؟", "منم می‌خوام اتاقم رو بچینم."] })),
       ].filter(Boolean) : FAMILY;
@@ -3077,7 +3089,7 @@
       if (!wallet.spend(cost)) { toast("کردیت کافی برای غذا نداری؛ مأموریت انجام بده 🪙"); return; }
       refreshWallet(); setPanel(null);
       const table = findPlacement("dining_table", "sofre");
-      const tx = table ? table.x : 2.6, tz = table ? table.z : 1.6;
+      const tx = (table ? table.x : 5.9) * HS, tz = (table ? table.z : 4.3) * HS;
       sayMine(name + " می‌خورم 😋");
       startActivity("eat", tx, tz + 1.25, Math.PI, 5200, () => {
         const plate = new T.Group();
@@ -3102,25 +3114,25 @@
       const act = ACTIONS[key]?.[0];
       if (!act) { toast("این وسیله کنشی ندارد؛ برای خرید و تعویض، از بالای صفحه فروشگاه را بزن 🛍️"); return; }
       if (act === "eat") { openFoodMenu(); return; }
-      const x = placement.x, z = placement.z + 1.05;
+      const x = placement.x * HS, z = placement.z * HS + 1.05;
       if (act === "hygiene") {
         sayMine("دوش می‌گیرم 🚿");
-        startActivity("shower", placement.x, placement.z + .25, 0, 5200, () => {
+        startActivity("shower", placement.x * HS, placement.z * HS + .25, 0, 5200, () => {
           const props = [];
           for (let i = 0; i < 16; i++) {
             const drop = new T.Mesh(new T.SphereGeometry(.09 + (i % 4) * .035, 10, 8),
               new T.MeshStandardMaterial({ color: 0xdff3fb, transparent: true, opacity: .45, roughness: .2 }));
-            drop.position.set(placement.x + ((i * 37) % 10 - 5) * .09, .7 + (i % 8) * .2, placement.z + .25 + ((i * 53) % 10 - 5) * .07);
+            drop.position.set(placement.x * HS + ((i * 37) % 10 - 5) * .09, .7 + (i % 8) * .2, placement.z * HS + .25 + ((i * 53) % 10 - 5) * .07);
             scene.add(drop); props.push(drop);
           }
           return props;
         }, () => doAction("hygiene"));
       } else if (act === "sleep") {
         sayMine("می‌خوابم 😴");
-        startActivity("sleep", placement.x, placement.z, 0, 5200, null, () => doAction("sleep"));
+        startActivity("sleep", placement.x * HS, placement.z * HS, 0, 5200, null, () => doAction("sleep"));
       } else if (act === "energy") {
         sayMine("استراحت می‌کنم 🛋️");
-        startActivity("sit", placement.x, placement.z + .15, 0, 4200, null, () => doAction("energy"));
+        startActivity("sit", placement.x * HS, placement.z * HS + .15, 0, 4200, null, () => doAction("energy"));
       } else if (key === "piano") {
         sayMine("پیانو می‌زنم 🎹");
         startActivity("piano", x, z, Math.PI, 5200, null, () => doAction("fun"));
@@ -3536,6 +3548,8 @@
     };
     const clampX = (x) => { const b = bounds(); return Math.max(b.minX + .6, Math.min(b.maxX - .6, x)); };
     const clampZ = (z) => { const b = bounds(); return Math.max(b.minZ + .6, Math.min(b.maxZ - .6, z)); };
+    const clampWorldX = (x) => { const b = bounds(); return Math.max((b.minX + .45) * HS, Math.min((b.maxX - .45) * HS, x)); };
+    const clampWorldZ = (z) => { const b = bounds(); return Math.max((b.minZ + .45) * HS, Math.min((b.maxZ - .45) * HS, z)); };
 
     /* ----- build mode ----- */
     let speedBeforeBuild = 1;
@@ -3600,12 +3614,12 @@
       }
       for (const [id, mesh] of itemMeshes) {
         const on = selected?.type === "item" && selected.id === id;
-        mesh.scale.setScalar(on ? 1.06 : 1);
+        mesh.scale.set((on ? 1.06 : 1) / HS, on ? 1.06 : 1, (on ? 1.06 : 1) / HS);
       }
     }
 
     /* ----- camera + zoom (buttons, wheel, two-finger pinch) ----- */
-    const cam = { yaw: Math.PI, pitch: .42, planX: 0, planZ: 0, planDist: 19 };
+    const cam = { yaw: Math.PI, pitch: .42, planX: 0, planZ: 0, planDist: 23.5 };
     const ZOOM_MIN = .55, ZOOM_MAX = 2.8;
     let zoom = 1, zoomTarget = 1;
     root.dataset.zoom = "1";
@@ -3708,7 +3722,7 @@
           const obj = selected.type === "wall"
             ? home.walls.find((w) => w.id === selected.id)
             : home.placements.find((x) => x.id === selected.id);
-          if (fp && obj) { drag.grabDX = obj.x - fp.x; drag.grabDZ = obj.z - fp.z; }
+          if (fp && obj) { drag.grabDX = obj.x - fp.x / HS; drag.grabDZ = obj.z - fp.z / HS; }
           highlight(); renderBuildBar();
         }
       }
@@ -3731,14 +3745,14 @@
           if (drag.target.type === "wall") {
             const wall = home.walls.find((w) => w.id === drag.target.id);
             if (wall) {
-              wall.x = clampX(snap(p.x + drag.grabDX)); wall.z = clampZ(snap(p.z + drag.grabDZ));
+              wall.x = clampX(snap(p.x / HS + drag.grabDX)); wall.z = clampZ(snap(p.z / HS + drag.grabDZ));
               const mesh = wallMeshes.get(wall.id);
               if (mesh) mesh.position.set(wall.x, 0, wall.z);
             }
           } else {
             const item = home.placements.find((x) => x.id === drag.target.id);
             if (item) {
-              item.x = clampX(snap(p.x + drag.grabDX)); item.z = clampZ(snap(p.z + drag.grabDZ));
+              item.x = clampX(snap(p.x / HS + drag.grabDX)); item.z = clampZ(snap(p.z / HS + drag.grabDZ));
               const mesh = itemMeshes.get(item.id);
               if (mesh) mesh.position.set(item.x, 0, item.z);
             }
@@ -3749,8 +3763,8 @@
         cam.pitch = Math.max(.12, Math.min(.8, cam.pitch + dy * .003));
       } else {
         const scale = cam.planDist / Math.max(300, canvas.clientHeight) * 1.15;
-        cam.planX = Math.max(-9, Math.min(9, cam.planX - dx * scale));
-        cam.planZ = Math.max(-8, Math.min(8, cam.planZ - dy * scale));
+        cam.planX = Math.max(-12, Math.min(12, cam.planX - dx * scale));
+        cam.planZ = Math.max(-10, Math.min(10, cam.planZ - dy * scale));
       }
       drag.x = e.clientX; drag.y = e.clientY;
     });
@@ -3770,7 +3784,7 @@
       if (wasDrag) return;
       const p = floorPoint(e);
       if (!p) return;
-      if (pendingKey) { placePending(p.x, p.z); return; }
+      if (pendingKey) { placePending(p.x / HS, p.z / HS); return; }
       if (buildMode) return;
       if (!isVenue) {
         const r = canvas.getBoundingClientRect();
@@ -3784,7 +3798,7 @@
         }
       }
       // Sims click-to-walk
-      avatarState.target = { x: clampX(p.x), z: clampZ(p.z) };
+      avatarState.target = { x: clampWorldX(p.x), z: clampWorldZ(p.z) };
     });
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
@@ -3801,19 +3815,17 @@
         x = Math.max(-8.4, Math.min(8.4, x));
         z = Math.max(-5.4, Math.min(5.4, z));
       } else {
-        const b = bounds();
-        x = Math.max(b.minX + .45, Math.min(b.maxX - .45, x));
-        z = Math.max(b.minZ + .45, Math.min(b.maxZ - .45, z));
+        x = clampWorldX(x); z = clampWorldZ(z);
       }
       if (!isVenue) {
         for (const wall of home.walls) {
           const horiz = wall.rot === 0;
-          const half = wall.len / 2;
-          const dx = horiz ? Math.max(Math.abs(x - wall.x) - half, 0) : Math.abs(x - wall.x);
-          const dz = horiz ? Math.abs(z - wall.z) : Math.max(Math.abs(z - wall.z) - half, 0);
+          const wx = wall.x * HS, wz = wall.z * HS, half = wall.len * HS / 2;
+          const dx = horiz ? Math.max(Math.abs(x - wx) - half, 0) : Math.abs(x - wx);
+          const dz = horiz ? Math.abs(z - wz) : Math.max(Math.abs(z - wz) - half, 0);
           if (dx < .34 && dz < .34) {
-            if (horiz) z = wall.z + (z >= wall.z ? .36 : -.36);
-            else x = wall.x + (x >= wall.x ? .36 : -.36);
+            if (horiz) z = wz + (z >= wz ? .36 : -.36);
+            else x = wx + (x >= wx ? .36 : -.36);
           }
         }
       }
@@ -3860,7 +3872,7 @@
       avatar.position.x = avatarState.x; avatar.position.z = avatarState.z;
       avatar.rotation.y = avatarState.angle;
       avatar.userData.pose(avatarState.phase, Math.min(1, speedNow / 3));
-      plumbob.position.set(avatarState.x, 2.32 * playerScale() + Math.sin(performance.now() / 420) * .07, avatarState.z);
+      plumbob.position.set(avatarState.x, 2.02 * playerScale() + Math.sin(performance.now() / 420) * .07, avatarState.z);
       plumbob.rotation.y += dt * 2.4;
     }
     function moveNpcs(dt, now) {
@@ -3881,9 +3893,9 @@
             npc.wait = 3 + Math.random() * 5;
             if (isVenue) { npc.tx = (Math.random() - .5) * 5; npc.tz = -3 + Math.random() * 2; }
             else {
-              const spots = [[-5, -3.4], [3, 2.2], [-4.6, 2.6], [5.6, 3.6], [1, 4.6], [-3, -4]];
-              const s = spots[Math.floor(Math.random() * spots.length)];
-              npc.tx = s[0] + (Math.random() - .5); npc.tz = s[1] + (Math.random() - .5);
+              const spots = [[-5.6, -3.2], [4.6, .4], [-5.2, 4.6], [6.2, 3.4], [.6, 4.8], [-3.4, -4.2], [1.8, -2.6], [-6.4, .8]];
+              const s = spots[(npcs.indexOf(npc) * 3 + Math.floor(Math.random() * spots.length)) % spots.length];
+              npc.tx = (s[0] + (Math.random() - .5)) * HS; npc.tz = (s[1] + (Math.random() - .5)) * HS;
             }
           }
         }
@@ -3897,6 +3909,44 @@
         if (npc.bubbleUntil && now > npc.bubbleUntil) { npc.bubble.hidden = true; npc.bubbleUntil = 0; }
       }
       if (myBubbleUntil && now > myBubbleUntil) { myBubble.hidden = true; myBubbleUntil = 0; }
+      separatePeople();
+    }
+    // personal space: family, guests and the player never stand inside
+    // each other — NPCs gently step aside to keep ~1.15 m between people
+    function separatePeople() {
+      const people = npcs.filter((n) => !athletes.includes(n));
+      for (let i = 0; i < people.length; i++) {
+        const a = people[i].mesh.position;
+        const pushFrom = (x, z, min) => {
+          const dx = a.x - x, dz = a.z - z, d = Math.hypot(dx, dz);
+          if (d > .001 && d < min) { a.x += dx / d * (min - d) * .5; a.z += dz / d * (min - d) * .5; }
+          else if (d <= .001) a.x += min * .5;
+        };
+        pushFrom(avatarState.x, avatarState.z, 1.15);
+        for (let j = 0; j < people.length; j++)
+          if (j !== i) pushFrom(people[j].mesh.position.x, people[j].mesh.position.z, 1.15);
+        const [cx, cz] = collide(a.x, a.z);
+        a.x = cx; a.z = cz;
+      }
+    }
+    // name tags never sit on top of each other: lift the lower one
+    function deoverlapNameTags() {
+      const tags = [...npcs.map((n) => n.tag), myTag].filter((t) => !t.hidden);
+      const boxes = tags.map((t) => ({ t, x: parseFloat(t.style.left) || 0, y: parseFloat(t.style.top) || 0 }));
+      boxes.sort((a, b) => a.y - b.y);
+      // room tags yield to name tags instead of sitting under them
+      for (const room of labels.querySelectorAll(".simsRoomTag")) {
+        if (room.hidden) continue;
+        const rx = parseFloat(room.style.left) || 0, ry = parseFloat(room.style.top) || 0;
+        if (boxes.some((b) => Math.abs(b.x - rx) < 105 && Math.abs(b.y - ry) < 30))
+          room.style.top = (ry + 30) + "px";
+      }
+      for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i], b = boxes[j];
+        if (Math.abs(a.x - b.x) < 110 && Math.abs(a.y - b.y) < 26) {
+          b.y = a.y - 28; b.t.style.top = b.y + "px";
+        }
+      }
     }
     function projectLabels() {
       const w = root.clientWidth, h = root.clientHeight;
@@ -3911,10 +3961,11 @@
       };
       for (const tag of labels.querySelectorAll(".simsRoomTag")) {
         if (cameraMode !== "plan") { tag.hidden = true; continue; }
-        place(tag, Number(tag.dataset.x), .1, Number(tag.dataset.z));
+        place(tag, Number(tag.dataset.x) * HS, .1, Number(tag.dataset.z) * HS);
       }
-      for (const npc of npcs) place(npc.tag, npc.mesh.position.x, 2.32, npc.mesh.position.z);
-      place(myTag, avatarState.x, 2.18 * playerScale(), avatarState.z);
+      for (const npc of npcs) place(npc.tag, npc.mesh.position.x, 1.92, npc.mesh.position.z);
+      place(myTag, avatarState.x, 1.9 * playerScale(), avatarState.z);
+      deoverlapNameTags();
     }
     function updateContext() {
       let best = null, bestDist = 2.6;
@@ -3925,7 +3976,7 @@
       if (!best && !isVenue) {
         for (const p of home.placements) {
           if (!ACTIONS[baseKeyOf(p.key)]) continue;
-          const d = Math.hypot(p.x - avatarState.x, p.z - avatarState.z);
+          const d = Math.hypot(p.x * HS - avatarState.x, p.z * HS - avatarState.z);
           if (d < 2.4 && d < bestDist) { bestDist = d; best = { placement: p, label: ACTIONS[baseKeyOf(p.key)][1] }; }
         }
       }
@@ -3953,7 +4004,7 @@
     rebuildItems();
     renderNeeds();
     // explicit: a fresh visit always opens in plan view from above
-    cam.planX = 0; cam.planZ = 0; cam.planDist = 19;
+    cam.planX = 0; cam.planZ = 0; cam.planDist = 23.5;
     setCamera("plan");
     root.dataset.camera = "plan";
     updateCamera(0);
@@ -4030,7 +4081,7 @@
       home, wallet, root,
       setCamera, setBuild, setPanel, buyItem, startPlacing, placePending, setZoom, resetView, openTypeShop, expandHome, lifeAction, openFoodMenu, eatFood, needAction, previewFor, openLesson, openFriends, openClasses, openFamilyBuilder, dailyLesson,
       avatar: avatarState, npcs, axis,
-      state: () => ({ cameraMode, buildMode, panel, walls: home.walls.length, placements: home.placements.length, balance: wallet.get(), playerName: creator.name, playerAge: playerAge.age, playerScale: playerScale(), zoom: zoomTarget, speed, wallsUp, expansion: home.expansion || 0, needs: { ...home.needs }, inventory: { ...home.inventory }, activity: activity?.kind || null }),
+      state: () => ({ cameraMode, buildMode, panel, walls: home.walls.length, placements: home.placements.length, balance: wallet.get(), playerName: creator.name, playerAge: playerAge.age, playerScale: playerScale(), homeScale: HS, houseSize: [BOUNDS.x * 2 * HS, BOUNDS.z * 2 * HS], personHeight: 2.13 * PERSON_SCALE * playerScale(), zoom: zoomTarget, speed, wallsUp, expansion: home.expansion || 0, needs: { ...home.needs }, inventory: { ...home.inventory }, activity: activity?.kind || null }),
     };
     return () => {
       dead = true;

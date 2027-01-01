@@ -252,7 +252,7 @@ for (const marker of ['EXT_color_buffer_half_float', 'EXT_float_blend',
 const sims = fs.readFileSync('website/city/world/city-sims.js', 'utf8');
 const simsCss = fs.readFileSync('website/city/world/city-sims.css', 'utf8');
 new vm.Script(sims, { filename: 'city-sims.js' });
-if (!html.includes('./city-sims.css?v=6') || !html.includes('./city-sims.js?v=9') ||
+if (!html.includes('./city-sims.css?v=6') || !html.includes('./city-sims.js?v=10') ||
     !sims.includes('window.emaJuniorFurnitureStoreScene = function') ||
     !sims.includes('ema.sims.home.v2') || !sims.includes('emaJunior.localCredits.v1') ||
     !sims.includes('window.emaJuniorLocalCredits') ||
@@ -348,7 +348,7 @@ if (!js.includes('m.studyWeek=Array.isArray(m.studyWeek)?m.studyWeek:[]') ||
     !js.includes('گوشی و شهر فعلاً باز نشد') ||
     !js.includes('برگشت به شهر') ||
     !js.includes('function A2(){') ||
-    !html.includes('./city-v51.js?v=123') || !html.includes('./city-sims.js?v=9')) {
+    !html.includes('./city-v51.js?v=123') || !html.includes('./city-sims.js?v=10')) {
   throw new Error('Life (گوشی و شهر) error resilience is not wired');
 }
 
@@ -390,7 +390,7 @@ if (!sims.includes('openFoodMenu') || !sims.includes('چلوکباب') ||
     !sims.includes('previewFor(item.item_key)') || !sims.includes('simsCardPreview') ||
     !sims.includes('"dishwasher"') || !sims.includes('"coffee_maker"') ||
     !sims.includes('tickActivity(now)') ||
-    !html.includes('./city-sims.js?v=9')) {
+    !html.includes('./city-sims.js?v=10')) {
   throw new Error('Life-mode actions / shop previews are not wired');
 }
 
@@ -426,4 +426,17 @@ if (!details.includes('__emaStartedAtHome') || !details.includes('emaHomeBtn') |
     !sims.includes('openClasses') || !sims.includes('dailyLesson') ||
     !sims.includes('lessonsDone') || !sims.includes('رفتن به شهر')) {
   throw new Error('Home-first flow / family / friends / lessons not wired');
+}
+
+// Real scale + roomy house: adult ~1.70 m (shorter than door/fridge),
+// 20.8 x 15.6 m plan, personal-space separation, de-overlapped name tags.
+if (!sims.includes('const PERSON_SCALE = .8') ||
+    !sims.includes('const HOME_SCALE = 1.3') ||
+    !sims.includes('worldGroup.scale.set(HS, 1, HS)') ||
+    !sims.includes('mesh.scale.set(1 / HS, 1, 1 / HS)') ||
+    !sims.includes('function separatePeople()') ||
+    !sims.includes('function deoverlapNameTags()') ||
+    !sims.includes('planDist: 23.5') ||
+    !sims.includes('personHeight: 2.13 * PERSON_SCALE')) {
+  throw new Error('Real person scale / roomy house not wired');
 }
