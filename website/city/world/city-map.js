@@ -85,6 +85,7 @@
   const root = el("section", "");
   root.id = "emaTownMap"; root.hidden = true;
   root.dataset.map = "ema-junior-town-3d"; root.dataset.open = "0";
+  root.dataset.v5 = "pilot"; root.dataset.streetDetails = "0";
   root.dataset.renderer = "pending"; root.dataset.pins = String(items.length);
   root.setAttribute("role", "dialog"); root.setAttribute("aria-label", "نقشهٔ سه‌بعدی شهر ایما جونیور");
 
@@ -588,6 +589,23 @@
       return stripeCache.get(color);
     };
 
+    /* ----- V5 pilot: shared animated materials + counters -----
+       Static detail still merges by material; only crowns, the fountain
+       jet/droplets stay dynamic. Lit windows and lamp halos are emissive
+       material changes (no extra real lights), driven by the weather. */
+    const v5 = { streetDetails: 0, crowns: [], fountain: null };
+    let windowSeq = 0;
+    const nightGlassMat = new T.MeshStandardMaterial({ color: 0x9fd2ec, roughness: .14,
+      metalness: .1, emissive: 0xffc46b, emissiveIntensity: .04 });
+    const lampBulbMat = M(0xfff2cf, .4, { emissive: 0xffd98a, emissiveIntensity: .55 });
+    const lampHaloMat = new T.MeshStandardMaterial({ color: 0xffd98a, roughness: 1,
+      emissive: 0xffc46b, emissiveIntensity: 1.35, transparent: true, opacity: 0, depthWrite: false });
+    lampHaloMat.visible = false;
+    const trafficMats = {
+      red:    new T.MeshStandardMaterial({ color: 0x7a1f1f, roughness: .35, emissive: 0xff2a2a, emissiveIntensity: .08 }),
+      yellow: new T.MeshStandardMaterial({ color: 0x8a6a1a, roughness: .35, emissive: 0xffc21a, emissiveIntensity: .08 }),
+      green:  new T.MeshStandardMaterial({ color: 0x1e7d46, roughness: .35, emissive: 0x2ee66b, emissiveIntensity: 2.1 }),
+    };
     const world = new T.Group(); scene.add(world);
 
     /* ----- ground, roads, sidewalks ----- */
@@ -647,33 +665,46 @@
                    M(0x5cab60, .95, { flatShading: true }), M(0x2e7d4f, .95, { flatShading: true })];
     const blossomM = M(0xf2aec4, .95, { flatShading: true });
     const autumnM = [M(0xe08a3c, .95, { flatShading: true }), M(0xd96f2e, .95, { flatShading: true })];
-    function tree(parent, x, z, s = 1, kind = "round", y = 0) {
+    function tree(parent, x, z, s = 1, kind = "round", y = 0, sway = false) {
       const g = new T.Group(); g.position.set(x, y, z); g.scale.setScalar(s); parent.add(g);
       contact(g, 0, 0, 4.6, 4.6, .06);
+      /* multi-layer crown on its own pivot: trunk/root stay fixed while a
+         stable subset of pilot-area crowns sways gently in the wind */
+      const crown = new T.Group();
+      crown.position.y = kind === "pine" ? 1.5 : kind === "palm" ? 4.55 : 2.15;
+      g.add(crown);
+      const cy = crown.position.y;
       if (kind === "pine") {
         cyl(g, .16, .24, 1.6, trunkM, 0, .8, 0, 8);
-        cone(g, 1.5, 3.2, leafM[3], 0, 3.1, 0, 10);
-        cone(g, 1.1, 2.6, leafM[1], 0, 4.7, 0, 10);
-        cone(g, .7, 1.9, leafM[0], 0, 6.1, 0, 10);
+        cone(crown, 1.5, 3.2, leafM[3], 0, 3.1 - cy, 0, 10);
+        cone(crown, 1.1, 2.6, leafM[1], 0, 4.7 - cy, 0, 10);
+        cone(crown, .7, 1.9, leafM[0], 0, 6.1 - cy, 0, 10);
       } else if (kind === "palm") {
         const trunk = cyl(g, .14, .2, 4.6, M(0x9a7a52, .95), 0, 2.3, 0, 8);
         trunk.rotation.z = .1;
         for (let i = 0; i < 7; i++) {
-          const leaf = sph(g, 1, leafM[0], Math.cos(i * .9) * 1.5, 4.9 - Math.abs(Math.sin(i)) * .3, Math.sin(i * .9) * 1.5, 1.7, .16, .42);
+          const leaf = sph(crown, 1, leafM[0], Math.cos(i * .9) * 1.5, 4.9 - Math.abs(Math.sin(i)) * .3 - cy, Math.sin(i * .9) * 1.5, 1.7, .16, .42);
           leaf.rotation.y = -i * .9; leaf.rotation.z = -.35;
         }
-        sph(g, .32, M(0x8a6a45, .9), .2, 4.55, 0);
+        sph(crown, .32, M(0x8a6a45, .9), .2, 4.55 - cy, 0);
       } else {
         cyl(g, .17, .27, 2.1, trunkM, 0, 1.05, 0, 8);
         const cols = kind === "blossom" ? [blossomM, blossomM, M(0xf8cdd9, .95, { flatShading: true })]
           : kind === "autumn" ? [autumnM[0], autumnM[1], M(0xeaa84f, .95, { flatShading: true })] : leafM;
-        sph(g, 1.65, cols[0], 0, 3.6, 0, 1, .92, 1);
-        sph(g, 1.15, cols[1], -1.05, 2.9, .35);
-        sph(g, 1.05, cols[2 % cols.length], 1.05, 3.0, -.3);
-        sph(g, .9, cols[1], .25, 4.55, .45);
+        sph(crown, 1.65, cols[0], 0, 3.6 - cy, 0, 1, .92, 1);
+        sph(crown, 1.15, cols[1], -1.05, 2.9 - cy, .35);
+        sph(crown, 1.05, cols[2 % cols.length], 1.05, 3.0 - cy, -.3);
+        sph(crown, .9, cols[1], .25, 4.55 - cy, .45);
         if (kind === "round" && rnd() > .55) // fruit dots
           for (let i = 0; i < 5; i++)
-            sph(g, .14, M(0xe8862e, .6), (rnd() - .5) * 2.6, 3 + rnd() * 1.6, 1.1 + rnd() * .5);
+            sph(crown, .14, M(0xe8862e, .6), (rnd() - .5) * 2.6, 3 + rnd() * 1.6 - cy, 1.1 + rnd() * .5);
+      }
+      const wx = (parent.position?.x || 0) + x, wz = (parent.position?.z || 0) + z;
+      const inPilot = Math.abs(wx) <= 72 && Math.abs(wz) <= 33 &&
+        ((Math.round(wx * 2) + Math.round(wz * 3)) % 3 === 0);
+      if ((sway || inPilot) && v5.crowns.length < 26) {
+        crown.userData.dynamic = true; // keep out of the static merge
+        v5.crowns.push({ g: crown, ph: wx * .37 + wz * .53 });
       }
       return g;
     }
@@ -700,7 +731,9 @@
     }
     function lamp(parent, x, z, y = 0) {
       cyl(parent, .07, .1, 3.6, M(0x37424a, .6), x, y + 1.8, z, 8);
-      sph(parent, .24, M(0xfff2cf, .4, { emissive: 0xffd98a, emissiveIntensity: .55 }), x, y + 3.75, z);
+      sph(parent, .24, lampBulbMat, x, y + 3.75, z);
+      const halo = sph(parent, .58, lampHaloMat, x, y + 3.75, z); // emissive halo, no real light
+      halo.castShadow = false; halo.receiveShadow = false;
       cone(parent, .42, .34, M(0x37424a, .6), x, y + 4.05, z, 10);
     }
     function bench(parent, x, z, ry = 0) {
@@ -755,16 +788,19 @@
     function windowUnit(parent, x, y, z, ry = 0, w = 1.25, h = 1.6, warm = false, opts = {}) {
       const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = ry; parent.add(g);
       const frame = M(opts.frame || 0xffffff, .68);
+      /* stable pattern: ~40% of plain windows light up at dusk/rain */
+      const seq = windowSeq++;
+      const glassMaterial = warm ? glassWarm : ((seq * 37) % 10 < 4 ? nightGlassMat : glassMat);
       box(g, w + .34, .2, .34, frame, 0, h / 2 + .16, .03); // header
       box(g, w + .3, h + .3, .14, frame, 0, 0, 0);
-      const glass = box(g, w, h, .16, warm ? glassWarm : glassMat, 0, 0, .02, false);
+      const glass = box(g, w, h, .16, glassMaterial, 0, 0, .02, false);
       glass.castShadow = false;
       box(g, .08, h, .18, frame, 0, 0, .04, false); // muntins
       box(g, w, .08, .18, frame, 0, h * .08, .04, false);
       box(g, w + .46, .14, .42, M(0xf0ead8, .8), 0, -h / 2 - .2, .1); // sill
       if (opts.arch) {
         const arch = add(g, new T.CircleGeometry(w / 2 + .15, 20, 0, Math.PI), frame, 0, h / 2 + .12, .02, false);
-        const archGlass = add(g, new T.CircleGeometry(w / 2, 20, 0, Math.PI), warm ? glassWarm : glassMat, 0, h / 2 + .12, .05, false);
+        const archGlass = add(g, new T.CircleGeometry(w / 2, 20, 0, Math.PI), glassMaterial, 0, h / 2 + .12, .05, false);
         archGlass.castShadow = false;
       }
       if (opts.shutters) {
@@ -1740,6 +1776,38 @@
         cone(g, .11, .3, M(0x37424a, .6), x - .15, 1.98, z + .42, 8);
         cone(g, .11, .3, M(0x37424a, .6), x + .15, 1.98, z + .42, 8);
       }
+      // V5: one small fountain on the east lawn — the park stays quiet
+      {
+        const f = new T.Group(); f.position.set(10.6, .42, .2); g.add(f);
+        cyl(f, 1.5, 1.62, .62, texMat(stoneTex, .92), 0, .31, 0, 26); // stone basin
+        const rim = add(f, new T.TorusGeometry(1.45, .17, 10, 30), texMat(stoneTex, .9), 0, .64, 0);
+        rim.rotation.x = Math.PI / 2;
+        cyl(f, .2, .3, 1.05, texMat(stoneTex, .92), 0, .95, 0, 14); // pedestal
+        cyl(f, .58, .34, .24, texMat(stoneTex, .9), 0, 1.52, 0, 20); // upper bowl
+        sph(f, .17, texMat(stoneTex, .9), 0, 1.78, 0);
+        const streamMat = new T.MeshStandardMaterial({ color: 0xbfe6f7, roughness: .15,
+          transparent: true, opacity: .45, emissive: 0x9fd2ec, emissiveIntensity: .25, depthWrite: false });
+        const live = new T.Group(); live.userData.dynamic = true; f.add(live);
+        const water = add(live, new T.CircleGeometry(1.3, 30),
+          new T.MeshPhysicalMaterial({ map: waterTex, color: 0xbfe6f7, roughness: .08,
+            transparent: true, opacity: .8, envMapIntensity: 1.4 }), 0, .58, 0, false);
+        water.rotation.x = -Math.PI / 2; water.receiveShadow = false;
+        const jet = cyl(live, .055, .15, 1.05, streamMat, 0, 2.25, 0, 10);
+        jet.castShadow = false;
+        for (let i = 0; i < 4; i++) { // falling streams, upper bowl -> basin
+          const a = i * Math.PI / 2 + .4;
+          const s = cyl(live, .035, .05, 1.05, streamMat, Math.cos(a) * .72, 1.05, Math.sin(a) * .72, 6);
+          s.rotation.z = Math.cos(a) * .5; s.rotation.x = -Math.sin(a) * .5; s.castShadow = false;
+        }
+        const dropN = 42, dropPos = new Float32Array(dropN * 3);
+        const dropGeo = new T.BufferGeometry();
+        dropGeo.setAttribute("position", new T.BufferAttribute(dropPos, 3));
+        const drops = new T.Points(dropGeo, new T.PointsMaterial({ color: 0xd8f2fc,
+          size: .17, transparent: true, opacity: .85, depthWrite: false }));
+        drops.frustumCulled = false;
+        live.add(drops);
+        v5.fountain = { water, jet, streamMat, drops, dropPos, dropN };
+      }
       // a simple crossing path, benches, a few trees — nothing else
       stonePath(g, 13.6, -6.8, 6.8, 2.2);
       const cross = box(g, 30.6, .1, 2.0, texMat(walkTex, .95), 0, .45, 6.15, false);
@@ -1822,6 +1890,148 @@
       }
     }
 
+    /* ----- V5 pilot street detail on the main streets -----
+       Intersections x=-40/0/40 with z=-12.5/12.5, plus the stretches
+       between lots (x=-60/-20/20/60). Nothing sits on an entrance path
+       (building x positions) or blocks the pin sidewalks; no kiosks. */
+    {
+      const poleM = M(0x2f3e46, .55, { metalness: .35 });
+      const trafficLight = (x, z) => {
+        const g = new T.Group(); g.position.set(x, 0, z); world.add(g);
+        cyl(g, .32, .42, .36, poleM, 0, .23, 0, 12);
+        cyl(g, .09, .12, 4.4, poleM, 0, 2.4, 0, 10);
+        box(g, .62, 1.55, .5, M(0x23262b, .6), 0, 3.95, 0);
+        [["red", 4.45], ["yellow", 3.95], ["green", 3.45]].forEach(([phase, y]) => {
+          for (const s of [-1, 1]) {
+            sph(g, .17, trafficMats[phase], 0, y, s * .27, 1, 1, .55);
+            const visor = box(g, .44, .07, .36, M(0x23262b, .6), 0, y + .21, s * .36);
+            visor.rotation.x = s * .35;
+          }
+        });
+        v5.streetDetails++;
+      };
+      const streetSign = (x, z, hName, vName) => {
+        const g = new T.Group(); g.position.set(x, 0, z); world.add(g);
+        cyl(g, .07, .1, 3.5, poleM, 0, 1.8, 0, 10);
+        sph(g, .13, M(0xf2c94c, .4, { metalness: .6 }), 0, 3.62, 0);
+        box(g, 2.6, .62, .12, M(0xffffff, .65), 0, 3.05, 0);
+        for (const s of [-1, 1]) {
+          const f = add(g, new T.PlaneGeometry(2.45, .54), signMat(hName, "#1d6f5a"), 0, 3.05, s * .07, false);
+          if (s < 0) f.rotation.y = Math.PI;
+        }
+        box(g, .12, .62, 2.6, M(0xffffff, .65), 0, 2.32, 0);
+        for (const s of [-1, 1]) {
+          const f = add(g, new T.PlaneGeometry(2.45, .54), signMat(vName, "#1d4e89"), s * .07, 2.32, 0, false);
+          f.rotation.y = s * Math.PI / 2;
+        }
+        v5.streetDetails++;
+      };
+      const hNames = { "-12.5": "خیابان دانا", "12.5": "خیابان ایما" };
+      const vNames = { "-40": "خیابان ستاره", "0": "خیابان مهتاب", "40": "خیابان آوا" };
+      for (const rx of [-40, 0, 40]) for (const rz of [-12.5, 12.5]) {
+        trafficLight(rx + 4.55, rz - 4.55);
+        streetSign(rx - 4.55, rz - 4.55, hNames[rz], vNames[rx]);
+      }
+      const busStop = (x, z) => { // north sidewalk, opening faces the road
+        const g = new T.Group(); g.position.set(x, 0, z); world.add(g);
+        box(g, 4.6, .12, 1.5, texMat(walkTex, .95), 0, .06, 0, false);
+        box(g, 4.2, 1.9, .08, glassShop, 0, 1.35, .48, false); // glass back
+        for (const s of [-1, 1]) {
+          box(g, .08, 1.9, .95, glassShop, s * 2.05, 1.35, 0, false);
+          cyl(g, .06, .06, 2.55, poleM, s * 2.05, 1.32, .48, 8);
+          cyl(g, .06, .06, 2.55, poleM, s * 2.05, 1.32, -.48, 8);
+        }
+        const canopy = box(g, 4.6, .14, 1.55, M(0x147d74, .6), 0, 2.66, 0);
+        canopy.rotation.x = -.06;
+        box(g, 4.6, .3, .09, M(0xffffff, .65), 0, 2.46, -.74);
+        const face = add(g, new T.PlaneGeometry(2.7, .27), signMat("ایستگاه اتوبوس", "#1d4e89"), 0, 2.46, -.8, false);
+        face.rotation.y = Math.PI;
+        add(g, new T.PlaneGeometry(2.7, .5), signMat("ایستگاه اتوبوس", "#1d4e89"), 0, 2.1, .54, false);
+        for (const dz of [.02, .34]) box(g, 3.4, .09, .26, M(0xa8733f, .85), 0, .72, dz); // bench seat
+        for (const dy of [1.08, 1.38]) box(g, 3.4, .2, .07, M(0xa8733f, .85), 0, dy, .42);
+        for (const s of [-1, 1]) box(g, .12, .72, .55, poleM, s * 1.5, .36, .18);
+        cyl(g, .055, .07, 3.0, poleM, 2.62, 1.55, -.3, 8); // route sign pole
+        box(g, .95, 1.05, .08, M(0xffffff, .65), 2.62, 2.55, -.3);
+        for (const s of [-1, 1]) {
+          const f = add(g, new T.PlaneGeometry(.85, .92), signMat("اتوبوس 🚌", "#2e9e5b"), 2.62, 2.55, -.3 + s * .05, false);
+          if (s < 0) f.rotation.y = Math.PI;
+        }
+        v5.streetDetails++;
+      };
+      busStop(-60, 16.95); busStop(-20, -8.05); busStop(20, 16.95);
+      const trashBin = (x, z, color) => {
+        const g = new T.Group(); g.position.set(x, 0, z); world.add(g);
+        cyl(g, .34, .28, .85, M(color, .6, { metalness: .3 }), 0, .48, 0, 14);
+        cyl(g, .39, .39, .13, M(0x37424a, .55), 0, .97, 0, 14);
+        box(g, .42, .13, .06, M(0x23262b, .7), 0, .78, -.33, false);
+        const band = add(g, new T.TorusGeometry(.35, .035, 8, 20), M(0xd7dde2, .4, { metalness: .6 }), 0, .62, 0);
+        band.rotation.x = Math.PI / 2;
+        v5.streetDetails++;
+      };
+      [[-20, -16.9], [-20, 8.1], [35.2, 16.9], [44.8, -8.1],
+       [-44.8, 16.9], [-60, -8.1], [-64.8, 8.1], [64.8, -16.9]]
+        .forEach(([x, z], i) => trashBin(x, z, i % 2 ? 0x2e7d74 : 0x3d8a45));
+      const cityPlanter = (x, z, color) => {
+        const g = new T.Group(); g.position.set(x, 0, z); world.add(g);
+        box(g, 1.7, .62, .85, M(color, .85), 0, .36, 0);
+        box(g, 1.82, .14, .97, M(0xd9d4c6, .9), 0, .7, 0);
+        box(g, 1.5, .12, .65, M(0x5b4632, 1), 0, .76, 0, false);
+        sph(g, .46, leafM[0], -.45, 1.05, 0, 1.15, .78, 1);
+        sph(g, .52, leafM[1], .15, 1.12, .05, 1.15, .82, 1);
+        sph(g, .4, leafM[2], .62, 1.0, -.05, 1.1, .75, 1);
+        for (let i = 0; i < 5; i++)
+          sph(g, .12, M(flowerCols[i % flowerCols.length], .65), -.6 + i * .3, 1.38, (i % 2 ? .18 : -.14));
+        v5.streetDetails++;
+      };
+      [[60, 16.9, 0xc96f4a], [20, 8.1, 0x8a9ba8], [60, -8.1, 0xc96f4a],
+       [-60, -16.9, 0x8a9ba8], [20, -16.9, 0xc96f4a], [35.2, -8.1, 0x8a9ba8]]
+        .forEach(([x, z, c]) => cityPlanter(x, z, c));
+      const streetTree = (x, z, s, kind) => {
+        box(world, 1.45, .2, 1.45, M(0xd9d4c6, .92), x, .12, z, false); // tree grate
+        box(world, 1.2, .1, 1.2, M(0x5b4632, 1), x, .24, z, false);
+        tree(world, x, z, s, kind, .22, true);
+        v5.streetDetails++;
+      };
+      streetTree(-20, 16.9, 1.0, "round"); streetTree(-60, 8.1, .92, "round");
+      streetTree(60, 8.1, .95, "blossom"); streetTree(20, -8.1, .9, "pine");
+      streetTree(60, -16.9, 1.02, "autumn");
+      const manhole = (x, z) => {
+        const lid = cyl(world, .55, .55, .05, M(0x3a4046, .5, { metalness: .55 }), x, .055, z, 20);
+        lid.castShadow = false;
+        const ring = add(world, new T.TorusGeometry(.4, .045, 8, 24), M(0x6a7278, .45, { metalness: .6 }), x, .085, z, false);
+        ring.rotation.x = Math.PI / 2;
+        for (const dz of [-.18, 0, .18]) box(world, .52, .03, .09, M(0x23262b, .7), x, .09, z + dz, false);
+        v5.streetDetails++;
+      };
+      [[-30, 10.3], [30, 14.7], [-30, -14.7], [30, -10.3],
+       [2.2, -25], [-42.2, 25], [42.2, -25], [-2.2, 25]].forEach(([x, z]) => manhole(x, z));
+      const bikeTex = canvasTex(256, 64, (c) => {
+        c.fillStyle = "#2e9e6b"; c.fillRect(0, 0, 256, 64);
+        c.fillStyle = "#ffffff"; c.fillRect(0, 2, 256, 4); c.fillRect(0, 58, 256, 4);
+        c.font = "42px Vazirmatn, Tahoma, sans-serif";
+        c.textAlign = "center"; c.textBaseline = "middle";
+        c.fillText("🚲", 64, 36);
+        c.fillRect(150, 29, 74, 7); // direction dash
+      }, 6, 1);
+      const bikeMat = new T.MeshStandardMaterial({ map: bikeTex, roughness: .85 });
+      const bikeLane = (x, z, len, vertical = false) => {
+        const lane = add(world, new T.PlaneGeometry(len, .95), bikeMat, x, .07, z, false);
+        lane.rotation.x = -Math.PI / 2;
+        if (vertical) lane.rotation.z = Math.PI / 2;
+        lane.receiveShadow = true;
+        v5.streetDetails++;
+      };
+      bikeLane(-20, 15.45, 30); bikeLane(20, 15.45, 30);
+      bikeLane(-20, -9.55, 30); bikeLane(20, -9.55, 30);
+      bikeLane(2.95, 0, 11, true);
+      const speedBump = (x, z) => { // across a vertical street, clear of crosswalks
+        for (let i = 0; i < 7; i++)
+          box(world, .8, .18, .95, M(i % 2 ? 0x23262b : 0xf2c94c, .7), x - 2.4 + i * .8, .11, z, false);
+        v5.streetDetails++;
+      };
+      speedBump(-40, 0); speedBump(0, 0); speedBump(40, 0); speedBump(0, -25);
+    }
+
     /* ----- living nature: birds, butterflies, rain, puddles, weather ----- */
     const birds = [], butterflies = [];
     {
@@ -1893,13 +2103,13 @@
     }
     const WEATHER_LOOK = {
       sunny:  { bg: 0x9fd3ee, fog: 0xbfe2f2, fogNear: 235, fogFar: 430, sun: 0xfff0d0, sunI: 2.5,
-                sunPos: [-62, 92, 52], hemiI: 1.05, fillI: .5, wet: .96, puddles: false, rain: false, expo: 1.12 },
+                sunPos: [-62, 92, 52], hemiI: 1.05, fillI: .5, wet: .96, puddles: false, rain: false, expo: 1.12, dark: 0 },
       golden: { bg: 0xf6c98f, fog: 0xf2cf9f, fogNear: 215, fogFar: 390, sun: 0xffb45e, sunI: 2.7,
-                sunPos: [-85, 30, 38], hemiI: .8, fillI: .3, wet: .96, puddles: false, rain: false, expo: 1.16 },
+                sunPos: [-85, 30, 38], hemiI: .8, fillI: .3, wet: .96, puddles: false, rain: false, expo: 1.16, dark: .9 },
       cloudy: { bg: 0xb9c9d4, fog: 0xc4d2da, fogNear: 195, fogFar: 345, sun: 0xe8eef2, sunI: 1.45,
-                sunPos: [-40, 80, 30], hemiI: .95, fillI: .55, wet: .7, puddles: true, rain: false, expo: 1.04 },
+                sunPos: [-40, 80, 30], hemiI: .95, fillI: .55, wet: .7, puddles: true, rain: false, expo: 1.04, dark: .45 },
       rain:   { bg: 0x8fa8ba, fog: 0x9db4c4, fogNear: 180, fogFar: 305, sun: 0xd8e4ec, sunI: 1.05,
-                sunPos: [-35, 75, 25], hemiI: .8, fillI: .5, wet: .32, puddles: true, rain: true, expo: 1.0 },
+                sunPos: [-35, 75, 25], hemiI: .8, fillI: .5, wet: .32, puddles: true, rain: true, expo: 1.0, dark: 1 },
     };
     setWeatherFn = (mode) => {
       const look = WEATHER_LOOK[mode] || WEATHER_LOOK.sunny;
@@ -1912,10 +2122,46 @@
       for (const rm of roadMats) rm.roughness = look.wet;
       puddleGroup.visible = look.puddles;
       rain.visible = look.rain;
+      /* dusk/rain: more lit windows + street-lamp halos (emissive only) */
+      const dark = look.dark || 0;
+      nightGlassMat.emissiveIntensity = .04 + dark * 1.3;
+      nightGlassMat.color.set(dark > .4 ? 0xffe2a0 : 0x9fd2ec);
+      glassWarm.emissiveIntensity = .35 + dark * .9;
+      lampBulbMat.emissiveIntensity = .55 + dark * 1.1;
+      lampHaloMat.opacity = dark * .3;
+      lampHaloMat.visible = dark > .05;
+      root.dataset.litWindows = dark > .05 ? "on" : "off";
     };
     setWeatherFn(weatherMode);
     updateNature = (dt, now) => {
       const t = now / 1000;
+      /* V5: traffic-light cycle (green -> yellow -> red), shared materials */
+      const phaseT = t % 9;
+      const active = phaseT < 4 ? "green" : phaseT < 5.2 ? "yellow" : "red";
+      for (const [phase, mat] of Object.entries(trafficMats))
+        mat.emissiveIntensity = phase === active ? 2.1 : .08;
+      /* V5: gentle wind in the multi-layer crowns (trunks stay fixed) */
+      for (const c of v5.crowns) {
+        c.g.rotation.z = Math.sin(t * .9 + c.ph) * .026;
+        c.g.rotation.x = Math.cos(t * .7 + c.ph) * .018;
+        c.g.position.x = Math.sin(t * .9 + c.ph) * .045;
+      }
+      /* V5: park fountain — spinning water, pulsing jet, falling droplets */
+      if (v5.fountain) {
+        const f = v5.fountain;
+        f.water.rotation.z += dt * .3;
+        f.jet.scale.y = 1 + Math.sin(t * 3.1) * .07;
+        f.streamMat.opacity = .42 + Math.sin(t * 4.3) * .13;
+        for (let i = 0; i < f.dropN; i++) {
+          const u = (t * .55 + i / f.dropN) % 1; // 0 at the jet top, 1 in the basin
+          const a = i * 2.39996; // golden-angle spread, stable per droplet
+          const r = .12 + u * 1.05;
+          f.dropPos[i * 3] = Math.cos(a) * r;
+          f.dropPos[i * 3 + 1] = 2.72 - u * u * 2.05;
+          f.dropPos[i * 3 + 2] = Math.sin(a) * r;
+        }
+        f.drops.geometry.attributes.position.needsUpdate = true;
+      }
       for (const b of birds) {
         const a = t * b.sp + b.ph;
         b.g.position.set(b.cx + Math.cos(a) * b.r, b.h + Math.sin(t * .9 + b.ph) * 1.1, b.cz + Math.sin(a) * b.r * .62);
@@ -2000,6 +2246,9 @@
     const mergedCount = mergeStatic(world);
     root.dataset.merged = String(mergedCount);
     root.dataset.meshes = String(meshCount);
+    root.dataset.streetDetails = String(v5.streetDetails);
+    root.dataset.animatedTrees = String(v5.crowns.length);
+    root.dataset.fountain = v5.fountain ? "1" : "0";
 
     /* ----- camera, pins, input ----- */
     const camDir = new T.Vector3(-.34, .98, .92).normalize();
@@ -2094,6 +2343,9 @@
     placeCamera();
     window.__emaTownMap3d = { scene, camera, renderer, items, setZoom, cycleWeather,
       state: () => ({ renderer: root.dataset.renderer, pins: items.length, meshes: meshCount,
+                      v5: root.dataset.v5, streetDetails: v5.streetDetails,
+                      animatedTrees: v5.crowns.length, fountain: !!v5.fountain,
+                      litWindows: root.dataset.litWindows || "off",
                       zoom: +zoomNow.toFixed(2), weather: weatherMode, quality, target: { x: +target.x.toFixed(1), z: +target.z.toFixed(1) } }) };
   }
 
@@ -2153,5 +2405,6 @@
   }
 
   window.__emaTownMap = { open: openMap, close: closeMap, root, fab,
-    state: () => window.__emaTownMap3d?.state() || { renderer: root.dataset.renderer, pins: items.length } };
+    state: () => window.__emaTownMap3d?.state() || { renderer: root.dataset.renderer, pins: items.length,
+      v5: root.dataset.v5, streetDetails: Number(root.dataset.streetDetails || 0) } };
 })();

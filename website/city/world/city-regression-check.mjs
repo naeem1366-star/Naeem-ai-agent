@@ -484,7 +484,7 @@ for (const marker of ['.simsNotifyStack', '.simsNotify-credit', '.simsNotify-gar
 const townMap = fs.readFileSync('website/city/world/city-map.js', 'utf8');
 const townMapCss = fs.readFileSync('website/city/world/city-map.css', 'utf8');
 new vm.Script(townMap, { filename: 'city-map.js' });
-if (!html.includes('./city-map.css?v=4') || !html.includes('./city-map.js?v=4')) {
+if (!html.includes('./city-map.css?v=5') || !html.includes('./city-map.js?v=5') || !html.includes('./city-v5.js?v=1')) {
   throw new Error('3D town map assets not versioned in index.html');
 }
 for (const marker of ['WebGLRenderer', 'OrthographicCamera', 'PCFSoftShadowMap',
@@ -533,4 +533,15 @@ if (!sims.includes('function buildPlot') || !sims.includes('unbuilt') ||
 }
 if (details.includes('broken: true') || !details.includes('simple park: only')) {
   throw new Error('Street stalls must stay removed and park simple');
+}
+
+// EMA V5: pilot district street details, fountain, wind trees, lit windows,
+// graphics settings panel, frame meter, WebGPU probe, seasons.
+for (const marker of ['dataset.v5 = "pilot"', 'streetDetails', 'animatedTrees', 'fountain', 'litWindows']) {
+  if (!townMap.includes(marker)) throw new Error('V5 pilot marker missing in map: ' + marker);
+}
+const v5 = fs.readFileSync('website/city/world/city-v5.js', 'utf8');
+new vm.Script(v5, { filename: 'city-v5.js' });
+for (const marker of ['__emaV5', 'summarize', 'frameMeter', 'probeWebGPU', 'ema-v5-quality', 'ema-v5-season', 'ema.junior.quality.v1']) {
+  if (!v5.includes(marker)) throw new Error('V5 module marker missing: ' + marker);
 }
