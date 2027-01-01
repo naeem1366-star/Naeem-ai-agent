@@ -1,0 +1,253 @@
+/* EMA Junior — age picker, age badge, age card, birthday party.
+   Clean Sims-3-style cards: bright, rounded, big touch targets.
+   Badge sits top-right under the brand box, clear of the daily-goal
+   pill (top-centre), the joystick (bottom-left) and walk actions
+   (bottom-right). RTL + mobile landscape first, no external assets. */
+
+/* ---------- age badge ---------- */
+#emaAgeBadge {
+  position: absolute;
+  top: 96px;
+  right: max(10px, env(safe-area-inset-right));
+  z-index: 6;
+  display: grid;
+  gap: 3px;
+  min-width: 132px;
+  min-height: 48px;
+  padding: 7px 14px 8px;
+  border: 1px solid #ffffffb0;
+  border-radius: 18px;
+  background: #242654ed;
+  color: #fff;
+  font: inherit;
+  text-align: center;
+  box-shadow: 0 4px 0 #161b4261;
+  cursor: pointer;
+}
+body > #emaAgeBadge { position: fixed; }
+#emaAgeBadge:active { transform: translateY(2px); box-shadow: 0 2px 0 #161b4261; }
+.emaAgeBadgeMain { font-size: 15px; font-weight: 800; line-height: 1.2; white-space: nowrap; }
+.emaAgeBadgeBar {
+  display: block;
+  height: 7px;
+  border-radius: 999px;
+  background: #ffffff2e;
+  overflow: hidden;
+}
+.emaAgeBadgeFill {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffd94d, #f98a36);
+  transition: width 0.6s ease;
+}
+.emaAgeBadgeSub { font-size: 11px; font-weight: 700; color: #ffe170; line-height: 1.2; }
+
+/* ---------- shared overlay + card ---------- */
+#emaAgePicker,
+#emaAgeCard {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  background: #14163acc;
+  backdrop-filter: blur(3px);
+  direction: rtl;
+  font-family: inherit;
+}
+.emaAgePickerCard,
+.emaAgeCardBox {
+  position: relative;
+  width: min(94vw, 480px);
+  max-height: 94vh;
+  max-height: 94dvh;
+  overflow: auto;
+  padding: 20px 22px 22px;
+  border-radius: 28px;
+  background: linear-gradient(180deg, #fffdf6, #fff3d9);
+  color: #2b2a4a;
+  text-align: center;
+  box-shadow: 0 18px 44px #0d0f2e80, inset 0 0 0 3px #ffffff;
+  animation: emaAgePop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes emaAgePop {
+  from { transform: scale(0.85) translateY(16px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.emaAgePickerHero,
+.emaAgeCardHero { font-size: 44px; line-height: 1.15; }
+.emaAgePickerCard h2,
+.emaAgeCardBox h2 { margin: 6px 0 2px; font-size: 24px; font-weight: 900; }
+.emaAgePickerQ { margin: 4px 0; font-size: 30px; font-weight: 900; color: #6348df; }
+.emaAgePickerHint { margin: 6px auto 14px; max-width: 38ch; font-size: 14px; line-height: 1.9; color: #55537a; }
+
+/* ---------- age choices ---------- */
+.emaAgeChoices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.emaAgeChoice {
+  display: grid;
+  gap: 2px;
+  place-items: center;
+  min-height: 72px;
+  padding: 10px 4px;
+  border: 0;
+  border-radius: 20px;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  box-shadow: 0 5px 0 #0000002b;
+  transition: transform 0.12s ease;
+}
+.emaAgeChoice span { font-size: 26px; line-height: 1.1; }
+.emaAgeChoice b { font-size: 17px; font-weight: 900; }
+.emaAgeChoice:hover { transform: translateY(-2px) scale(1.03); }
+.emaAgeChoice:active { transform: translateY(3px); box-shadow: 0 2px 0 #0000002b; }
+.emaAgeChoice:nth-child(1) { background: linear-gradient(160deg, #45ddba, #14bc83); }
+.emaAgeChoice:nth-child(2) { background: linear-gradient(160deg, #4db8ff, #2b7de0); }
+.emaAgeChoice:nth-child(3) { background: linear-gradient(160deg, #8572ff, #6348df); }
+.emaAgeChoice:nth-child(4) { background: linear-gradient(160deg, #ff7eb6, #e04d8f); }
+.emaAgeChoice:nth-child(5) { background: linear-gradient(160deg, #f98a36, #e06a1b); }
+.emaAgeChoice:nth-child(6) { background: linear-gradient(160deg, #ffd94d, #f0a81c); }
+.emaAgeChoiceCurrent { outline: 4px solid #2b2a4a; outline-offset: -4px; }
+
+/* ---------- age card ---------- */
+.emaAgeCardClose {
+  position: absolute;
+  top: 12px;
+  inset-inline-end: 12px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 14px;
+  background: #2b2a4a14;
+  color: #2b2a4a;
+  font-size: 16px;
+  cursor: pointer;
+}
+.emaAgeCardBar {
+  height: 14px;
+  margin: 12px 0 6px;
+  border-radius: 999px;
+  background: #2b2a4a1a;
+  overflow: hidden;
+}
+.emaAgeCardBar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #45ddba, #ffd94d, #f98a36);
+  transition: width 0.6s ease;
+}
+.emaAgeCardSub { margin: 6px auto; max-width: 42ch; font-size: 14px; line-height: 1.9; color: #55537a; }
+.emaAgeCardStats { margin: 8px 0; font-size: 14px; font-weight: 800; color: #2b2a4a; }
+.emaAgeUnlocks {
+  margin: 10px 0;
+  padding: 10px 14px;
+  list-style: none;
+  border-radius: 18px;
+  background: #ffffffa6;
+  text-align: start;
+  font-size: 14px;
+  line-height: 2;
+}
+.emaAgeLocked { color: #8a88a8; }
+.emaAgeFixTitle { margin: 12px 0 8px; font-size: 13px; font-weight: 700; color: #55537a; }
+.emaAgeCardBox .emaAgeChoice { min-height: 58px; }
+.emaAgeCardBox .emaAgeChoice span { font-size: 20px; }
+.emaAgeCardBox .emaAgeChoice b { font-size: 15px; }
+.emaAgeConfirm {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 18px;
+  background: #fff8e1;
+  box-shadow: inset 0 0 0 2px #ffd94d;
+  font-size: 14px;
+  font-weight: 700;
+}
+.emaAgeConfirm p { margin: 0 0 10px; line-height: 1.9; }
+.emaAgeConfirmBtns { display: flex; gap: 10px; justify-content: center; }
+.emaAgeConfirmBtns button {
+  min-height: 48px;
+  padding: 8px 20px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.emaAgeConfirmYes { background: linear-gradient(160deg, #45ddba, #14bc83); color: #fff; box-shadow: 0 4px 0 #0d7a56; }
+.emaAgeConfirmNo { background: #2b2a4a14; color: #2b2a4a; }
+
+/* ---------- birthday party ---------- */
+#emaAgeParty {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  direction: rtl;
+  font-family: inherit;
+  background: #14163a59;
+  overflow: hidden;
+  cursor: pointer;
+}
+.emaAgePartyCard {
+  position: relative;
+  z-index: 1;
+  width: min(92vw, 420px);
+  padding: 22px;
+  border-radius: 28px;
+  background: linear-gradient(180deg, #fffdf6, #ffe9f4);
+  color: #2b2a4a;
+  text-align: center;
+  box-shadow: 0 18px 44px #0d0f2e80, inset 0 0 0 3px #ffffff;
+  animation: emaAgePop 0.4s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.emaAgePartyHero { font-size: 56px; line-height: 1.1; animation: emaAgeBounce 0.9s ease infinite alternate; }
+@keyframes emaAgeBounce {
+  from { transform: translateY(0) rotate(-4deg); }
+  to { transform: translateY(-10px) rotate(4deg); }
+}
+.emaAgePartyCard h2 { margin: 6px 0 4px; font-size: 28px; font-weight: 900; color: #6348df; }
+.emaAgePartyCard p { margin: 4px 0; font-size: 16px; line-height: 1.9; }
+.emaAgePartyUnlock { font-weight: 900; color: #e06a1b; }
+.emaAgeConfetti {
+  position: absolute;
+  top: -16px;
+  width: 10px;
+  height: 16px;
+  border-radius: 3px;
+  animation: emaAgeFall 2.6s ease-in forwards;
+}
+@keyframes emaAgeFall {
+  to { transform: translate(var(--dx), 108vh) rotate(var(--rot)); opacity: 0.85; }
+}
+
+/* ---------- small / portrait screens ---------- */
+@media (max-width: 640px) {
+  #emaAgeBadge { top: 142px; min-width: 116px; padding: 6px 10px 7px; }
+  .emaAgeBadgeMain { font-size: 13px; }
+  .emaAgeChoices { grid-template-columns: repeat(2, 1fr); }
+  .emaAgePickerQ { font-size: 26px; }
+  .emaAgePickerHero, .emaAgeCardHero { font-size: 36px; }
+}
+@media (max-height: 480px) {
+  .emaAgePickerCard, .emaAgeCardBox { padding: 14px 18px 16px; }
+  .emaAgePickerHero, .emaAgeCardHero { font-size: 32px; }
+  .emaAgePickerCard h2, .emaAgeCardBox h2 { font-size: 20px; }
+  .emaAgePickerQ { font-size: 24px; }
+  .emaAgeChoice { min-height: 58px; }
+  .emaAgeChoice span { font-size: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .emaAgePickerCard, .emaAgeCardBox, .emaAgePartyCard, .emaAgePartyHero { animation: none; }
+  .emaAgeBadgeFill, .emaAgeCardBar i, .emaAgeChoice { transition: none; }
+}

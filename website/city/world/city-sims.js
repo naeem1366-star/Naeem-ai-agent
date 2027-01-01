@@ -79,6 +79,19 @@
       const o = new T.Mesh(new T.BoxGeometry(w, h, d), m);
       o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o;
     };
+    // flat painted detail: no shadow casting, sits just above the ground
+    const flat = (g, w, d, m, x, z, y = .035) => {
+      const o = box(g, w, .03, d, m, x, y, z);
+      o.castShadow = false; return o;
+    };
+    const cyl = (g, rt, rb, h, m, x, y, z, seg = 16) => {
+      const o = new T.Mesh(new T.CylinderGeometry(rt, rb, h, seg), m);
+      o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o;
+    };
+    const sph = (g, r, m, x, y, z) => {
+      const o = new T.Mesh(new T.SphereGeometry(r, 20, 15), m);
+      o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; g.add(o); return o;
+    };
     const sign = (text, x, z, rot, bg = "#14532d") => {
       const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot;
       box(g, .12, 2.6, .12, M(0x5b4632), 0, 1.3, 0);
@@ -130,6 +143,200 @@
       box(g, .7, .5, .7, cream, 0, .25, 0);
       scene.add(g);
     }
+
+    /* ---- flat street detail around the plaza ring (existing props
+       already sit at |x|<=17, |z|<=16, so stay in that band and keep
+       the middle of the plaza and the axis entrances clear) ---- */
+    const street = new T.Group(); scene.add(street);
+    const paintWhite = M(0xf7f3e8, .95), paintYellow = M(0xf2c230, .95),
+      sidewalk = M(0xd9d2c2, .95), curb = M(0x9b968a, .95), asphalt = M(0x4a5058, .98);
+    // sidewalk slabs + curbs along the four plaza edges
+    for (const s of [-1, 1]) {
+      flat(street, 1.5, 27, sidewalk, s * 17.1, -.5, .03);
+      flat(street, .22, 27, curb, s * 16.25, -.5, .045);
+      flat(street, 31, 1.5, sidewalk, 0, s > 0 ? 15.9 : -16.4, .03);
+      flat(street, 31, .22, curb, 0, s > 0 ? 15.05 : -15.55, .045);
+      // tactile paving dots for the visually impaired along the south/north walk
+      for (let x = -14; x <= 14; x += 2.1)
+        cyl(street, .09, .09, .025, paintYellow, x, .055, s > 0 ? 15.9 : -16.4, 10).castShadow = false;
+    }
+    // zebra crossings across the four axis entrances (flat paint only)
+    const zebra = (cx, cz, alongX) => {
+      for (let i = -2; i <= 2; i++) {
+        if (alongX) flat(street, 2.6, .62, paintWhite, cx, cz + i * 1.25, .05);
+        else flat(street, .62, 2.6, paintWhite, cx + i * 1.25, cz, .05);
+      }
+    };
+    zebra(14.6, 0, true); zebra(-14.6, 0, true);
+    zebra(0, 13.6, false); zebra(0, -14.2, false);
+    // dashed lane lines leading out of the plaza + stop lines
+    for (const s of [-1, 1]) {
+      for (let r = 12.4; r <= 16.4; r += 1.6) {
+        flat(street, .95, .16, paintYellow, s * r, 3.1, .05);
+        flat(street, .95, .16, paintYellow, s * r, -3.1, .05);
+        flat(street, .16, .95, paintYellow, 3.1, s * (r + .6), .05);
+        flat(street, .16, .95, paintYellow, -3.1, s * (r + .6), .05);
+      }
+      flat(street, .28, 5.6, paintWhite, s * 12.2, 0, .05);
+      flat(street, 5.6, .28, paintWhite, 0, s * 12.4, .05);
+    }
+    // speed bump + manholes + drain grates (painted-flat, readable)
+    for (let i = -3; i <= 3; i++)
+      flat(street, .7, .8, i % 2 ? paintYellow : asphalt, i * .78, 11.4, .07);
+    for (const [x, z] of [[6, 11], [-6, -12], [11.5, -6], [-11.5, 6]]) {
+      cyl(street, .42, .42, .03, M(0x6b7280, .9), x, .045, z, 18).castShadow = false;
+      cyl(street, .3, .3, .035, M(0x565d66, .9), x, .05, z, 18).castShadow = false;
+    }
+    for (const [x, z, rot] of [[15.9, 4.6, 0], [-15.9, -4.6, 0], [4.6, -15.2, 1], [-4.6, 14.7, 1]])
+      for (let i = 0; i < 5; i++)
+        flat(street, rot ? .09 : .55, rot ? .55 : .09, M(0x3c434c, .9),
+          x + (rot ? (i - 2) * .16 : 0), z + (rot ? 0 : (i - 2) * .16), .05);
+    // bollards along the south edge, gap left at the centre entrance
+    for (let x = -15; x <= 15; x += 2.5) {
+      if (Math.abs(x) < 3.4) continue;
+      cyl(street, .11, .13, .72, M(0x2f6f6a, .7), x, .36, 14.6, 12);
+      cyl(street, .115, .115, .14, paintWhite, x, .58, 14.6, 12).castShadow = false;
+    }
+    // more Persian shop signs near the existing ones
+    sign("گل‌فروشی", 17.2, 4.5, -Math.PI / 2, "#7a2e4d");
+    sign("شیرینی‌فروشی", -17.2, 4.5, Math.PI / 2, "#8a5a12");
+    sign("میوه‌فروشی", 17.2, -5.5, -Math.PI / 2, "#2e6b34");
+    sign("داروخانه", -17.2, -5.5, Math.PI / 2, "#0e6b7a");
+    sign("بستنی سنتی", 7.5, 16.6, Math.PI, "#a33b5e");
+    sign("اسباب‌بازی", -7.5, -17, 0, "#5b3a8a");
+    // striped shop awnings over the corner signs
+    const awning = (x, z, rot, c1, c2) => {
+      const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot;
+      for (let i = 0; i < 6; i++) {
+        const stripe = box(g, .62, .05, 1.7, M(i % 2 ? c1 : c2, .95), -1.55 + i * .62, 3.35, .55);
+        stripe.rotation.x = .42; stripe.castShadow = false;
+      }
+      for (const dx of [-1.7, 1.7]) box(g, .07, 3.1, .07, M(0x5b4632), dx, 1.55, 1.25);
+      scene.add(g);
+    };
+    awning(13.5, 9.4, -0.5, 0xc23b4e, 0xf7f3e8);
+    awning(-13.5, 9.4, 0.5, 0x2e7d74, 0xf7f3e8);
+    awning(13.5, -11.4, -2.6, 0x2e5f8a, 0xf7f3e8);
+    awning(-13.5, -11.4, 2.6, 0x7d4a9e, 0xf7f3e8);
+    // market stalls with fruit crates at two corners
+    const stall = (x, z, rot) => {
+      const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot;
+      box(g, 3.2, .14, 1.5, wood, 0, .92, 0);
+      for (const dx of [-1.45, 1.45]) for (const dz of [-.6, .6]) box(g, .1, .92, .1, trunk, dx, .46, dz);
+      const fruitCols = [0xe8862e, 0xc23b4e, 0x7cb342, 0xf2c230];
+      fruitCols.forEach((c, i) => {
+        box(g, .68, .22, .9, M(0xa9743f, .9), -1.18 + i * .79, 1.1, 0).castShadow = false;
+        for (let j = 0; j < 4; j++)
+          sph(g, .13, M(c, .65), -1.32 + i * .79 + (j % 2) * .28, 1.28, -.2 + Math.floor(j / 2) * .38).castShadow = false;
+      });
+      for (let i = 0; i < 6; i++) {
+        const stripe = box(g, .58, .05, 2, M(i % 2 ? 0x2e7d74 : 0xf7f3e8, .95), -1.45 + i * .58, 2.45, .1);
+        stripe.rotation.x = .3; stripe.castShadow = false;
+      }
+      for (const dx of [-1.55, 1.55]) box(g, .07, 2.4, .07, trunk, dx, 1.2, .85);
+      scene.add(g);
+    };
+    stall(14.8, 12.2, -0.5);
+    stall(-14.8, -13.2, Math.PI - 0.5);
+    // bus stop on the west walk: posts, roof, bench, route board
+    {
+      const g = new T.Group(); g.position.set(-16.6, 0, -1.5); g.rotation.y = Math.PI / 2;
+      for (const dx of [-1.5, 1.5]) box(g, .1, 2.5, .1, M(0x2f3b46, .6), dx, 1.25, -.45);
+      const roof = box(g, 3.6, .09, 1.5, M(0x2e7d74, .8), 0, 2.55, 0); roof.rotation.x = .08;
+      box(g, 3, .1, .5, wood, 0, .55, -.35);
+      box(g, 3, .42, .08, wood, 0, .95, -.58);
+      const glass = box(g, 3.2, 1.5, .04,
+        new T.MeshPhysicalMaterial({ color: 0xbfe3f2, transparent: true, opacity: .35, roughness: .15 }), 0, 1.35, -.62);
+      glass.castShadow = false;
+      scene.add(g);
+      sign("ایستگاه اتوبوس", -16.6, 1.6, Math.PI / 2, "#0e5a6b");
+    }
+    // readable flat cars parked along the north/south edges (not in the plaza)
+    const car = (x, z, rot, color) => {
+      const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot;
+      const body = box(g, 3.9, .62, 1.7, M(color, .5), 0, .58, 0);
+      body.geometry.translate(0, 0, 0);
+      box(g, 2, .58, 1.56, M(0x22303c, .25), -.15, 1.16, 0);           // glass cabin
+      box(g, 2.06, .09, 1.62, M(color, .5), -.15, 1.48, 0);            // roof
+      box(g, .5, .1, 1.72, M(0xe8edf0, .6), 1.98, .34, 0).castShadow = false;  // bumpers
+      box(g, .5, .1, 1.72, M(0xe8edf0, .6), -1.98, .34, 0).castShadow = false;
+      for (const dx of [-1.3, 1.3]) for (const dz of [-.82, .82]) {
+        const wheel = cyl(g, .37, .37, .18, M(0x1c2126, .9), dx, .37, dz, 18);
+        wheel.rotation.x = Math.PI / 2;
+        const hub = cyl(g, .16, .16, .2, M(0xd7dde3, .4), dx, .37, dz, 14);
+        hub.rotation.x = Math.PI / 2; hub.castShadow = false;
+      }
+      for (const dz of [-.55, .55]) {
+        const lampF = sph(g, .11, new T.MeshStandardMaterial({ color: 0xfff2c4, emissive: 0xffd97a, emissiveIntensity: .7, roughness: .3 }), 1.97, .66, dz);
+        lampF.castShadow = false;
+        box(g, .05, .13, .34, M(0xc23b4e, .5), -1.97, .68, dz).castShadow = false;
+      }
+      box(g, .04, .24, .62, paintWhite, 2.24, .36, 0).castShadow = false; // plate
+      scene.add(g);
+    };
+    car(12.6, 15.9, 0, 0xc23b4e);
+    car(-12.6, -16.4, Math.PI, 0x2e7d8a);
+    car(-16.9, 10.5, Math.PI / 2, 0xf2b134);
+    // bicycles leaning by the benches
+    const bicycle = (x, z, rot, color) => {
+      const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot;
+      for (const dx of [-.55, .55]) {
+        const wheel = new T.Mesh(new T.TorusGeometry(.34, .03, 8, 22), M(0x2b2f36, .8));
+        wheel.position.set(dx, .36, 0); wheel.castShadow = false; g.add(wheel);
+        for (let i = 0; i < 3; i++) {
+          const spoke = cyl(g, .012, .012, .64, M(0xb9c2cb, .5), dx, .36, 0, 6);
+          spoke.rotation.z = i * Math.PI / 3; spoke.castShadow = false;
+        }
+      }
+      const bar = cyl(g, .028, .028, 1.05, M(color, .5), 0, .64, 0); bar.rotation.z = Math.PI / 2 - .16;
+      const post = cyl(g, .025, .025, .55, M(0x9aa7b1, .4), .55, .84, 0);
+      const grips = cyl(g, .025, .025, .5, M(0x2b2f36, .8), .55, 1.1, 0); grips.rotation.x = Math.PI / 2;
+      box(g, .34, .07, .2, M(0x5b4632, .8), -.42, .94, 0);
+      box(g, .42, .3, .34, M(0xa9743f, .9), .72, .78, 0).castShadow = false; // front basket
+      sph(g, .11, M(0xd95f76, .7), .72, .98, .08).castShadow = false;
+      sph(g, .1, M(0xf2b134, .7), .66, .96, -.1).castShadow = false;
+      scene.add(g);
+    };
+    bicycle(11.8, 12.6, .4, 0xc23b4e);
+    bicycle(-11.8, -13.6, Math.PI + .4, 0x2e5f8a);
+    // flower planters + extra lamps + flag poles at the corners
+    for (const [x, z] of [[6, 14.8], [-6, 14.8], [6, -15.3], [-6, -15.3], [15.8, 7], [-15.8, -8]]) {
+      const g = new T.Group(); g.position.set(x, 0, z);
+      box(g, 1.7, .5, .6, M(0xb56545, .9), 0, .25, 0);
+      for (let i = 0; i < 5; i++) {
+        sph(g, .21, green, -.64 + i * .32, .62, 0).castShadow = false;
+        sph(g, .09, M([0xd95f76, 0xf2b134, 0xffffff, 0xe8862e, 0xb84a5e][i], .7), -.64 + i * .32, .82, .1).castShadow = false;
+      }
+      scene.add(g);
+    }
+    for (const [x, z] of [[15.5, 14.5], [-15.5, 14.5], [15.5, -15], [-15.5, -15]]) {
+      const g = new T.Group(); g.position.set(x, 0, z);
+      cyl(g, .07, .1, 4.4, M(0x2f3b46, .55), 0, 2.2, 0, 10);
+      const arm = box(g, 1.1, .08, .08, M(0x2f3b46, .55), x > 0 ? -.5 : .5, 4.35, 0); arm.castShadow = false;
+      const bulb = sph(g, .17, new T.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffb84d, emissiveIntensity: .6, roughness: .3 }),
+        x > 0 ? -1 : 1, 4.22, 0);
+      bulb.castShadow = false;
+      scene.add(g);
+    }
+    for (const [x, z] of [[4.6, 14.6], [-4.6, 14.6]]) {
+      const g = new T.Group(); g.position.set(x, 0, z);
+      cyl(g, .05, .07, 5.2, M(0xd7dde3, .4), 0, 2.6, 0, 10);
+      sph(g, .09, M(0xd9a441, .4), 0, 5.28, 0).castShadow = false;
+      // Iranian tricolour as three flat bands
+      box(g, 1.5, .3, .03, M(0x239f40, .9), .78, 4.92, 0).castShadow = false;
+      box(g, 1.5, .3, .03, M(0xffffff, .9), .78, 4.62, 0).castShadow = false;
+      box(g, 1.5, .3, .03, M(0xda0000, .9), .78, 4.32, 0).castShadow = false;
+      scene.add(g);
+    }
+    // string lights along the south and north edges (small emissive dots)
+    const bulbMat = new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .85, roughness: .4 });
+    for (const z of [14.9, -15.4]) {
+      for (let x = -13; x <= 13; x += 2) {
+        const sag = Math.sin((x + 13) / 26 * Math.PI * 4) * .22;
+        const b = sph(street, .07, bulbMat, x, 3.1 - Math.abs(sag), z);
+        b.castShadow = false;
+      }
+    }
     return true;
   }
   const bootTimer = setInterval(() => {
@@ -162,6 +369,12 @@
     ["heater", "بخاری", "electronics", 130, "♨️"], ["piano", "پیانو", "living", 420, "🎹"],
     ["bench", "نیمکت حیاط", "outdoor", 80, "🪑"], ["fountain", "حوض و فواره", "outdoor", 260, "⛲"],
     ["bicycle", "دوچرخه", "outdoor", 180, "🚲"], ["swing", "تاب حیاط", "outdoor", 150, "🎠"],
+    ["table_lamp", "چراغ رومیزی", "decor", 40, "🛋️"], ["wall_lamp", "چراغ دیواری", "decor", 45, "💡"],
+    ["kilim_rug", "قالیچهٔ گلیم", "living", 95, "🧶"], ["vanity", "میز آرایش", "bedroom", 170, "💄"],
+    ["rocking_chair", "صندلی راک", "living", 110, "🪑"], ["yard_tree", "درختچهٔ حیاط", "outdoor", 70, "🌳"],
+    ["calligraphy", "تابلوخط خوشنویسی", "decor", 85, "✒️"], ["radio", "رادیو", "electronics", 55, "📻"],
+    ["vacuum", "جاروبرقی", "electronics", 140, "🧹"], ["sofre", "سفرهٔ ایرانی", "living", 60, "🍞"],
+    ["cat_bed", "گربه و جای خوابش", "decor", 90, "🐱"],
   ].map(([key, name_fa, category, price_credits, icon]) => ({ key, item_key: key, name_fa, category, price_credits, icon, local: true }));
 
   const ACTIONS = {
@@ -171,24 +384,186 @@
     bookshelf: ["fun", "کتاب بخوان 📖"], computer: ["fun", "با کامپیوتر کار کن 💻"],
     shower: ["hygiene", "دوش بگیر 🚿"], bathtub: ["hygiene", "حمام کن 🛁"], washbasin: ["hygiene", "دست و صورت بشور 🪥"],
     sofa3: ["energy", "روی مبل استراحت کن 🛋️"], armchair: ["energy", "استراحت کن 🪑"],
+    rocking_chair: ["energy", "روی صندلی راک تاب بخور 🪑"], vanity: ["fun", "جلوی آینه آماده شو 💄"],
+    radio: ["fun", "رادیو گوش بده 📻"], sofre: ["eat", "سر سفره غذا بخور 🍞"],
+    cat_bed: ["social", "گربه را ناز کن 🐱"], kilim_rug: ["energy", "روی گلیم بنشین و استراحت کن 🧶"],
+    fountain: ["fun", "کنار حوض بازی کن ⛲"], swing: ["fun", "تاب بخور 🎠"],
+    bicycle: ["fun", "دوچرخه‌سواری کن 🚲"], yard_tree: ["hygiene", "به درختچه آب بده 🌳"],
   };
 
   /* ================= 3D models ================= */
-  const M = (c, r = .75) => new T.MeshStandardMaterial({ color: c, roughness: r });
+  // flat, clean, painting-like materials: bright colour, high roughness, no noise
+  const M = (c, r = .88) => new T.MeshStandardMaterial({ color: c, roughness: r });
   function box(g, w, h, d, m, x = 0, y = 0, z = 0) {
     const o = new T.Mesh(new T.BoxGeometry(w, h, d), m);
     o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o;
   }
-  function cyl(g, rt, rb, h, m, x = 0, y = 0, z = 0, seg = 14) {
+  function cyl(g, rt, rb, h, m, x = 0, y = 0, z = 0, seg = 20) {
     const o = new T.Mesh(new T.CylinderGeometry(rt, rb, h, seg), m);
     o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o;
   }
   function sph(g, r, m, x = 0, y = 0, z = 0) {
-    const o = new T.Mesh(new T.SphereGeometry(r, 14, 11), m);
+    const o = new T.Mesh(new T.SphereGeometry(r, 20, 15), m);
     o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o;
   }
   const WOOD = () => M(0x8a5a3b, .7), DARK = () => M(0x303944, .45), CREAM = () => M(0xf0e6d2, .85),
     CLOTH = () => M(0x5b7d99, .95), GREEN = () => M(0x3e7d4e, .9), METAL = () => M(0x9aa7b1, .35);
+
+  /* light canvas patterns (cached): readable detail, no heavy textures */
+  const texCache = new Map();
+  function canvasTex(name, w, h, draw) {
+    if (texCache.has(name)) return texCache.get(name);
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    draw(cv.getContext("2d"), w, h);
+    const tex = new T.CanvasTexture(cv);
+    tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
+    texCache.set(name, tex);
+    return tex;
+  }
+  const diamond = (ctx, x, y, r, fill) => {
+    ctx.fillStyle = fill; ctx.beginPath();
+    ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y);
+    ctx.closePath(); ctx.fill();
+  };
+  const rugTexture = () => canvasTex("rug", 512, 360, (ctx, w, h) => {
+    ctx.fillStyle = "#7e2430"; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#2e4a6b"; ctx.fillRect(18, 18, w - 36, h - 36);
+    ctx.fillStyle = "#9c3240"; ctx.fillRect(44, 44, w - 88, h - 88);
+    ctx.strokeStyle = "#e8d9b0"; ctx.lineWidth = 4; ctx.strokeRect(44, 44, w - 88, h - 88);
+    for (let x = 34; x < w; x += 42) { diamond(ctx, x, 31, 11, "#e8d9b0"); diamond(ctx, x, h - 31, 11, "#e8d9b0"); }
+    for (let y = 34; y < h; y += 42) { diamond(ctx, 31, y, 11, "#d9a441"); diamond(ctx, w - 31, y, 11, "#d9a441"); }
+    diamond(ctx, w / 2, h / 2, 118, "#2e4a6b");
+    diamond(ctx, w / 2, h / 2, 88, "#e8d9b0");
+    diamond(ctx, w / 2, h / 2, 60, "#7e2430");
+    diamond(ctx, w / 2, h / 2, 30, "#d9a441");
+    for (const [x, y] of [[110, 96], [w - 110, 96], [110, h - 96], [w - 110, h - 96], [w / 2, 84], [w / 2, h - 84]]) {
+      diamond(ctx, x, y, 26, "#2e7d74"); diamond(ctx, x, y, 13, "#e8d9b0");
+    }
+    ctx.fillStyle = "#f3ead9";
+    for (let x = 8; x < w; x += 16) { ctx.fillRect(x, 0, 3, 10); ctx.fillRect(x, h - 10, 3, 10); }
+  });
+  const kilimTexture = () => canvasTex("kilim", 512, 320, (ctx, w, h) => {
+    const bands = ["#a63a40", "#e8d9b0", "#2e7d74", "#d9a441", "#7e2430", "#2e4a6b", "#e8d9b0", "#a63a40"];
+    bands.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(0, i * h / bands.length, w, h / bands.length); });
+    for (let r = 0; r < bands.length; r++)
+      for (let x = 32; x < w; x += 64)
+        diamond(ctx, x + (r % 2) * 32, (r + .5) * h / bands.length, 15, r % 2 ? "#7e2430" : "#f3ead9");
+  });
+  const paintingTexture = () => canvasTex("painting", 384, 280, (ctx, w, h) => {
+    ctx.fillStyle = "#a8d4ea"; ctx.fillRect(0, 0, w, h * .62);
+    ctx.fillStyle = "#f7c948"; ctx.beginPath(); ctx.arc(w * .78, h * .24, 30, 0, 7); ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    for (const [x, y, r] of [[70, 52, 22], [102, 46, 27], [250, 70, 18]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+    ctx.fillStyle = "#5b7d99"; ctx.beginPath(); ctx.moveTo(0, h * .62); ctx.lineTo(110, h * .3); ctx.lineTo(230, h * .62); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#7fae5f"; ctx.fillRect(0, h * .62, w, h * .38);
+    ctx.fillStyle = "#3e7d4e";
+    for (const x of [46, 320, 352]) { ctx.beginPath(); ctx.arc(x, h * .68, 26, 0, 7); ctx.fill(); ctx.fillRect(x - 4, h * .68, 8, 34); }
+    ctx.fillStyle = "#f3ead9"; ctx.fillRect(158, h * .66, 72, 46);
+    ctx.fillStyle = "#b84a3a"; ctx.beginPath(); ctx.moveTo(150, h * .66); ctx.lineTo(194, h * .52); ctx.lineTo(238, h * .66); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#d95f76";
+    for (let x = 18; x < w; x += 34) { ctx.beginPath(); ctx.arc(x, h * .9, 6, 0, 7); ctx.fill(); }
+  });
+  const calligraphyTexture = () => canvasTex("calligraphy", 512, 320, (ctx, w, h) => {
+    ctx.fillStyle = "#f7efdb"; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#2e7d74"; ctx.lineWidth = 10; ctx.strokeRect(16, 16, w - 32, h - 32);
+    ctx.strokeStyle = "#d9a441"; ctx.lineWidth = 3; ctx.strokeRect(34, 34, w - 68, h - 68);
+    for (let x = 52; x < w - 30; x += 44) { diamond(ctx, x, 25, 8, "#b84a3a"); diamond(ctx, x, h - 25, 8, "#b84a3a"); }
+    ctx.fillStyle = "#22303c"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = "bold 84px Tahoma, sans-serif";
+    ctx.fillText("زندگی زیباست", w / 2, h / 2 - 18);
+    ctx.fillStyle = "#2e7d74"; ctx.font = "bold 30px Tahoma, sans-serif";
+    ctx.fillText("ایما و اشاره", w / 2, h / 2 + 62);
+  });
+  const screenTexture = (kind) => canvasTex("screen-" + kind, 384, 240, (ctx, w, h) => {
+    if (kind === "tv") {
+      ctx.fillStyle = "#8ec9e8"; ctx.fillRect(0, 0, w, h * .66);
+      ctx.fillStyle = "#f7c948"; ctx.beginPath(); ctx.arc(w * .82, 46, 26, 0, 7); ctx.fill();
+      ctx.fillStyle = "#5fae6b"; ctx.beginPath(); ctx.ellipse(w * .3, h * .78, w * .45, 62, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = "#3e7d4e"; ctx.beginPath(); ctx.ellipse(w * .85, h * .86, w * .34, 52, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = "#c23b4e"; ctx.fillRect(0, h - 34, w, 34);
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 22px Tahoma, sans-serif"; ctx.textAlign = "right";
+      ctx.fillText("اخبار شهر ایما", w - 16, h - 11);
+    } else {
+      ctx.fillStyle = "#1d3557"; ctx.fillRect(0, 0, w, h);
+      const cols = ["#7fe3ea", "#f2b134", "#95d5b2", "#f4a9c0", "#e8edf0"];
+      for (let r = 0; r < 9; r++) {
+        let x = 22 + (r % 3) * 26;
+        for (let s = 0; s < 3; s++) {
+          const len = 42 + ((r * 37 + s * 53) % 74);
+          ctx.fillStyle = cols[(r + s) % cols.length];
+          ctx.fillRect(x, 24 + r * 22, len, 9); x += len + 16;
+        }
+      }
+    }
+  });
+  const clockTexture = () => canvasTex("clock", 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#f7f3e8"; ctx.beginPath(); ctx.arc(128, 128, 124, 0, 7); ctx.fill();
+    ctx.strokeStyle = "#8a5a3b"; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(128, 128, 116, 0, 7); ctx.stroke();
+    ctx.fillStyle = "#22303c"; ctx.font = "bold 34px Tahoma, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("۱۲", 128, 40); ctx.fillText("۳", 216, 128); ctx.fillText("۶", 128, 216); ctx.fillText("۹", 40, 128);
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6;
+      ctx.save(); ctx.translate(128 + Math.sin(a) * 96, 128 - Math.cos(a) * 96); ctx.rotate(a);
+      ctx.fillRect(-3, -9, 6, 18); ctx.restore();
+    }
+  });
+  const pianoKeysTexture = () => canvasTex("pianoKeys", 512, 96, (ctx, w, h) => {
+    ctx.fillStyle = "#fbf7ec"; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#c9c2b2"; ctx.lineWidth = 2;
+    for (let x = 0; x <= w; x += w / 28) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+    ctx.fillStyle = "#1c2126";
+    for (let i = 0; i < 28; i++) if (![2, 6].includes(i % 7)) ctx.fillRect((i + .68) * w / 28, 0, w / 28 * .58, h * .62);
+  });
+  const floorTexture = (kind) => canvasTex("floor-" + kind, 256, 256, (ctx, w, h) => {
+    if (kind === "kitchen" || kind === "bath") {
+      const a = kind === "kitchen" ? "#eef0e6" : "#dff0f2", b = kind === "kitchen" ? "#9db8a4" : "#7fb6c4";
+      for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+        ctx.fillStyle = (x + y) % 2 ? a : b; ctx.fillRect(x * 64, y * 64, 64, 64);
+        diamond(ctx, x * 64 + 32, y * 64 + 32, 9, (x + y) % 2 ? b : a);
+      }
+      ctx.strokeStyle = "rgba(90,110,105,.45)"; ctx.lineWidth = 3;
+      for (let i = 0; i <= 4; i++) {
+        ctx.beginPath(); ctx.moveTo(i * 64, 0); ctx.lineTo(i * 64, h); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i * 64); ctx.lineTo(w, i * 64); ctx.stroke();
+      }
+    } else {
+      const base = kind === "bedroom" ? "#c49a6c" : "#d2ab7d", line = kind === "bedroom" ? "#a67c52" : "#b08a5c";
+      ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
+      for (let y = 0; y < 4; y++) {
+        ctx.fillStyle = y % 2 ? "rgba(255,240,214,.16)" : "rgba(120,80,40,.08)";
+        ctx.fillRect(0, y * 64, w, 64);
+        ctx.fillStyle = line; ctx.fillRect(0, y * 64, w, 4);
+        ctx.fillRect(((y * 97) % 200) + 20, y * 64, 4, 64);
+        ctx.strokeStyle = "rgba(140,95,55,.35)"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, y * 64 + 24);
+        ctx.bezierCurveTo(80, y * 64 + 16, 170, y * 64 + 34, w, y * 64 + 22); ctx.stroke();
+      }
+    }
+  });
+  const tileWallTexture = (kind) => canvasTex("tile-" + kind, 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = kind === "bath" ? "#bfe0ea" : "#cfe3d2"; ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      ctx.fillStyle = (x + y) % 2 ? "rgba(255,255,255,.34)" : "rgba(46,125,116,.16)";
+      ctx.fillRect(x * 64 + 3, y * 64 + 3, 58, 58);
+      diamond(ctx, x * 64 + 32, y * 64 + 32, 10, kind === "bath" ? "#2e7d9e" : "#2e7d74");
+    }
+  });
+  const blanketTexture = () => canvasTex("blanket", 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#5b7d99"; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i % 2 ? "rgba(255,255,255,.2)" : "rgba(34,48,60,.14)";
+      ctx.fillRect(0, i * 44, w, 20);
+    }
+    for (let x = 32; x < w; x += 64) for (let y = 32; y < h; y += 64) diamond(ctx, x, y, 12, "#e8d9b0");
+  });
+  function plane(g, w, h, mat, x, y, z, rx = 0, ry = 0) {
+    const o = new T.Mesh(new T.PlaneGeometry(w, h), mat);
+    o.position.set(x, y, z); o.rotation.x = rx; o.rotation.y = ry;
+    o.castShadow = false; o.receiveShadow = true; g.add(o); return o;
+  }
+  const flatTop = (g, w, d, mat, x, y, z) => plane(g, w, d, mat, x, y, z, -Math.PI / 2);
+  const texMat = (tex, rough = .92) => new T.MeshStandardMaterial({ map: tex, roughness: rough });
 
   function model(key) {
     const g = new T.Group();
@@ -407,51 +782,1003 @@
         box(g, .85, .07, .38, wood, 0, .78, 0);
         break;
       }
+      case "table_lamp": {
+        cyl(g, .3, .34, .06, wood, 0, .55, 0); cyl(g, .05, .07, .52, wood, 0, .27, 0);
+        cyl(g, .26, .3, .05, dark, 0, .03, 0);
+        cyl(g, .13, .17, .05, metal, 0, .61, 0); cyl(g, .025, .025, .3, metal, 0, .78, 0);
+        const shade = cyl(g, .15, .22, .3,
+          new T.MeshStandardMaterial({ color: 0xffd9a1, emissive: 0xffb84d, emissiveIntensity: .55, roughness: .85 }), 0, 1.02, 0);
+        shade.castShadow = false;
+        box(g, .3, .05, .22, M(0xb84a5e, .85), .05, .61, .16); // book on the side table
+        break;
+      }
+      case "wall_lamp": {
+        box(g, .2, .42, .06, M(0xb08a3e, .45), 0, 1.95, -.16);
+        const arm = cyl(g, .025, .025, .42, metal, 0, 2.08, .02); arm.rotation.x = Math.PI / 2 - .35;
+        const shade = cyl(g, .1, .2, .24,
+          new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .7, roughness: .8 }), 0, 2.02, .2);
+        shade.castShadow = false;
+        sph(g, .07, new T.MeshStandardMaterial({ color: 0xfff2c4, emissive: 0xffd97a, emissiveIntensity: 1, roughness: .3 }), 0, 1.93, .2).castShadow = false;
+        break;
+      }
+      case "kilim_rug": {
+        box(g, 2.4, .03, 1.5, M(0x7e2430, .95), 0, .018, 0);
+        flatTop(g, 2.34, 1.44, texMat(kilimTexture(), .98), 0, .038, 0);
+        for (const s of [-1, 1]) box(g, .14, .015, 1.4, cream, s * 1.26, .012, 0).castShadow = false;
+        break;
+      }
+      case "vanity": {
+        box(g, 1.35, .08, .55, cream, 0, .76, 0);
+        for (const x of [-.58, .58]) { box(g, .42, .72, .5, M(0xe6d7c3, .85), x, .37, 0); sph(g, .035, metal, x, .55, .27); }
+        const ring = new T.Mesh(new T.TorusGeometry(.42, .045, 10, 30), M(0xb08a3e, .45));
+        ring.position.set(0, 1.5, -.2); ring.castShadow = true; g.add(ring);
+        cyl(g, .4, .4, .03, M(0xcfe9f2, .12), 0, 1.5, -.2).rotation.x = Math.PI / 2;
+        for (const x of [-.14, 0, .14]) sph(g, .045,
+          new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .8, roughness: .4 }), x, 1.98, -.14).castShadow = false;
+        cyl(g, .3, .3, .1, M(0xd95f76, .95), 0, .5, .62); cyl(g, .05, .07, .44, wood, 0, .23, .62);
+        for (const [x, c] of [[-.42, 0xd95f76], [-.28, 0x7fb6c4], [.34, 0xf2b134], [.48, 0x95d5b2]]) {
+          cyl(g, .045, .055, .17, M(c, .4), x, .9, .1); cyl(g, .025, .025, .06, metal, x, 1.01, .1);
+        }
+        box(g, .3, .03, .12, M(0x8a5a3b, .7), .1, .82, .18);
+        break;
+      }
+      case "rocking_chair": {
+        for (const x of [-.34, .34]) {
+          const runner = new T.Mesh(new T.TorusGeometry(.62, .04, 8, 22, Math.PI * .62), wood);
+          runner.position.set(x, .62, 0); runner.rotation.y = Math.PI / 2; runner.rotation.z = Math.PI * 1.19;
+          runner.castShadow = true; g.add(runner);
+          box(g, .07, .42, .07, wood, x, .32, -.3); box(g, .07, .42, .07, wood, x, .32, .3);
+          box(g, .07, .06, .62, wood, x, .72, .02); // armrest
+          box(g, .06, .22, .06, wood, x, .6, .28);
+        }
+        box(g, .72, .08, .62, wood, 0, .52, 0);
+        const seat = sph(g, .34, M(0xc96f4a, .95), 0, .57, .02); seat.scale.set(1.05, .22, .92);
+        for (let i = 0; i < 4; i++) {
+          const slat = box(g, .66, .13, .05, wood, 0, .78 + i * .2, -.33 - i * .045);
+          slat.rotation.x = -.2;
+        }
+        const pillow = sph(g, .24, M(0xe8d9b0, .95), 0, .86, -.24); pillow.scale.set(1.15, .95, .42); pillow.rotation.x = -.2;
+        break;
+      }
+      case "yard_tree": {
+        cyl(g, .62, .72, .16, M(0xa9c8cf, .9), 0, .08, 0, 20); // tiled ring
+        cyl(g, .52, .52, .06, M(0x5b4632, .98), 0, .17, 0, 20);
+        cyl(g, .09, .15, 1.15, M(0x6b4a2f, .9), 0, .72, 0);
+        for (const [x, y, z, r] of [[0, 1.75, 0, .72], [.48, 1.42, .2, .48], [-.48, 1.48, -.16, .5], [0, 1.35, .42, .42]])
+          sph(g, r, green, x, y, z);
+        for (const [x, y, z] of [[.5, 1.7, .42], [-.55, 1.85, .3], [.15, 2.25, .3], [-.3, 1.35, .55], [.62, 1.3, -.2]])
+          sph(g, .09, M(0xe8862e, .6), x, y, z).castShadow = false; // oranges
+        for (let i = 0; i < 8; i++) {
+          const a = i * Math.PI / 4;
+          sph(g, .07, M(i % 2 ? 0xd95f76 : 0xf2b134, .75), Math.sin(a) * .58, .24, Math.cos(a) * .58).castShadow = false;
+        }
+        break;
+      }
+      case "calligraphy": {
+        box(g, 1.45, .95, .07, M(0x5b4632, .7), 0, 1.6, 0);
+        plane(g, 1.32, .84, texMat(calligraphyTexture(), .85), 0, 1.6, .045);
+        break;
+      }
+      case "radio": {
+        box(g, .78, .5, .6, wood, 0, .25, 0); // little side table
+        const body = box(g, .66, .38, .24, M(0xa9743f, .7), 0, .72, 0);
+        body.rotation.y = -.12;
+        const grille = cyl(g, .13, .13, .03, M(0x5b4632, .85), -.16, .72, .13); grille.rotation.x = Math.PI / 2;
+        for (let i = 0; i < 3; i++) box(g, .2, .02, .015, cream, -.16, .64 + i * .08, .15).castShadow = false;
+        box(g, .24, .09, .02, M(0xf7e8bd, .6), .17, .82, .13).castShadow = false; // dial window
+        for (const x of [.1, .24]) { const knob = cyl(g, .045, .045, .05, dark, x, .62, .13); knob.rotation.x = Math.PI / 2; }
+        const antenna = cyl(g, .012, .012, .85, metal, .42, 1.22, -.05); antenna.rotation.z = -.55;
+        sph(g, .03, metal, .64, 1.58, -.05).castShadow = false;
+        break;
+      }
+      case "vacuum": {
+        const body = sph(g, .34, M(0xc23b4e, .55), 0, .34, 0); body.scale.set(1.25, .82, .95);
+        sph(g, .16, M(0xe8edf0, .5), .18, .52, 0).scale.set(1.2, .6, 1);
+        for (const z of [-.3, .3]) { const wheel = cyl(g, .16, .16, .08, dark, -.22, .16, z); wheel.rotation.x = Math.PI / 2; }
+        const hose = new T.Mesh(new T.TorusGeometry(.42, .045, 8, 20, Math.PI * .95), dark);
+        hose.position.set(.3, .72, 0); hose.rotation.z = -.4; hose.castShadow = true; g.add(hose);
+        const wand = cyl(g, .028, .028, 1.05, metal, .78, .62, 0); wand.rotation.z = .62;
+        box(g, .42, .09, .2, dark, 1.08, .07, 0);
+        box(g, .3, .04, .16, M(0xf2b134, .7), .05, .62, 0).castShadow = false;
+        break;
+      }
+      case "sofre": {
+        box(g, 2.2, .035, 1.5, M(0x2e7d74, .95), 0, .025, 0);
+        box(g, 2.02, .04, 1.32, M(0xf3ead9, .95), 0, .035, 0);
+        for (const s of [-1, 1]) box(g, 2.02, .045, .09, M(0xb84a3a, .95), 0, .04, s * .58).castShadow = false;
+        const plate = (x, z, food) => {
+          cyl(g, .21, .16, .045, cream, x, .075, z);
+          const f = sph(g, .14, M(food, .8), x, .11, z); f.scale.y = .45;
+        };
+        plate(-.62, -.32, 0xf2c230); plate(.62, .32, 0x7cb342); plate(.62, -.32, 0xe8862e); plate(-.62, .32, 0xc96f4a);
+        const bread = sph(g, .3, M(0xe3b778, .85), 0, .08, 0); bread.scale.set(1.5, .28, .8); // sangak
+        for (const [x, z] of [[-.25, .45], [.3, -.45]]) {
+          cyl(g, .07, .055, .14, M(0xb84a3a, .5), x, .11, z); // tea glasses
+          cyl(g, .1, .1, .02, cream, x, .05, z);
+        }
+        for (let i = 0; i < 6; i++) sph(g, .055, green, -.12 + i * .05, .09, .42).castShadow = false; // herbs
+        break;
+      }
+      case "cat_bed": {
+        cyl(g, .52, .58, .18, M(0x8d7bb8, .95), 0, .1, 0, 22);
+        cyl(g, .42, .42, .1, M(0xe8d9f2, .95), 0, .18, 0, 22);
+        const cat = M(0xe8862e, .9), catCream = M(0xf7e3c8, .9);
+        const body = sph(g, .3, cat, -.05, .34, 0); body.scale.set(1.15, .72, .95);
+        sph(g, .2, cat, .3, .5, .05);
+        for (const dz of [-.11, .11]) {
+          const ear = new T.Mesh(new T.ConeGeometry(.07, .14, 10), cat);
+          ear.position.set(.3, .69, .05 + dz); ear.castShadow = true; g.add(ear);
+        }
+        for (const dz of [-.07, .07]) sph(g, .028, dark, .47, .53, .05 + dz).castShadow = false;
+        sph(g, .035, M(0xd95f76, .7), .49, .47, .05).castShadow = false;
+        const tail = new T.Mesh(new T.TorusGeometry(.3, .05, 8, 18, Math.PI * 1.1), cat);
+        tail.position.set(-.28, .3, -.05); tail.rotation.x = Math.PI / 2; tail.rotation.z = .6; tail.castShadow = true; g.add(tail);
+        sph(g, .11, catCream, .28, .3, -.2).scale.set(1.3, .55, .8); // paw
+        cyl(g, .13, .1, .07, M(0x2e7d74, .7), .68, .04, .34); // food bowl
+        sph(g, .09, M(0xa9743f, .9), .68, .08, .34).scale.y = .5;
+        break;
+      }
       default: { // sofa_corner, kitchen_set, tv stand etc. from the account catalog
         box(g, 1.6, .75, .8, cloth, 0, .42, 0);
         box(g, 1.6, .5, .16, cloth, 0, .95, -.34);
       }
     }
+    detailModel(key, g);
     g.traverse((o) => { if (o.isMesh) o.userData.itemKey = key; });
     return g;
   }
 
-  /* Iranian family character: everyday clothes, optional scarf, no caricature */
-  function character({ skin = 0xc68863, hair = 0x2b2118, top = 0x0e7c86, pants = 0x33415c, scarf = null, scale = 1 } = {}) {
+  /* Extra readable detail layered on each shop model. Small parts do not
+     cast shadows, so the scene stays smooth on mobile. Forms stay soft
+     and rounded (Sims-like), patterns come from light canvas textures. */
+  function detailModel(key, g) {
+    const wood = WOOD(), dark = DARK(), cream = CREAM(), green = GREEN(), metal = METAL();
+    const B = (w, h, d, m, x, y, z) => { const o = box(g, w, h, d, m, x, y, z); o.castShadow = false; return o; };
+    const C = (rt, rb, h, m, x, y, z, seg) => { const o = cyl(g, rt, rb, h, m, x, y, z, seg); o.castShadow = false; return o; };
+    const S = (r, m, x, y, z) => { const o = sph(g, r, m, x, y, z); o.castShadow = false; return o; };
+    const cushion = (w, h, d, m, x, y, z) => {
+      const o = S(.5, m, x, y, z); o.scale.set(w, h, d); return o;
+    };
+    const glow = (c, e, i = .7) => new T.MeshStandardMaterial({ color: c, emissive: e, emissiveIntensity: i, roughness: .5 });
+    switch (key) {
+      case "sofa3": case "armchair": {
+        const w = key === "armchair" ? 1.05 : 2.5;
+        const seats = key === "sofa3" ? [-.78, 0, .78] : [0];
+        for (const x of seats) {
+          cushion(.72, .3, .78, M(0x6b8cae, .98), x, .66, .06);            // soft seat cushion
+          const back = cushion(.7, .62, .26, M(0x64829f, .98), x, .98, -.3); back.rotation.x = -.14;
+        }
+        for (const s of [-1, 1]) {                                          // rolled arms
+          const arm = C(.15, .15, .9, M(0x5b7d99, .98), s * (w / 2 - .08), 1.02, 0);
+          arm.rotation.x = Math.PI / 2;
+        }
+        const throwCols = [0xc96f4a, 0xe8d9b0, 0x2e7d74];
+        seats.forEach((x, i) => {
+          const p = cushion(.42, .42, .16, M(throwCols[i % 3], .98), x + .12, .88, -.14);
+          p.rotation.set(-.18, .2, .12);                                    // throw pillow
+          S(.035, M(0xf3ead9, .9), x + .12, .9, -.05);                      // button
+        });
+        const blanket = B(.5, .05, .95, M(0xb84a5e, .98), -w / 2 + .1, 1.06, .12);
+        blanket.rotation.z = .1;                                            // folded throw
+        B(.5, .34, .04, M(0xa63a4e, .98), -w / 2 + .1, .88, .58);
+        break;
+      }
+      case "coffee_table": {
+        B(.34, .05, .25, M(0x2e5f8a, .85), .28, .52, -.08);                 // book stack
+        B(.3, .045, .22, M(0xc96f4a, .85), .28, .57, -.08);
+        B(.26, .04, .19, M(0xe8d9b0, .85), .28, .61, -.08);
+        C(.16, .16, .02, metal, -.05, .5, .16);                             // tray
+        C(.05, .04, .09, M(0xb84a3a, .5), -.1, .56, .14);                   // tea glass
+        C(.05, .04, .09, M(0xb84a3a, .5), .02, .56, .2);
+        break;
+      }
+      case "desk": {
+        plane(g, .56, .34, new T.MeshStandardMaterial({ map: screenTexture("code"), emissive: 0xffffff, emissiveMap: screenTexture("code"), emissiveIntensity: .55, roughness: .4 }), 0, 1.1, -.155);
+        B(.5, .03, .18, cream, -.42, .8, .12);                              // notebook
+        C(.045, .04, .11, M(0xf2b134, .7), .52, .85, .14);                  // pencil cup
+        for (const dx of [-.02, .02]) { const p = C(.008, .008, .16, M(0xc23b4e, .7), .52 + dx, .95, .14); p.rotation.z = dx * 6; }
+        C(.05, .04, .1, M(0x2e7d74, .6), .38, .85, -.14);                   // mug
+        // desk chair with rounded back
+        cushion(.52, .14, .5, M(0x33566b, .95), 0, .5, .72);
+        const chairBack = cushion(.52, .62, .14, M(0x33566b, .95), 0, .92, .95); chairBack.rotation.x = .1;
+        C(.04, .04, .44, dark, 0, .26, .72);
+        for (let i = 0; i < 5; i++) {
+          const a = i * Math.PI * 2 / 5;
+          S(.045, dark, Math.sin(a) * .26, .05, .72 + Math.cos(a) * .26);
+        }
+        break;
+      }
+      case "dining_table": {
+        C(.92, .92, .025, M(0xf3ead9, .98), 0, .81, 0, 26);                 // tablecloth
+        for (let i = 0; i < 4; i++) {
+          const a = i * Math.PI / 2 + .4, x = Math.sin(a) * .58, z = Math.cos(a) * .58;
+          C(.15, .12, .025, cream, x, .84, z);                              // plate
+          C(.1, .1, .02, M([0xe8862e, 0x7cb342, 0xf2c230, 0xc96f4a][i], .8), x, .86, z);
+          C(.035, .03, .11, M(0xbfe3f2, .25), x + Math.cos(a) * .2, .88, z - Math.sin(a) * .2); // glass
+        }
+        C(.07, .05, .18, M(0x2e7d74, .6), .3, .92, -.3);                     // vase
+        S(.09, M(0xd95f76, .75), .3, 1.08, -.3); S(.07, M(0xf2b134, .75), .38, 1.02, -.24);
+        break;
+      }
+      case "rug_persian":
+        flatTop(g, 2.94, 2.04, texMat(rugTexture(), .98), 0, .052, 0);
+        for (const s of [-1, 1]) B(.16, .014, 1.95, cream, s * 1.56, .012, 0); // fringe
+        break;
+      case "rug_round": {
+        C(.82, .82, .042, M(0xe8dcc4, .98), 0, .028, 0, 30);
+        C(.55, .55, .046, M(0xc96f4a, .98), 0, .03, 0, 30);
+        C(.3, .3, .05, M(0x2e7d74, .98), 0, .032, 0, 26);
+        for (let i = 0; i < 12; i++) {
+          const a = i * Math.PI / 6;
+          C(.055, .055, .05, M(0xf3ead9, .98), Math.sin(a) * .9, .03, Math.cos(a) * .9, 10);
+        }
+        break;
+      }
+      case "bookshelf": {
+        B(1.34, 1.86, .03, M(0x6e452a, .9), 0, 1.02, -.17);                 // back panel
+        for (const x of [-.36, .36]) {                                      // cupboard doors below
+          B(.64, .3, .03, M(0x9a6a44, .8), x, .18, .19);
+          S(.032, metal, x > 0 ? .08 : -.08, .18, .22);
+        }
+        const lean = B(.12, .36, .24, M(0x2e5f8a, .85), .62, 1.02, .05); lean.rotation.z = -.22;
+        for (let i = 0; i < 3; i++) B(.3, .05, .22, M([0xb84a5e, 0x2e7d74, 0xf2b134][i], .85), -.48, 1.62 + i * .055, .05);
+        C(.09, .07, .14, M(0xb56545, .85), .45, 2.08, 0);                   // plant on top
+        S(.15, green, .45, 2.3, 0); S(.11, green, .58, 2.2, .06);
+        C(.07, .1, .24, M(0x7fb6c4, .5), -.45, 2.13, 0);                     // vase on top
+        break;
+      }
+      case "floor_lamp": case "bedside": {
+        const topY = key === "bedside" ? 1.12 : 1.6;
+        S(.09, glow(0xfff2c4, 0xffd97a, 1), 0, topY - .14, 0);              // warm bulb
+        C(.55, .55, .012, new T.MeshBasicMaterial({ color: 0xffd97a, transparent: true, opacity: .18 }), 0, .015, 0, 24);
+        if (key === "bedside") {
+          B(.26, .04, .19, M(0x2e7d74, .85), .12, .53, .1);                 // book
+          B(.16, .11, .04, dark, -.14, .56, .12);                           // alarm clock
+          plane(g, .12, .07, glow(0xbfe3f2, 0x7fb6c4, .6), -.14, .56, .145);
+          S(.032, metal, 0, .3, .25);                                       // drawer knob
+        }
+        break;
+      }
+      case "painting":
+        plane(g, .98, .68, texMat(paintingTexture(), .85), 0, 1.55, .062);
+        for (const [w, h, x, y] of [[1.06, .045, 0, 1.915], [1.06, .045, 0, 1.185], [.045, .73, -.53, 1.55], [.045, .73, .53, 1.55]])
+          B(w, h, .03, M(0xd9a441, .45), x, y, .05);                        // gilt inner frame
+        break;
+      case "plant": case "plant_big": case "vase": {
+        const s = key === "plant_big" ? 1.5 : 1;
+        C(.27 * s, .27 * s, .07 * s, M(0xa45238, .9), 0, .42 * s, 0);        // pot rim
+        C(.21 * s, .21 * s, .03, M(0x4a3423, .98), 0, .45 * s, 0);          // soil
+        C(.3 * s, .24 * s, .05, M(0xc97a56, .9), 0, .025, 0);               // saucer
+        if (key !== "vase") {
+          for (let i = 0; i < 7; i++) {                                     // soft leaves
+            const a = i * Math.PI * 2 / 7;
+            const leaf = S(.16 * s, M(i % 2 ? 0x4c9455 : 0x35704a, .95),
+              Math.sin(a) * .3 * s, (1.02 + (i % 3) * .14) * s, Math.cos(a) * .3 * s);
+            leaf.scale.set(1, .55, 1.6); leaf.rotation.y = a; leaf.rotation.x = -.5;
+          }
+          for (const [x, y, z] of [[.2, 1.32, .18], [-.24, 1.24, .1], [0, 1.44, -.14]])
+            S(.06 * s, M(0xd95f76, .75), x * s, y * s, z * s);              // blossoms
+        } else {
+          for (const dx of [-.12, 0, .12]) {
+            const stem = C(.012, .012, .34, green, dx * .6, .55, 0); stem.rotation.z = -dx * 1.6;
+            S(.055, green, dx, .52, .06).scale.set(1.4, .5, .8);
+          }
+        }
+        break;
+      }
+      case "clock": {
+        const face = C(.33, .33, .02, texMat(clockTexture(), .8), 0, 2.1, .035, 30);
+        face.rotation.x = Math.PI / 2;
+        S(.035, dark, 0, 2.1, .06);
+        const sec = B(.014, .26, .012, M(0xc23b4e, .6), .06, 2.02, .058); sec.rotation.z = .7;
+        break;
+      }
+      case "curtain": {
+        for (const s of [-1, 1]) {
+          for (let i = 0; i < 5; i++)                                       // pleats
+            B(.09, 2.2, .05 + (i % 2) * .07, M(i % 2 ? 0x6f8f6a : 0x87a982, .98),
+              s * .62 + (i - 2) * .115, 1.5, .03);
+          S(.07, M(0xd9a441, .45), s * 1.02, 2.65, 0);                      // rod finial
+          const tie = B(.5, .07, .16, M(0xd9a441, .8), s * .62, 1.05, .05); tie.rotation.z = s * .18;
+        }
+        const sheer = B(.66, 2.15, .02,
+          new T.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .38, roughness: .9 }), 0, 1.52, -.04);
+        sheer.castShadow = false;
+        break;
+      }
+      case "samovar": {
+        C(.34, .34, .025, metal, 0, .74, .05, 24);                          // tray
+        const spigot = C(.025, .025, .16, metal, 0, .92, .24); spigot.rotation.x = Math.PI / 2;
+        S(.04, dark, 0, .98, .3);
+        for (const s of [-1, 1]) {                                          // handles
+          const handle = new T.Mesh(new T.TorusGeometry(.09, .02, 8, 16, Math.PI), dark);
+          handle.position.set(s * .21, 1.08, 0); handle.rotation.z = s * Math.PI / 2; g.add(handle);
+        }
+        C(.09, .11, .13, M(0x2e5f8a, .5), 0, 1.56, 0);                      // teapot on top
+        S(.035, dark, 0, 1.66, 0);
+        for (const x of [-.3, .3]) {
+          C(.085, .085, .018, cream, x, .74, .2);                           // saucer
+          C(.045, .035, .1, M(0xb84a3a, .45), x, .8, .2);                   // tea
+        }
+        C(.11, .09, .07, cream, 0, .78, .24);                               // sugar bowl
+        S(.07, M(0xffffff, .9), 0, .83, .24).scale.y = .55;
+        break;
+      }
+      case "aquarium": {
+        C(.55, .55, .04, M(0xd9c9a8, .98), 0, .74, 0, 4).scale.set(1, 1, .36); // gravel
+        for (const [x, hgt] of [[-.45, .42], [-.32, .3], [.42, .46], [.3, .28]]) {
+          const weed = C(.015, .05, hgt, green, x, .74 + hgt / 2, -.08); weed.rotation.z = x * .3;
+          S(.07, green, x, .78 + hgt, -.08).scale.set(.7, 1.3, .7);
+        }
+        B(.22, .2, .16, M(0xc96f4a, .9), .05, .84, -.08);                   // little castle
+        B(.07, .16, .07, M(0xb84a3a, .9), -.02, 1.0, -.08);
+        B(.07, .16, .07, M(0xb84a3a, .9), .12, 1.0, -.08);
+        for (const [x, y, c] of [[-.3, 1, 0xf59e0b], [.15, 1.12, 0xe23b3b], [.38, .92, 0x3b82c4]]) {
+          const tail = new T.Mesh(new T.ConeGeometry(.055, .11, 10), M(c, .6));
+          tail.position.set(x - .1, y, 0); tail.rotation.z = Math.PI / 2; g.add(tail);
+          S(.022, dark, x + .05, y + .02, .055);
+        }
+        for (let i = 0; i < 5; i++)                                         // bubbles
+          S(.02 + (i % 3) * .008, new T.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .55, roughness: .2 }),
+            -.42 + (i % 2) * .05, .86 + i * .09, .08);
+        B(1.24, .07, .46, dark, 0, 1.38, 0);                                // light hood
+        B(1.05, .025, .3, glow(0xeaf7ff, 0xbfe3f2, .8), 0, 1.34, 0);
+        B(.62, .3, .03, M(0x6e452a, .85), 0, .36, .26);                     // stand cupboard
+        S(.03, metal, 0, .36, .29);
+        break;
+      }
+      case "fridge": {
+        // open lower door revealing shelves of food (Sims-style)
+        B(.8, 1.08, .05, M(0xdfe9ec, .6), -.02, .72, .345);
+        const foods = [[0xe23b3b, 0xf5c542, 0x7cb342], [0xf7f3e8, 0xe8862e, 0x3b82c4], [0x95d5b2, 0xd95f76, 0xf2b134]];
+        foods.forEach((row, r) => {
+          const y = .42 + r * .32;
+          B(.76, .025, .04, metal, -.02, y - .09, .37);
+          row.forEach((c, i) => {
+            const x = -.28 + i * .26;
+            if ((r + i) % 2) { C(.055, .055, .17, M(c, .5), x, y, .375); C(.04, .04, .035, dark, x, y + .1, .375); }
+            else B(.15, .2, .06, M(c, .7), x, y + .01, .37);
+          });
+        });
+        const door = new T.Group(); door.position.set(.46, 0, .38); door.rotation.y = .62; g.add(door);
+        const panel = box(door, .88, 1.16, .06, M(0xe8edf0, .4), -.44, .72, .03); panel.castShadow = false;
+        box(door, .74, .9, .03, M(0xf4f8f9, .6), -.44, .72, -.02).castShadow = false;
+        for (const y of [.48, .78, 1.05]) box(door, .7, .09, .07, M(0xd7e6ea, .6), -.44, y, -.05).castShadow = false;
+        for (const [x, y, c] of [[-.62, .82, 0xe8862e], [-.3, .52, 0x7cb342], [-.55, 1.08, 0xd95f76]]) {
+          const jar = cyl(door, .045, .045, .13, M(c, .5), x, y, -.06); jar.castShadow = false;
+        }
+        B(.2, .3, .03, M(0x33424f, .35), -.24, 1.62, .375);                 // water dispenser
+        B(.12, .05, .04, metal, -.24, 1.5, .39);
+        B(.24, .3, .015, cream, .18, 1.66, .375);                           // shopping list
+        for (let i = 0; i < 4; i++) B(.17, .018, .01, M(0x7d9b99, .8), .18, 1.76 - i * .065, .385);
+        C(.13, .1, .16, M(0xb56545, .9), -.24, 2.03, 0);                    // plant on top
+        S(.17, green, -.24, 2.24, 0);
+        break;
+      }
+      case "stove": {
+        for (const [x, z] of [[-.2, -.16], [.2, .16]])                      // blue flames
+          for (let i = 0; i < 6; i++) {
+            const a = i * Math.PI / 3;
+            const flame = new T.Mesh(new T.ConeGeometry(.028, .09, 8), glow(0x7fc4ff, 0x2e7dd6, 1));
+            flame.position.set(x + Math.sin(a) * .07, .99, z + Math.cos(a) * .07); g.add(flame);
+          }
+        C(.17, .17, .035, metal, -.2, 1.15, -.16);                          // pot lid
+        S(.04, dark, -.2, 1.2, -.16);
+        for (const s of [-1, 1]) { const hd = C(.018, .018, .12, dark, -.2 + s * .19, 1.06, -.16); hd.rotation.z = Math.PI / 2; }
+        for (const [x, y] of [[-.26, 1.32], [-.14, 1.42]])                  // steam
+          S(.055, new T.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .5, roughness: 1 }), x, y, -.16);
+        const kettle = S(.13, metal, .2, 1.06, .16); kettle.scale.y = .9;   // kettle
+        const spout = C(.02, .035, .16, metal, .33, 1.1, .16); spout.rotation.z = -.8;
+        const kHandle = new T.Mesh(new T.TorusGeometry(.09, .018, 8, 16, Math.PI), dark);
+        kHandle.position.set(.2, 1.16, .16); g.add(kHandle);
+        const rail = C(.02, .02, .7, metal, 0, .68, .4); rail.rotation.z = Math.PI / 2; // oven handle
+        B(.2, .34, .025, M(0xe8d9b0, .98), -.22, .5, .41);                  // towel
+        B(.2, .06, .028, M(0xc23b4e, .98), -.22, .38, .41);
+        for (let i = 0; i < 4; i++) S(.014, M(0xc23b4e, .6), -.3 + i * .2, .86, .37);
+        break;
+      }
+      case "sink_cabinet": case "kitchen_cabinet": {
+        for (const x of [-.43, .43]) {                                      // door frames
+          B(.72, .62, .025, M(0x6f8f6a, .75), x, .46, .315);
+          B(.58, .48, .02, M(0x87a982, .8), x, .46, .325);
+        }
+        B(1.6, .12, .03, M(0x5f7f5c, .8), 0, .08, .315);                    // plinth
+        if (key === "sink_cabinet") {
+          for (let i = 0; i < 3; i++) {                                     // dish rack plates
+            const plate = C(.11, .11, .018, cream, .52 + i * .09, 1.04, -.05);
+            plate.rotation.z = Math.PI / 2 - .25;
+          }
+          B(.13, .05, .09, M(0xf2c230, .98), -.52, .97, .14);                // sponge
+          C(.04, .045, .16, M(0x2e7d74, .6), -.66, 1.02, -.12);              // soap
+          B(.18, .3, .025, M(0xf3ead9, .98), .55, .62, .34);                // towel
+          B(.18, .05, .028, M(0x2e7d74, .98), .55, .52, .34);
+          S(.09, M(0xe23b3b, .6), -.3, .99, .1);                             // tomato by the sink
+        } else {
+          for (const [x, c] of [[-.5, 0xe8862e], [0, 0x7cb342], [.5, 0xc96f4a]]) {
+            C(.075, .075, .05, M(0x8a5a3b, .8), x, 1.18, 0);                 // jar lids
+            S(.05, M(c, .7), x, 1.02, .09);
+          }
+          const board = B(.34, .46, .03, M(0xd9b98a, .85), -.68, 1.16, -.18);
+          board.rotation.x = -.18;                                          // chopping board
+          C(.17, .12, .09, M(0x2e5f8a, .6), .68, .99, .1);                  // fruit bowl
+          S(.07, M(0xe8862e, .65), .62, 1.06, .08); S(.07, M(0xe23b3b, .65), .74, 1.06, .14);
+        }
+        break;
+      }
+      case "washing_machine": {
+        const rim = new T.Mesh(new T.TorusGeometry(.28, .035, 10, 28), metal);
+        rim.position.set(0, .48, .39); g.add(rim);
+        const glass = C(.24, .24, .02, new T.MeshPhysicalMaterial({ color: 0x9fd4e8, transparent: true, opacity: .45, roughness: .15 }), 0, .48, .385);
+        glass.rotation.x = Math.PI / 2;
+        for (const [x, y, c] of [[-.1, .4, 0xd95f76], [.08, .44, 0x2e7d74], [0, .58, 0xf2b134], [.12, .34, 0x5b7d99]])
+          S(.1, M(c, .98), x, y, .36).scale.z = .45;                        // clothes inside
+        B(.3, .09, .025, M(0xd7dde3, .6), -.2, .86, .36);                   // detergent drawer
+        const dial = C(.055, .055, .05, dark, .22, .86, .36); dial.rotation.x = Math.PI / 2;
+        plane(g, .16, .06, glow(0x22303c, 0x39d353, .7), .02, .86, .365);  // display
+        for (let i = 0; i < 3; i++) S(.016, dark, .12 + i * .07, .78, .36);
+        C(.24, .19, .34, M(0x9db8a4, .9), .62, .18, .18);                   // laundry basket
+        S(.16, M(0xf3ead9, .98), .62, .38, .18).scale.y = .6;
+        S(.12, M(0x87b5c9, .98), .55, .42, .12).scale.y = .6;
+        break;
+      }
+      case "microwave": {
+        B(.46, .3, .02, dark, -.06, .72, .215);
+        plane(g, .38, .23, glow(0x3a2c1c, 0xff9c3b, .55), -.06, .72, .228); // warm window
+        C(.11, .11, .02, cream, -.06, .66, .23).rotation.x = Math.PI / 2;   // plate inside
+        for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++)
+          S(.014, cream, .2 + c * .055, .8 - r * .07, .225);                // keypad
+        plane(g, .13, .045, glow(0x22303c, 0x39d353, .7), .23, .86, .225);
+        const handle = C(.018, .018, .3, metal, .16, .72, .25);
+        B(.6, .34, .03, M(0x6e452a, .85), 0, .26, .285);                    // stand cupboard
+        S(.03, metal, 0, .26, .31);
+        C(.12, .09, .07, M(0xc23b4e, .7), .24, .55, .12);                   // popcorn bowl
+        for (let i = 0; i < 5; i++) S(.04, M(0xfff6dd, .95), .18 + (i % 3) * .07, .6, .08 + Math.floor(i / 3) * .08);
+        break;
+      }
+      case "double_bed": case "bed_single": {
+        const w = key === "double_bed" ? 1.9 : 1.15;
+        flatTop(g, w - .14, 1.32, texMat(blanketTexture(), .98), 0, .765, .36);
+        B(w - .14, .07, .34, M(0xc96f4a, .98), 0, .74, .92);                // folded throw
+        for (const x of [-w / 2 + .18, w / 2 - .18])                        // headboard panels
+          cushion(.3, .72, .12, M(0x9a6a44, .9), x, .82, -1.0);
+        const px = key === "double_bed" ? [-.45, .45] : [0];
+        for (const x of px) {
+          const pillow = cushion(.64, .24, .44, M(0xffffff, .98), x, .76, -.78);
+          pillow.rotation.x = -.16;
+          cushion(.4, .3, .14, M(0xd95f76, .98), x, .8, -.52).rotation.x = -.2;
+        }
+        for (const s of [-1, 1]) {                                          // slippers
+          const slip = S(.11, M(0x2e7d74, .95), s * .16 + w / 2 + .18, .05, .55);
+          slip.scale.set(.75, .4, 1.5);
+        }
+        B(.3, .045, .22, M(0xb84a5e, .85), .2, .79, .15);                   // book on the bed
+        break;
+      }
+      case "wardrobe": {
+        for (const x of [-.38, .38]) {
+          B(.66, 1.7, .025, M(0x9a6a44, .8), x, 1.22, .315);
+          B(.52, 1.54, .02, M(0xa9743f, .85), x, 1.22, .325);
+        }
+        plane(g, .44, 1.3, M(0xcfe9f2, .14), .38, 1.28, .34);               // mirror door
+        B(1.34, .34, .03, M(0x6e452a, .85), 0, .2, .315);                   // drawer
+        for (const x of [-.3, .3]) S(.032, metal, x, .2, .34);
+        B(.5, .3, .44, M(0x2e7d74, .9), -.4, 2.32, 0);                      // storage boxes on top
+        B(.42, .24, .4, M(0xd95f76, .9), .35, 2.29, 0);
+        break;
+      }
+      case "mirror": {
+        for (const [w, h, x, y] of [[.66, .05, 0, 1.82], [.66, .05, 0, .08], [.05, 1.78, -.335, .95], [.05, 1.78, .335, .95]])
+          B(w, h, .035, M(0xd9a441, .45), x, y, .05);
+        const streak = B(.1, 1.3, .012, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .4 }), -.12, 1.05, .065);
+        streak.rotation.z = .32;
+        for (const s of [-1, 1]) B(.3, .05, .3, wood, s * .3, .025, .08);   // feet
+        break;
+      }
+      case "bathtub": {
+        B(1.86, .07, .9, M(0xffffff, .55), 0, .63, 0);                      // rim
+        for (const [x, z] of [[-.72, -.3], [.72, -.3], [-.72, .3], [.72, .3]])
+          S(.07, M(0xb08a3e, .45), x, .05, z);                              // claw feet
+        const tap = C(.025, .025, .3, metal, -.68, 1.02, 0); tap.rotation.z = Math.PI / 2 - .5;
+        for (const s of [-1, 1]) S(.04, M(s < 0 ? 0x3b82c4 : 0xc23b4e, .5), -.82, .92, s * .14);
+        for (let i = 0; i < 9; i++)                                         // bubbles
+          S(.06 + (i % 3) * .025, M(0xffffff, .95), -.55 + (i % 5) * .26, .64, -.18 + Math.floor(i / 5) * .34);
+        S(.09, M(0xf7c948, .7), .42, .68, .12);                             // rubber duck
+        S(.06, M(0xf7c948, .7), .5, .76, .12);
+        const beak = new T.Mesh(new T.ConeGeometry(.035, .07, 10), M(0xe8862e, .7));
+        beak.position.set(.57, .75, .12); beak.rotation.z = -Math.PI / 2; g.add(beak);
+        B(.34, .5, .04, M(0x87b5c9, .98), .72, .42, .45);                   // towel over the edge
+        for (const [x, c] of [[-.5, 0xd95f76], [-.32, 0x2e7d74]])
+          C(.04, .045, .16, M(c, .55), x, .74, -.36);                       // bottles
+        break;
+      }
+      case "shower": {
+        plane(g, .92, 1.95, texMat(tileWallTexture("bath"), .7), 0, 1.02, -.45);
+        const head = C(.13, .17, .05, metal, -.35, 1.94, -.18);
+        for (let i = 0; i < 7; i++) {                                       // water droplets
+          const drop = C(.008, .014, .5, new T.MeshStandardMaterial({ color: 0x9fd4e8, transparent: true, opacity: .55, roughness: .2 }),
+            -.46 + (i % 3) * .11, 1.62, -.26 + Math.floor(i / 3) * .11);
+        }
+        const dial = C(.06, .06, .05, metal, -.35, 1.1, -.4); dial.rotation.x = Math.PI / 2;
+        S(.025, M(0xc23b4e, .6), -.35, 1.2, -.4);
+        B(.34, .04, .14, metal, .28, 1.32, -.38);                           // shelf
+        for (const [x, c] of [[.18, 0xd95f76], [.3, 0xf2b134], [.42, 0x2e7d74]])
+          C(.04, .045, .17, M(c, .55), x, 1.43, -.38);
+        C(.09, .09, .015, metal, 0, .09, 0);                                // drain
+        B(.3, .52, .035, M(0xf2b134, .98), .56, 1.25, .2);                  // towel outside
+        break;
+      }
+      case "toilet": {
+        const seat = new T.Mesh(new T.TorusGeometry(.21, .045, 10, 24), M(0xffffff, .6));
+        seat.position.set(0, .52, .08); seat.rotation.x = Math.PI / 2; seat.scale.y = 1.15; g.add(seat);
+        const lid = C(.24, .24, .035, cream, 0, .78, -.16); lid.rotation.x = -.5;
+        C(.05, .05, .03, metal, 0, 1.02, -.24);                             // flush button
+        const roll = C(.07, .07, .11, M(0xffffff, .95), .38, .78, -.18); roll.rotation.z = Math.PI / 2;
+        B(.16, .2, .02, M(0xffffff, .95), .38, .62, -.12);
+        C(.13, .11, .3, M(0x9db8a4, .85), -.42, .16, .1);                   // bin
+        break;
+      }
+      case "washbasin": {
+        for (const x of [-.22, .22]) B(.36, .52, .025, M(0x6f8f6a, .8), x, .4, .26);
+        for (const x of [-.06, .06]) S(.028, metal, x, .62, .28);
+        const faucet = C(.025, .025, .26, metal, 0, 1.02, -.14);
+        const spout = C(.02, .02, .24, metal, 0, 1.14, -.03); spout.rotation.x = Math.PI / 2;
+        B(.68, .88, .04, wood, 0, 1.65, -.27);                              // mirror frame
+        B(.56, .06, .05, glow(0xffe6ae, 0xffc46b, .8), 0, 2.14, -.24);      // light bar
+        C(.05, .045, .12, M(0x2e7d74, .6), .3, .96, -.1);                   // toothbrush cup
+        for (const [dx, c] of [[-.02, 0xc23b4e], [.025, 0x2e5f8a]]) {
+          const brush = C(.01, .01, .18, M(c, .6), .3 + dx, 1.08, -.1); brush.rotation.z = dx * 5;
+        }
+        B(.16, .03, .1, cream, -.3, .92, .08);                              // soap dish
+        B(.11, .035, .07, M(0xf2b8c6, .7), -.3, .95, .08);
+        const ring = new T.Mesh(new T.TorusGeometry(.09, .016, 8, 20), metal);
+        ring.position.set(.52, 1.25, -.2); g.add(ring);
+        B(.16, .4, .03, M(0x87b5c9, .98), .52, 1.0, -.18);                  // hand towel
+        break;
+      }
+      case "television": {
+        plane(g, 1.42, .78, new T.MeshStandardMaterial({ map: screenTexture("tv"), emissive: 0xffffff, emissiveMap: screenTexture("tv"), emissiveIntensity: .6, roughness: .35 }), 0, 1.05, .005);
+        B(.9, .07, .09, dark, 0, .52, .1);                                  // soundbar
+        S(.016, glow(0xff6a6a, 0xc23b4e, 1), .68, .66, -.01);
+        B(.16, .025, .05, dark, .5, .48, .16);                              // remote
+        B(.26, .16, .2, M(0x2e7d74, .85), -.58, .54, 0);                    // decor box
+        C(.07, .055, .13, M(0xb56545, .9), .62, .53, -.02);
+        S(.11, green, .62, .68, -.02);
+        break;
+      }
+      case "computer": {
+        plane(g, .66, .4, new T.MeshStandardMaterial({ map: screenTexture("code"), emissive: 0xffffff, emissiveMap: screenTexture("code"), emissiveIntensity: .55, roughness: .4 }), 0, .82, -.075);
+        for (let r = 0; r < 3; r++) B(.52, .012, .035, M(0x4a5560, .7), 0, .535, .03 + r * .055);
+        const mouse = S(.045, dark, .42, .52, .08); mouse.scale.set(.8, .55, 1.25);
+        B(.09, .09, .012, M(0xf2e38a, .9), -.28, .95, -.07);                // sticky note
+        const band = new T.Mesh(new T.TorusGeometry(.13, .022, 8, 20, Math.PI), dark);
+        band.position.set(-.58, .62, .05); g.add(band);                     // headphones
+        for (const s of [-1, 1]) C(.055, .055, .05, M(0xc23b4e, .7), -.58 + s * .13, .62, .05).rotation.z = Math.PI / 2;
+        B(.03, .16, .34, glow(0x7fe3ea, 0x2e9db8, .8), .66, .68, 0);        // PC light strip
+        break;
+      }
+      case "console": {
+        plane(g, .9, .52, new T.MeshStandardMaterial({ map: screenTexture("tv"), emissive: 0xffffff, emissiveMap: screenTexture("tv"), emissiveIntensity: .55, roughness: .35 }), -.2, .95, -.16);
+        B(.98, .6, .05, dark, -.2, .95, -.19);
+        B(.09, .24, .06, dark, -.2, .56, -.19);                             // monitor neck
+        B(.4, .035, .24, dark, -.2, .46, -.16);
+        B(.44, .025, .06, glow(0x7fe3ea, 0x2e9db8, .9), -.3, .61, .1);      // LED strip
+        for (const [x, z, c] of [[.35, .05, 0xe23b3b], [.35, -.22, 0x2e5f8a]]) {
+          cushion(.3, .1, .2, M(c, .65), x, .52, z);                        // controllers
+          S(.028, dark, x - .07, .57, z); S(.02, cream, x + .08, .57, z - .04); S(.02, cream, x + .08, .57, z + .04);
+        }
+        for (let i = 0; i < 3; i++) B(.16, .22, .025, M([0xf2b134, 0x2e7d74, 0xd95f76][i], .8), -.62 + i * .05, .58, .12);
+        break;
+      }
+      case "ac": {
+        for (let i = 0; i < 4; i++) B(.98, .025, .02, M(0xc9d4d8, .7), 0, 2.4 - i * .055, .125);
+        plane(g, .2, .09, glow(0x22303c, 0x7fe3ea, .8), .34, 2.52, .125);
+        for (const x of [-.3, 0, .3]) {                                     // cool air ribbons
+          const air = B(.09, .5, .012, new T.MeshBasicMaterial({ color: 0xbfe9f7, transparent: true, opacity: .35 }), x, 2.0, .16);
+          air.rotation.x = .18;
+        }
+        break;
+      }
+      case "heater": {
+        for (const dx of [-.12, .1]) {                                      // logs
+          const log = C(.05, .05, .34, M(0x5b4632, .95), dx, .34, .22);
+          log.rotation.z = Math.PI / 2; log.rotation.y = dx;
+        }
+        const flame = new T.Mesh(new T.ConeGeometry(.09, .26, 12), glow(0xffb84d, 0xff7a1a, 1));
+        flame.position.set(0, .5, .24); g.add(flame);
+        const kettle = S(.12, metal, 0, .98, 0); kettle.scale.y = .9;
+        const spout = C(.018, .032, .15, metal, .13, 1.02, 0); spout.rotation.z = -.8;
+        C(.2, .16, .26, M(0xa9743f, .9), .55, .14, .15);                    // wood basket
+        for (const [x, z] of [[.48, .1], [.62, .2]]) {
+          const log = C(.045, .045, .4, M(0x6b4a2f, .95), x, .36, z); log.rotation.z = .3;
+        }
+        break;
+      }
+      case "piano": {
+        flatTop(g, 1.3, .2, texMat(pianoKeysTexture(), .55), 0, .855, .3);
+        B(1.34, .04, .24, M(0x1c2126, .5), 0, .83, .3);
+        for (const s of [-1, 1]) {                                          // sheet music
+          const page = plane(g, .24, .32, cream, s * .13, 1.22, -.13);
+          page.rotation.x = -.28; page.rotation.y = s * .12;
+          for (let i = 0; i < 4; i++) B(.18, .012, .006, dark, s * .13, 1.16 + i * .055, -.1 + i * .016);
+        }
+        for (const x of [-.12, 0, .12]) B(.05, .025, .14, M(0xd9a441, .4), x, .06, .22); // pedals
+        cushion(.9, .12, .38, M(0x7d3b4d, .95), 0, .56, .72);               // bench cushion
+        const metro = new T.Mesh(new T.ConeGeometry(.09, .24, 4), wood);
+        metro.position.set(-.55, 1.02, -.18); metro.rotation.y = Math.PI / 4; g.add(metro);
+        C(.06, .045, .14, M(0x2e5f8a, .55), .55, .97, -.18);                // vase
+        S(.08, M(0xd95f76, .75), .55, 1.12, -.18); S(.06, M(0xf2b134, .75), .62, 1.06, -.12);
+        B(1.5, .05, .05, M(0xd9a441, .45), 0, .9, -.14);                    // brass strip
+        break;
+      }
+      case "bench": {
+        for (let i = 0; i < 3; i++) B(1.9, .035, .13, M(0x9a6a44, .85), 0, .53, -.16 + i * .16);
+        cushion(.7, .16, .42, M(0x2e7d74, .98), -.45, .58, 0);
+        B(.3, .05, .22, M(0xb84a5e, .85), .45, .56, 0);
+        C(.05, .04, .1, M(0xf2b134, .7), .72, .58, .05);
+        C(.2, .16, .3, M(0xb56545, .9), 1.25, .16, .1);
+        S(.24, green, 1.25, .48, .1);
+        for (const [x, z] of [[1.14, .2], [1.36, .02]]) S(.055, M(0xd95f76, .75), x, .62, z);
+        break;
+      }
+      case "fountain": {
+        for (let i = 0; i < 12; i++) {                                      // tiled rim
+          const a = i * Math.PI / 6;
+          const tile = B(.34, .1, .06, M(i % 2 ? 0x2e7d9e : 0x7fb6c4, .7), Math.sin(a) * 1.08, .42, Math.cos(a) * 1.08);
+          tile.rotation.y = a;
+        }
+        for (let i = 0; i < 6; i++) {                                       // water jets
+          const a = i * Math.PI / 3;
+          const jet = C(.014, .02, .62, new T.MeshStandardMaterial({ color: 0x9fd4e8, transparent: true, opacity: .65, roughness: .2 }),
+            Math.sin(a) * .3, 1.18, Math.cos(a) * .3);
+          jet.rotation.set(Math.cos(a) * .55, 0, -Math.sin(a) * .55);
+          S(.035, M(0xd6f0fa, .3), Math.sin(a) * .48, .92, Math.cos(a) * .48);
+        }
+        S(.09, glow(0xd6f0fa, 0x7fc4d8, .5), 0, 1.42, 0);
+        for (const [x, z] of [[-.55, .3], [.5, -.42], [.62, .35]]) {        // lily pads
+          C(.14, .14, .02, green, x, .53, z, 14);
+        }
+        S(.06, M(0xf2a7c3, .75), -.55, .58, .3);
+        break;
+      }
+      case "bicycle": {
+        for (const x of [-.55, .55]) for (let i = 0; i < 3; i++) {
+          const spoke = C(.01, .01, .62, M(0xb9c2cb, .5), x, .36, 0, 6);
+          spoke.rotation.z = i * Math.PI / 3;
+        }
+        const tube = (x, y, len, rot) => { const t = C(.026, .026, len, M(0xc23b4e, .55), x, y, 0); t.rotation.z = rot; };
+        tube(-.28, .62, .62, 1.1); tube(.28, .6, .66, -1.05); tube(-.42, .66, .55, .5);
+        const grips = C(.024, .024, .48, dark, .55, 1.08, 0); grips.rotation.x = Math.PI / 2;
+        C(.11, .11, .03, metal, -.05, .38, .03).rotation.x = Math.PI / 2;   // chain ring
+        B(.42, .3, .34, M(0xa9743f, .9), .74, .8, 0);                       // basket
+        S(.1, M(0xd95f76, .75), .74, 1.0, .08); S(.09, M(0xf2b134, .75), .68, .98, -.1);
+        const bread = S(.09, M(0xe3b778, .85), .8, 1.02, -.02); bread.scale.set(1.7, .7, .8);
+        const guard = new T.Mesh(new T.TorusGeometry(.37, .025, 8, 18, Math.PI * .8), M(0xc23b4e, .55));
+        guard.position.set(-.55, .36, 0); guard.rotation.z = .3; g.add(guard);
+        break;
+      }
+      case "swing": {
+        for (const s of [-1, 1]) for (const dz of [-.42, .42]) {
+          const leg = C(.04, .04, 2.2, M(0x2e7d74, .6), s * 1.02, 1.02, dz * .55);
+          leg.rotation.x = dz > 0 ? .38 : -.38; leg.rotation.z = s * .14;
+        }
+        cushion(.88, .14, .42, M(0xd95f76, .98), 0, .82, 0);
+        cushion(.5, .4, .14, M(0xe8d9b0, .98), 0, 1.0, -.16).rotation.x = -.15;
+        for (let i = 0; i < 7; i++) {                                       // flowers on the frame
+          const x = -1.05 + i * .35;
+          S(.07, green, x, 2.12, .06);
+          if (i % 2) S(.045, M(0xd95f76, .75), x, 2.2, .1);
+        }
+        break;
+      }
+      default: break;
+    }
+  }
+
+  /* Soft rounded Sims-like character: capsule limbs, big friendly head.
+     Options mirror the character creator (Studio 4.4) so the player in
+     the house looks like the character they built. */
+  function capsule(g, r, len, m, x = 0, y = 0, z = 0) {
+    const geo = T.CapsuleGeometry
+      ? new T.CapsuleGeometry(r, len, 6, 14)
+      : new T.CylinderGeometry(r, r, len + r * 2, 14);
+    const o = new T.Mesh(geo, m);
+    o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o;
+  }
+  function character(opts = {}) {
+    const {
+      skin = 0xd9966b, hair = 0x39231e, top = 0x0e7c86, pants = 0x33415c,
+      scarf = null, scale = 1, hairStyle = 0, hat = null, hatColor = 0xc23b4e,
+      lens = null, extra = null, topKind = "tee", legStyle = 0,
+      feetColor = 0xf2f2f2, iris = 0x74432c, freckles = 0,
+    } = opts;
     const g = new T.Group();
-    const skinM = M(skin, .65), hairM = M(hair, .85), topM = M(top, .9), pantsM = M(pants, .9);
-    const legL = box(g, .17, .62, .2, pantsM, -.13, .34, 0), legR = box(g, .17, .62, .2, pantsM, .13, .34, 0);
-    legL.geometry.translate(0, -.26, 0); legL.position.y = .62;
-    legR.geometry.translate(0, -.26, 0); legR.position.y = .62;
-    box(g, .2, .1, .3, M(0xf2f2f2, .7), -.13, .05, .05); box(g, .2, .1, .3, M(0xf2f2f2, .7), .13, .05, .05);
-    box(g, .52, .68, .3, topM, 0, .98, 0);
-    const armL = box(g, .14, .58, .17, topM, -.34, 1.24, 0), armR = box(g, .14, .58, .17, topM, .34, 1.24, 0);
-    armL.geometry.translate(0, -.24, 0); armR.geometry.translate(0, -.24, 0);
-    sph(g, .085, skinM, -.34, .68, 0); sph(g, .085, skinM, .34, .68, 0);
-    const head = sph(g, .27, skinM, 0, 1.62, 0);
-    head.scale.set(.92, 1.05, .95);
-    for (const x of [-.1, .1]) sph(g, .032, M(0x1c1c1c, .4), x, 1.66, .245);
-    box(g, .1, .025, .02, M(0x9c5a4a, .7), 0, 1.5, .255);
+    const skinM = M(skin, .62), hairM = M(hair, .82), topM = M(top, .92), pantsM = M(pants, .92);
+    const noShadow = (o) => { o.castShadow = false; return o; };
+    // legs (pivot at the hip so the walk swing looks natural)
+    const mkLeg = (side) => {
+      const pivot = new T.Group(); pivot.position.set(side * .14, .84, 0); g.add(pivot);
+      const shorts = [7, 15].includes(legStyle);
+      capsule(pivot, .105, shorts ? .16 : .4, pantsM, 0, shorts ? -.2 : -.34, 0);
+      if (shorts) capsule(pivot, .082, .3, skinM, 0, -.56, 0);
+      const shoe = sph(pivot, .115, M(feetColor, .7), 0, -.78, .05);
+      shoe.scale.set(.82, .52, 1.45);
+      const sole = sph(pivot, .115, M(0xffffff, .8), 0, -.825, .05);
+      sole.scale.set(.86, .3, 1.5); noShadow(sole);
+      return pivot;
+    };
+    const legL = mkLeg(-1), legR = mkLeg(1);
+    if (legStyle === 9) { // دامن‌شلواری: soft skirt cone over the legs
+      const skirt = new T.Mesh(new T.CylinderGeometry(.24, .44, .5, 20, 1, true), pantsM);
+      skirt.position.y = .68; skirt.castShadow = true; g.add(skirt);
+    }
+    // torso: rounded capsule with a soft belly
+    const torso = capsule(g, .275, .36, topM, 0, 1.16, 0);
+    torso.scale.set(1.06, 1, .8);
+    const belly = sph(g, .24, topM, 0, 1.02, .05); belly.scale.set(1.02, .9, .82);
+    const collar = new T.Mesh(new T.TorusGeometry(.13, .035, 10, 22), topM);
+    collar.position.set(0, 1.47, .01); collar.rotation.x = Math.PI / 2 - .25; g.add(collar);
+    if (topKind === "tee") {
+      const stripe = cyl(g, .285, .29, .09, M(0xf3ead9, .92), 0, 1.08, 0, 22);
+      stripe.scale.z = .8; noShadow(stripe);
+    } else if (topKind === "sweat") {
+      const hood = sph(g, .19, topM, 0, 1.44, -.2); hood.scale.set(1.1, .85, .7);
+      const pocket = sph(g, .15, topM, 0, .98, .19); pocket.scale.set(1.25, .75, .45); noShadow(pocket);
+    } else if (topKind === "coat") {
+      const skirt = new T.Mesh(new T.CylinderGeometry(.3, .4, .42, 20, 1, true), topM);
+      skirt.position.y = .82; skirt.scale.z = .82; skirt.castShadow = true; g.add(skirt);
+      const belt = cyl(g, .3, .3, .07, M(0x5b4632, .8), 0, 1.02, 0, 22); belt.scale.z = .82; noShadow(belt);
+      for (const y of [1.32, 1.18]) noShadow(sph(g, .028, M(0xd9a441, .45), 0, y, .235));
+    }
+    // arms (pivot at the shoulder)
+    const mkArm = (side) => {
+      const pivot = new T.Group(); pivot.position.set(side * .335, 1.4, 0); g.add(pivot);
+      const sleeve = sph(pivot, .115, topM, side * .02, -.06, 0); sleeve.scale.set(.95, 1.15, .95);
+      capsule(pivot, .082, .3, topKind === "tee" ? skinM : topM, side * .03, -.3, 0);
+      sph(pivot, .082, skinM, side * .035, -.56, .01);
+      pivot.rotation.z = side * .1;
+      return pivot;
+    };
+    const armL = mkArm(-1), armR = mkArm(1);
+    // neck + head
+    cyl(g, .085, .1, .16, skinM, 0, 1.52, 0);
+    const head = sph(g, .3, skinM, 0, 1.82, 0);
+    head.scale.set(.94, 1.03, .96);
+    for (const s of [-1, 1]) {
+      const ear = sph(g, .065, skinM, s * .28, 1.8, 0); ear.scale.set(.55, 1, .8); noShadow(ear);
+      const cheek = sph(g, .07, new T.MeshStandardMaterial({ color: 0xf2a08c, transparent: true, opacity: .55, roughness: .9 }), s * .16, 1.72, .235);
+      cheek.scale.set(1, .65, .4); noShadow(cheek);
+      const white = sph(g, .052, M(0xffffff, .35), s * .105, 1.87, .255); white.scale.set(.9, 1.15, .55); noShadow(white);
+      const irisMesh = sph(g, .03, M(iris, .3), s * .105, 1.87, .29); irisMesh.scale.z = .5; noShadow(irisMesh);
+      noShadow(sph(g, .016, M(0x1c1c1c, .3), s * .105, 1.87, .305));
+      noShadow(sph(g, .009, M(0xffffff, .2), s * .095, 1.895, .312));
+      const brow = box(g, .09, .018, .02, hairM, s * .105, 1.965, .27);
+      brow.rotation.z = -s * .12; noShadow(brow);
+    }
+    const nose = sph(g, .035, skinM, 0, 1.79, .29); nose.scale.set(.85, 1.1, .8); noShadow(nose);
+    const mouth = new T.Mesh(new T.TorusGeometry(.055, .013, 8, 18, Math.PI), M(0x9c5a4a, .7));
+    mouth.position.set(0, 1.71, .27); mouth.rotation.z = Math.PI; mouth.rotation.x = -.15; g.add(mouth);
+    if (freckles > 0) {
+      const n = freckles > 1 ? 9 : 5;
+      for (let i = 0; i < n; i++)
+        noShadow(sph(g, .009, M(0xa66a4a, .9), -.12 + (i % 5) * .06, 1.76 - Math.floor(i / 5) * .035, .278 - Math.abs(i % 5 - 2) * .012));
+    }
+    // hair / scarf / hat
     if (scarf) {
       const scarfM = M(scarf, .95);
-      const cap = sph(g, .3, scarfM, 0, 1.68, -.03); cap.scale.set(.98, 1.02, .98);
-      box(g, .56, .5, .12, scarfM, 0, 1.28, -.17);
-      box(g, .5, .34, .08, scarfM, 0, 1.34, .16);
-      // face opening: re-show face slightly forward
-      head.position.z = .045;
+      const cap = sph(g, .325, scarfM, 0, 1.87, -.035); cap.scale.set(.98, 1.04, .98);
+      head.position.z = .05;
+      const drape = capsule(g, .21, .34, scarfM, 0, 1.32, -.2); drape.scale.set(1.25, 1, .55);
+      const front = capsule(g, .17, .2, scarfM, 0, 1.36, .17); front.scale.set(1.3, 1, .5);
     } else {
-      const cap = sph(g, .285, hairM, 0, 1.7, -.035); cap.scale.set(.96, .92, .96);
-      box(g, .5, .16, .3, hairM, 0, 1.82, .02);
+      const cap = sph(g, .315, hairM, 0, 1.9, -.045); cap.scale.set(.97, .95, .97);
+      const fringe = sph(g, .27, hairM, 0, 1.99, .1); fringe.scale.set(1, .55, .8);
+      const hs = hairStyle ?? 0;
+      if ([7, 11, 12].includes(hs)) {           // long hair
+        const back = capsule(g, .24, .55, hairM, 0, 1.42, -.22); back.scale.set(1.15, 1, .6);
+        for (const s of [-1, 1]) { const side = capsule(g, .09, .42, hairM, s * .27, 1.5, -.02); side.scale.z = .8; }
+      } else if (hs === 4) {                    // ponytail
+        const tail = capsule(g, .1, .42, hairM, 0, 1.62, -.34); tail.rotation.x = .35;
+        noShadow(sph(g, .055, M(0xd95f76, .8), 0, 1.95, -.27));
+      } else if ([5, 15].includes(hs)) {        // buns
+        for (const s of [-1, 1]) sph(g, .13, hairM, s * (hs === 15 ? .1 : .24), 2.12, -.02);
+      } else if ([3, 16].includes(hs)) {        // curly cloud
+        for (let i = 0; i < 9; i++) {
+          const a = i * Math.PI * 2 / 9;
+          sph(g, .13, hairM, Math.sin(a) * .22, 2.02 + (i % 3) * .07, Math.cos(a) * .2 - .03);
+        }
+        sph(g, .16, hairM, 0, 2.16, -.03);
+      } else if ([9, 13].includes(hs)) {        // spiky crest
+        for (let i = 0; i < 5; i++) {
+          const spike = new T.Mesh(new T.ConeGeometry(.07, .26, 10), hairM);
+          spike.position.set(0, 2.16, -.18 + i * .1); spike.rotation.x = -.25 + i * .1;
+          spike.castShadow = true; g.add(spike);
+        }
+      } else if ([8, 18].includes(hs)) {        // braid
+        for (let i = 0; i < 6; i++)
+          sph(g, .085 - i * .006, hairM, (i % 2 ? .045 : -.045), 1.86 - i * .13, -.3);
+      } else if (hs === 10) {                   // bob
+        for (const s of [-1, 1]) { const side = capsule(g, .11, .3, hairM, s * .28, 1.66, -.02); side.scale.z = .9; }
+        const back = capsule(g, .22, .26, hairM, 0, 1.66, -.2); back.scale.set(1.15, 1, .6);
+      } else if (hs === 2) {                    // straight fringe
+        const flat = sph(g, .28, hairM, 0, 1.96, .13); flat.scale.set(1, .5, .7);
+      } else if (hs === 14) {                   // centre part
+        for (const s of [-1, 1]) { const side = sph(g, .24, hairM, s * .13, 1.97, .02); side.scale.set(.85, .8, 1); }
+      }
+    }
+    if (hat !== null && hat !== undefined) {
+      const hatM = M(hatColor, .9);
+      if (hat === 14) {                          // crown
+        cyl(g, .2, .22, .16, M(0xf2c230, .4), 0, 2.14, -.02, 18);
+        for (let i = 0; i < 6; i++) {
+          const a = i * Math.PI / 3;
+          const point = new T.Mesh(new T.ConeGeometry(.05, .14, 8), M(0xf2c230, .4));
+          point.position.set(Math.sin(a) * .19, 2.28, Math.cos(a) * .19 - .02); g.add(point);
+        }
+      } else if ([2, 7, 8].includes(hat)) {      // wide brim
+        cyl(g, .46, .48, .035, hatM, 0, 2.02, -.02, 26);
+        const dome = sph(g, .24, hatM, 0, 2.08, -.02); dome.scale.y = .75;
+      } else if (hat === 3) {                    // beret
+        const beret = sph(g, .27, hatM, .05, 2.1, -.02); beret.scale.set(1.05, .42, 1.05); beret.rotation.z = -.14;
+      } else if ([1, 5].includes(hat)) {         // beanie
+        const dome = sph(g, .32, hatM, 0, 1.95, -.03); dome.scale.set(.98, .82, .98);
+        cyl(g, .315, .325, .09, hatM, 0, 1.92, -.03, 24);
+        if (hat === 5) sph(g, .09, M(0xffffff, .95), 0, 2.24, -.03);
+      } else {                                   // cap
+        const dome = sph(g, .315, hatM, 0, 1.96, -.03); dome.scale.set(.98, .8, .98);
+        const brim = sph(g, .2, hatM, 0, 1.98, .3); brim.scale.set(1.05, .16, 1.15);
+        if (hat === 12) brim.position.z = -.36;  // reversed cap
+      }
+    }
+    if (lens !== null && lens !== undefined) {   // glasses
+      for (const s of [-1, 1]) {
+        const ring = new T.Mesh(new T.TorusGeometry(.085, .014, 8, 22), dark0());
+        ring.position.set(s * .105, 1.87, .29); g.add(ring);
+        const glass = cyl(g, .078, .078, .008,
+          new T.MeshPhysicalMaterial({ color: 0xbfe3f2, transparent: true, opacity: .3, roughness: .12 }), s * .105, 1.87, .29);
+        glass.rotation.x = Math.PI / 2; noShadow(glass);
+        const temple = cyl(g, .01, .01, .26, dark0(), s * .26, 1.9, .16);
+        temple.rotation.x = Math.PI / 2; noShadow(temple);
+      }
+      noShadow(box(g, .07, .016, .016, dark0(), 0, 1.9, .29));
+    }
+    function dark0() { return M(0x2b2f36, .55); }
+    if (extra !== null && extra !== undefined) {
+      if (extra === 0) {                         // headphones
+        const band = new T.Mesh(new T.TorusGeometry(.32, .03, 8, 24, Math.PI), M(0x2b2f36, .6));
+        band.position.set(0, 1.86, 0); g.add(band);
+        for (const s of [-1, 1]) {
+          const cup = cyl(g, .1, .1, .07, M(0xc23b4e, .65), s * .31, 1.82, 0);
+          cup.rotation.z = Math.PI / 2;
+        }
+      } else if ([1, 17].includes(extra)) {      // backpack
+        const pack = sph(g, .27, M(0xf2b134, .9), 0, 1.14, -.32); pack.scale.set(.95, 1.2, .62);
+        const pocket = sph(g, .16, M(0xc96f4a, .9), 0, 1.02, -.46); pocket.scale.set(.9, .9, .4);
+        for (const s of [-1, 1]) {
+          const strap = new T.Mesh(new T.TorusGeometry(.17, .028, 8, 18, Math.PI), M(0xc96f4a, .9));
+          strap.position.set(s * .17, 1.32, .1); strap.rotation.y = Math.PI / 2; strap.rotation.x = .4; g.add(strap);
+        }
+      } else if (extra === 2) {                  // scarf (گردنبند زمستانی)
+        const ring = new T.Mesh(new T.TorusGeometry(.17, .06, 10, 22), M(0xc23b4e, .95));
+        ring.position.set(0, 1.47, .02); ring.rotation.x = Math.PI / 2 - .2; g.add(ring);
+        const tail = capsule(g, .07, .26, M(0xc23b4e, .95), .14, 1.2, .22); tail.scale.z = .55;
+      } else if (extra === 4) {                  // bow tie
+        for (const s of [-1, 1]) {
+          const wing = new T.Mesh(new T.ConeGeometry(.055, .12, 10), M(0xc23b4e, .8));
+          wing.position.set(s * .07, 1.46, .24); wing.rotation.z = s * Math.PI / 2; g.add(wing);
+        }
+        noShadow(sph(g, .03, M(0x8e2434, .8), 0, 1.46, .25));
+      } else if (extra === 8) {                  // headband
+        const band = new T.Mesh(new T.TorusGeometry(.305, .028, 8, 24, Math.PI), M(0xd95f76, .85));
+        band.position.set(0, 1.86, .01); band.rotation.x = -.18; g.add(band);
+        noShadow(sph(g, .05, M(0xf2b134, .8), .24, 2.02, .14));
+      } else if (extra === 12) {                 // necklace
+        const chain = new T.Mesh(new T.TorusGeometry(.14, .012, 8, 24), M(0xd9a441, .4));
+        chain.position.set(0, 1.42, .1); chain.rotation.x = Math.PI / 2 - .55; g.add(chain);
+        noShadow(sph(g, .04, M(0x2e9db8, .35), 0, 1.3, .24));
+      } else if (extra === 15) {                 // camera
+        box(g, .2, .14, .09, M(0x2b2f36, .55), 0, 1.18, .28);
+        const lensMesh = cyl(g, .045, .05, .06, M(0x87b5c9, .25), 0, 1.18, .34);
+        lensMesh.rotation.x = Math.PI / 2; noShadow(lensMesh);
+      } else if (extra === 19) {                 // hero cape
+        const cape = box(g, .62, .95, .035, M(0xc23b4e, .95), 0, 1.02, -.34);
+        cape.rotation.x = .16;
+      } else if ([5, 18].includes(extra)) {      // side bag
+        const bag = sph(g, .19, M(0x2e7d74, .9), .42, .92, .05); bag.scale.set(.75, 1, .55);
+        const strap = cyl(g, .018, .018, .72, M(0x5b4632, .85), .2, 1.28, .12);
+        strap.rotation.z = .6; noShadow(strap);
+      } else if (extra === 3) {                  // watch on the right wrist
+        const watch = new T.Mesh(new T.TorusGeometry(.085, .022, 8, 18), M(0x2b2f36, .6));
+        watch.position.set(.035, -.5, .01); watch.rotation.x = Math.PI / 2; armR.add(watch);
+      }
     }
     g.scale.setScalar(scale);
     g.userData.parts = { legL, legR, armL, armR };
     g.userData.pose = (phase, speed) => {
-      const swing = Math.min(1, speed) * Math.sin(phase) * .65;
+      const swing = Math.min(1, speed) * Math.sin(phase) * .62;
       legL.rotation.x = swing; legR.rotation.x = -swing;
-      armL.rotation.x = -swing * .8; armR.rotation.x = swing * .8;
-      g.position.y = Math.abs(Math.sin(phase)) * .045 * Math.min(1, speed);
+      armL.rotation.x = -swing * .75; armR.rotation.x = swing * .75;
+      g.position.y = Math.abs(Math.sin(phase)) * .04 * Math.min(1, speed);
     };
     return g;
+  }
+
+  /* ---- character creator (Studio 4.4) saved look + age scale ---- */
+  const CREATOR_KEY = "ema.junior.character.v1";
+  const AGE_KEY = "ema.junior.age.v1";
+  // palettes copied from studio44/renderer.js (Oo skin, Fo pigment, Ah iris, bh dye)
+  const SKIN_TONES = ["#ffddc1", "#efb696", "#d9966b", "#b76e4b", "#915339", "#693e32", "#482c26"];
+  const HAIR_PIGMENTS = ["#39231e", "#1e1b25", "#71371e", "#ab572a", "#cc9c64", "#4c3358", "#ac3547", "#36536f"];
+  const IRIS_COLORS = ["#74432c", "#385163", "#347261", "#b58541", "#30242a"];
+  const DYE_COLORS = ["#324562", "#e45f38", "#f5bf3d", "#248990", "#834ace", "#edd6ae", "#b33764", "#e9f5fa", "#1f2938", "#3a63cb", "#85c783", "#864538"];
+  const slotIndex = (value) => {
+    const m = /(\d+)$/.exec(String(value || ""));
+    return m ? Number(m[1]) : null;
+  };
+  const slotKind = (value) => String(value || "").replace(/\d+$/, "");
+  function creatorLook() {
+    let ch = null;
+    try { ch = JSON.parse(localStorage.getItem(CREATOR_KEY) || "null"); } catch { /* no creator save */ }
+    let name = "";
+    try {
+      const guest = JSON.parse(localStorage.getItem("ema.junior.guest.v1") || "null");
+      name = guest?.profile?.alias || guest?.identity?.firstName || "";
+    } catch { /* guest profile optional */ }
+    if (!name) {
+      try { name = window.__emaJuniorCity?.me?.profile?.alias || ""; } catch { /* city not ready */ }
+    }
+    name = String(ch?.name || ch?.alias || name || "من").trim() || "من";
+    if (!ch || ch.v !== 1) return { name, look: { top: 0x0e7c86, pants: 0x33415c } };
+    const dye = Array.isArray(ch.dye) ? ch.dye : [];
+    // dye order in the renderer: [top, leg, feet, hat, lens, extra]; hair uses pigment
+    const dyeAt = (i, fallback) => DYE_COLORS[dye[i]] || fallback;
+    const body = Array.isArray(ch.body) ? ch.body : [];
+    const clampBody = (v) => Math.max(-60, Math.min(60, Number(v) || 0));
+    return {
+      name,
+      heightFactor: 1 + clampBody(body[0]) / 600,
+      look: {
+        skin: SKIN_TONES[ch.skin] || SKIN_TONES[2],
+        hair: HAIR_PIGMENTS[ch.pigment] || HAIR_PIGMENTS[0],
+        iris: IRIS_COLORS[ch.iris] || IRIS_COLORS[0],
+        freckles: Number(ch.freckles) || 0,
+        hairStyle: slotIndex(ch.hair) ?? 0,
+        topKind: slotKind(ch.top) || "tee",
+        top: dyeAt(0, "#248990"),
+        legStyle: slotIndex(ch.leg) ?? 0,
+        pants: dyeAt(1, "#324562"),
+        feetColor: dyeAt(2, "#e9f5fa"),
+        hat: slotIndex(ch.hat),
+        hatColor: dyeAt(3, "#b33764"),
+        lens: slotIndex(ch.lens),
+        extra: slotIndex(ch.extra),
+      },
+    };
+  }
+  function ageInfo() {
+    // city-age.js: age() is null and scale() is 1 until an age is chosen
+    const validAge = (v) => (v === null || v === undefined || v === "" ? NaN : Number(v));
+    let age = NaN, scale = NaN;
+    try {
+      const api = window.emaJuniorAge;
+      if (api) {
+        if (typeof api.age === "function") age = validAge(api.age());
+        if (Number.isFinite(age) && typeof api.scale === "function") scale = Number(api.scale());
+      }
+    } catch { /* fall through to the stored key */ }
+    if (!Number.isFinite(age)) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(AGE_KEY) || "null");
+        if (saved) age = validAge(saved.age ?? saved.startAge);
+      } catch { /* no age save yet */ }
+    }
+    if (!Number.isFinite(age) || age < 5 || age > 20) age = null;
+    if (!Number.isFinite(scale) || scale < .45 || scale > 1.45) {
+      // same growth table as city-age.js SCALES
+      const table = { 10: .82, 11: .86, 12: .9, 13: .94, 14: .97, 15: 1 };
+      const a = age === null ? 12 : Math.max(10, Math.min(15, Math.round(age)));
+      scale = table[a];
+    }
+    return { age, scale };
   }
 
   /* ================= home state ================= */
@@ -515,6 +1842,9 @@
     let dead = false;
     const home = loadHome();
     const save = () => { try { localStorage.setItem(HOME_KEY, JSON.stringify(home)); } catch { /* ignore */ } };
+    // Every entry into the house starts in the top-down plan view,
+    // whatever camera the previous visit ended with; the choice is
+    // only respected inside the current visit and never persisted.
     let cameraMode = "plan";           // plan | third
     let buildMode = false;
     let wallsUp = false;
@@ -530,7 +1860,7 @@
     /* ----- DOM ----- */
     const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text !== undefined) x.textContent = text; return x; };
     const root = el("section", "simsRoot");
-    root.dataset.camera = cameraMode; root.dataset.build = "0";
+    root.dataset.camera = "plan"; root.dataset.build = "0";
     root.dataset.scene = isVenue ? venueKey : "home";
     const canvas = el("canvas", "simsCanvas");
     const labels = el("div", "simsLabels");
@@ -577,14 +1907,17 @@
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.outputColorSpace = T.SRGBColorSpace;
     renderer.toneMapping = T.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.12;
     const scene = new T.Scene();
-    scene.background = new T.Color(0x9fc8e8);
-    scene.fog = new T.Fog(0x9fc8e8, 55, 130);
-    scene.add(new T.HemisphereLight(0xffffff, 0x8a7a5f, 1.55));
-    const sun = new T.DirectionalLight(0xffe7c4, 2.6);
+    scene.background = new T.Color(0xa8d4ea);
+    scene.fog = new T.Fog(0xa8d4ea, 60, 140);
+    // warm Sims-like light: soft sky fill + gentle sun shadows
+    scene.add(new T.HemisphereLight(0xfff3dd, 0x9a8a68, 1.5));
+    const sun = new T.DirectionalLight(0xffdfae, 2.45);
     sun.position.set(-14, 22, 10); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.radius = 4;
+    sun.shadow.bias = -0.0004;
     sun.shadow.camera.left = -16; sun.shadow.camera.right = 16;
     sun.shadow.camera.top = 16; sun.shadow.camera.bottom = -16;
     scene.add(sun);
@@ -610,76 +1943,352 @@
     }
     function wallMesh(len, color = 0xf3ead9) {
       const g = new T.Group();
-      const body = box(g, len, 1, .18, M(color, .92), 0, .5, 0);
+      const body = box(g, len, 1, .18, M(color, .94), 0, .5, 0);
       body.name = "wallBody";
-      const trim = box(g, len, .07, .24, M(0x9b785e, .65), 0, 1.0, 0);
+      const trim = box(g, len, .07, .24, M(0x9b785e, .7), 0, 1.0, 0);
       trim.name = "wallTrim";
+      // skirting board (قرنیز) + soft wainscot stripe, both sides
+      for (const s of [-1, 1]) {
+        const skirt = box(g, len, .15, .035, M(0xffffff, .85), 0, .075, s * .105);
+        skirt.castShadow = false;
+        const stripe = box(g, len, .045, .02, M(0xe3d3b8, .9), 0, .82, s * .1);
+        stripe.castShadow = false;
+      }
       return g;
     }
     function buildShell() {
-      // yard + house slab
-      const yard = box(worldGroup, 34, .1, 26, M(0x7fae5f, .95), 0, -.16, 2); yard.castShadow = false;
-      box(worldGroup, 5, .06, 7, M(0xd8cfbc, .9), 2, -.08, 9.5).castShadow = false; // path to door
+      const noCast = (o) => { o.castShadow = false; return o; };
+      const patternedFloor = (x, z, w, d, kind, rx, rz) => {
+        const tex = floorTexture(kind).clone();
+        tex.wrapS = tex.wrapT = T.RepeatWrapping;
+        tex.repeat.set(rx, rz); tex.needsUpdate = true;
+        return flatTop(worldGroup, w, d, texMat(tex, .94), x, .012, z);
+      };
+      const windowUnit = (x, z, rotY, w = 2.6) => {
+        const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rotY;
+        const frame = M(0xffffff, .8), wood = WOOD();
+        const glass = box(g, w, 1.5, .05,
+          new T.MeshPhysicalMaterial({ color: 0xbfe3f2, transparent: true, opacity: .45, roughness: .12 }), 0, 1.7, 0);
+        glass.castShadow = false; glass.userData.windowGlass = true;
+        noCast(box(g, w + .16, .1, .14, frame, 0, 2.5, 0));
+        noCast(box(g, w + .24, .09, .3, frame, 0, .9, .06));            // sill
+        for (const s of [-1, 1]) noCast(box(g, .1, 1.66, .14, frame, s * (w / 2 + .03), 1.7, 0));
+        noCast(box(g, .06, 1.5, .08, frame, 0, 1.7, .01));              // mullions
+        noCast(box(g, w, .06, .08, frame, 0, 1.7, .01));
+        const rod = cyl(g, .028, .028, w + .7, M(0xb08a3e, .45), 0, 2.66, .18);
+        rod.rotation.z = Math.PI / 2; noCast(rod);
+        for (const s of [-1, 1]) {
+          noCast(sph(g, .06, M(0xd9a441, .45), s * (w / 2 + .38), 2.66, .18));
+          for (let i = 0; i < 4; i++)                                   // pleated curtains
+            noCast(box(g, .1, 1.95, .05 + (i % 2) * .06, M(i % 2 ? 0x7d9b76 : 0x93b18c, .98),
+              s * (w / 2 - .08) + (i - 1.5) * .1, 1.62, .16));
+          const tie = noCast(box(g, .42, .06, .14, M(0xd9a441, .8), s * (w / 2 - .08), 1.18, .17));
+          tie.rotation.z = s * .16;
+          // flower pot on the sill
+          noCast(cyl(g, .09, .07, .13, M(0xb56545, .9), s * (w / 2 - .3), 1.02, .1));
+          noCast(sph(g, .11, GREEN(), s * (w / 2 - .3), 1.16, .1));
+          noCast(sph(g, .045, M(0xd95f76, .75), s * (w / 2 - .24), 1.24, .16));
+        }
+        const sheer = box(g, w - .7, 1.85, .02,
+          new T.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .32, roughness: .9 }), 0, 1.66, .1);
+        sheer.castShadow = false;
+        worldGroup.add(g);
+        return g;
+      };
+      // ---- yard: striped lawn, path, fence, flower beds, trees ----
+      const yard = box(worldGroup, 34, .1, 26, M(0x7fae5f, .98), 0, -.16, 2); yard.castShadow = false;
+      for (let x = -16; x < 17; x += 2.4)                               // mowing stripes
+        noCast(box(worldGroup, 1.2, .015, 25.6, M(0x8cbb6a, .98), x, -.105, 2));
+      box(worldGroup, 5, .06, 7, M(0xd8cfbc, .92), 2, -.08, 9.5).castShadow = false; // path to door
+      for (let i = 0; i < 5; i++)                                       // stepping stones
+        noCast(cyl(worldGroup, .52, .56, .05, M(0xe8dfca, .95), 2 + (i % 2 ? .35 : -.35), -.04, 7.4 + i * 1.25, 18));
       for (const [x, z] of [[-10.5, 8], [11, 8.5], [-11, -8], [11.5, -7], [10, 1]]) {
         const tree = new T.Group(); tree.position.set(x, 0, z);
-        cyl(tree, .14, .2, 1.9, M(0x6b4a2f), 0, .95, 0);
-        sph(tree, 1.25, GREEN(), 0, 2.8, 0); sph(tree, .85, GREEN(), .8, 2.2, .3); sph(tree, .8, GREEN(), -.8, 2.3, -.3);
+        cyl(tree, .14, .22, 1.9, M(0x6b4a2f, .92), 0, .95, 0);
+        sph(tree, 1.25, GREEN(), 0, 2.8, 0); sph(tree, .85, M(0x4c9455, .95), .8, 2.2, .3); sph(tree, .8, M(0x35704a, .95), -.8, 2.3, -.3);
+        for (const [fx, fy, fz] of [[.7, 2.6, .7], [-.8, 2.9, .5], [.1, 3.5, .6]])
+          noCast(sph(tree, .1, M(0xe8862e, .65), fx, fy, fz));
         worldGroup.add(tree);
+      }
+      // low picket fence with a gate gap at the path
+      const fenceMat = M(0xf3ead9, .9);
+      const picketRun = (x0, z0, x1, z1) => {
+        const len = Math.hypot(x1 - x0, z1 - z0), n = Math.floor(len / .55);
+        for (let i = 0; i <= n; i++) {
+          const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n;
+          const p = box(worldGroup, .13, .78, .05, fenceMat, x, .39, z);
+          p.rotation.y = Math.atan2(x1 - x0, z1 - z0) + Math.PI / 2; p.castShadow = false;
+          const tip = new T.Mesh(new T.ConeGeometry(.09, .16, 4), fenceMat);
+          tip.position.set(x, .85, z); tip.rotation.y = Math.PI / 4; worldGroup.add(tip);
+        }
+        const rail = box(worldGroup, len, .07, .04, fenceMat, (x0 + x1) / 2, .55, (z0 + z1) / 2);
+        rail.rotation.y = -Math.atan2(z1 - z0, x1 - x0); rail.castShadow = false;
+      };
+      picketRun(-13, 12.6, .2, 12.6); picketRun(3.8, 12.6, 13, 12.6);
+      picketRun(-13, 12.6, -13, -9); picketRun(13, 12.6, 13, -9);
+      // mailbox + garden lamps + flower beds along the house
+      {
+        const post = cyl(worldGroup, .05, .05, 1, WOOD(), 4.4, .5, 11.8);
+        const mailBox = box(worldGroup, .62, .34, .4, M(0x2e7d74, .7), 4.4, 1.12, 11.8);
+        const mailTop = cyl(worldGroup, .2, .2, .62, M(0x35907f, .7), 4.4, 1.29, 11.8);
+        mailTop.rotation.z = Math.PI / 2;
+        box(worldGroup, .05, .3, .05, M(0xc23b4e, .7), 4.75, 1.35, 11.8).castShadow = false;
+      }
+      for (const [x, z] of [[-.6, 8.6], [4.6, 8.6], [-.6, 11.4], [4.6, 11.4]]) {
+        cyl(worldGroup, .035, .05, .62, DARK(), x, .31, z);
+        noCast(sph(worldGroup, .1, new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .8, roughness: .4 }), x, .7, z));
+      }
+      for (const [x, z, w] of [[-4.5, 6.85, 6.4], [6.2, 6.85, 3.4], [-8.85, 0, 0], [8.85, 0, 0]]) {
+        if (w) noCast(box(worldGroup, w, .22, .8, M(0x5b4632, .98), x, .02, z));
+        else noCast(box(worldGroup, .8, .22, 9, M(0x5b4632, .98), x, .02, z));
+        const n = w ? Math.floor(w / .55) : 14;
+        for (let i = 0; i < n; i++) {
+          const fx = w ? x - w / 2 + .3 + i * .55 : x, fz = w ? z : -4 + i * .62;
+          noCast(sph(worldGroup, .17, GREEN(), fx, .24, fz));
+          if (i % 2 === 0) noCast(sph(worldGroup, .07, M([0xd95f76, 0xf2b134, 0xffffff][i % 3], .75), fx + .08, .38, fz + .06));
+        }
+      }
+      // dog house in the side yard
+      {
+        const kennel = new T.Group(); kennel.position.set(-10.6, 0, 3.4); kennel.rotation.y = .5;
+        box(kennel, 1.15, .85, 1.05, M(0xa9743f, .9), 0, .43, 0);
+        const roofL = box(kennel, 1.35, .07, .78, M(0xb84a3a, .85), 0, 1.05, -.3); roofL.rotation.x = .62;
+        const roofR = box(kennel, 1.35, .07, .78, M(0xc25544, .85), 0, 1.05, .3); roofR.rotation.x = -.62;
+        const door = cyl(kennel, .27, .27, .05, M(0x3a2c1c, .95), 0, .42, .53); door.rotation.x = Math.PI / 2;
+        cyl(kennel, .17, .13, .09, M(0x2e7d74, .7), .75, .05, .55);
+        worldGroup.add(kennel);
       }
       if (isVenue) {
         floorZone(0, 0, 18, 12, venue.floor, venue.title);
-        const accent = M(venue.accent, .8), cream = CREAM(), wood = WOOD();
+        patternedFloor(0, 0, 17.8, 11.8, "living", 6, 4);
+        const accent = M(venue.accent, .85), cream = CREAM(), wood = WOOD();
         outerWalls = [];
         const mk = (x, z, len, rot) => { const w = wallMesh(len, venue.wall); w.position.set(x, 0, z); w.rotation.y = rot; worldGroup.add(w); outerWalls.push(w); };
         mk(0, -6, 18, 0); mk(-9, 0, 12, Math.PI / 2); mk(9, 0, 12, Math.PI / 2);
         mk(-5.5, 6, 7, 0); mk(5.5, 6, 7, 0);
         box(worldGroup, 6, 1.05, 1, accent, 0, .53, -4.4);
         box(worldGroup, 6.3, .08, 1.2, cream, 0, 1.1, -4.4);
+        for (const x of [-2.2, -1.1, 0, 1.1, 2.2])                        // counter display jars
+          noCast(cyl(worldGroup, .11, .13, .3, M([0xd95f76, 0xf2b134, 0x2e7d74, 0xe8862e, 0x87b5c9][x + 2.2 | 0] || 0xd95f76, .55), x, 1.3, -4.55));
+        windowUnit(-6.2, -5.88, 0, 2.2); windowUnit(6.2, -5.88, 0, 2.2);
+        const art = model(venueKey === "library" ? "calligraphy" : "painting");
+        art.position.set(0, .35, -5.82); worldGroup.add(art);
+        for (const x of [-4.4, 0, 4.4]) {                                 // pendant lamps
+          noCast(cyl(worldGroup, .018, .018, .85, DARK(), x, 2.95, .6));
+          const shade = cyl(worldGroup, .13, .3, .3,
+            new T.MeshStandardMaterial({ color: 0xffd9a1, emissive: 0xffb84d, emissiveIntensity: .55, roughness: .8 }), x, 2.42, .6);
+          shade.castShadow = false;
+        }
+        const rug = model("kilim_rug"); rug.position.set(0, 0, 3.4); worldGroup.add(rug);
         if (venueKey === "cafe") {
           for (const x of [-5.5, -2.5, 2.5, 5.5]) for (const z of [-1, 2.6]) {
             const t = model("dining_table"); t.position.set(x, 0, z); worldGroup.add(t);
           }
           const s = model("samovar"); s.position.set(-2, 0, -5.2); worldGroup.add(s);
           const p = model("plant_big"); p.position.set(7.8, 0, 4.8); worldGroup.add(p);
+          const board = model("calligraphy"); board.position.set(-8.82, .3, .4); board.rotation.y = Math.PI / 2; worldGroup.add(board);
         } else if (venueKey === "library") {
           for (const z of [-2.6, .4, 3.2]) for (const x of [-7.8, 7.8]) {
             const sh = model("bookshelf"); sh.position.set(x, 0, z); sh.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; worldGroup.add(sh);
           }
           for (const x of [-3.4, 3.4]) { const t = model("dining_table"); t.position.set(x, 0, 1.4); worldGroup.add(t); }
-          const rug = model("rug_persian"); rug.position.set(0, 0, 1.4); worldGroup.add(rug);
+          const rug2 = model("rug_persian"); rug2.position.set(0, 0, 1.4); worldGroup.add(rug2);
+          const lamp = model("floor_lamp"); lamp.position.set(6.9, 0, 4.9); worldGroup.add(lamp);
         } else {
           for (const x of [-6, 6]) for (const z of [-2.4, .8, 4]) {
             const bed = model("bed_single"); bed.position.set(x, 0, z); bed.rotation.y = Math.PI / 2; worldGroup.add(bed);
           }
           const plant = model("plant"); plant.position.set(-7.8, 0, 4.8); worldGroup.add(plant);
+          const clockM = model("clock"); clockM.position.set(8.82, -.15, .4); clockM.rotation.y = -Math.PI / 2; worldGroup.add(clockM);
         }
         return;
       }
-      // home room floors
+      // ---- home: patterned floors per room ----
       floorZone(3.25, 0, 9.5, 12, 0xc9a877, "پذیرایی");
       floorZone(-4.75, -3.5, 6.5, 5, 0xb9c4c0, "آشپزخانه");
       floorZone(-4.75, 2.5, 6.5, 7, 0xb08a68, "اتاق خواب");
       floorZone(6.75, -4.25, 2.5, 3.5, 0xa9c8cf, "حمام");
-      // wood plank lines in living room
-      for (let z = -5.6; z < 6; z += .8) box(worldGroup, 9.3, .015, .03, M(0xa8835c, .9), 3.25, .008, z).castShadow = false;
+      patternedFloor(3.25, 0, 9.44, 11.94, "living", 5, 6);
+      patternedFloor(-4.75, -3.5, 6.44, 4.94, "kitchen", 4, 3);
+      patternedFloor(-4.75, 2.5, 6.44, 6.94, "bedroom", 4, 4);
+      patternedFloor(6.75, -4.25, 2.44, 3.44, "bath", 2, 3);
+      // stone foundation slab under the house
+      noCast(box(worldGroup, 16.7, .22, 12.7, M(0xb8ab94, .95), 0, -.12, 0));
       outerWalls = [];
       const mk = (x, z, len, rot, front = false) => {
         const w = wallMesh(len); w.position.set(x, 0, z); w.rotation.y = rot;
         w.userData.front = front; worldGroup.add(w); outerWalls.push(w); return w;
       };
-      // back wall with window gaps
-      mk(-6, -6, 4, 0); mk(0, -6, 3, 0); mk(6, -6, 4, 0);
-      for (const x of [-3, 3]) { // window glass + frame
-        const glass = box(worldGroup, 2.6, 1.5, .05, new T.MeshPhysicalMaterial({ color: 0xbfe3f2, transparent: true, opacity: .45, roughness: .1 }), x, 1.7, -6);
-        glass.castShadow = false; glass.userData.windowGlass = true;
-        box(worldGroup, 2.7, .09, .12, WOOD(), x, 2.48, -6); box(worldGroup, 2.7, .09, .12, WOOD(), x, .92, -6);
-      }
+      mk(-6, -6, 4, 0); mk(0, -6, 3, 0); mk(6, -6, 4, 0);               // back wall, window gaps
+      windowUnit(-3, -6, 0); windowUnit(3, -6, 0);
       mk(-8, 0, 12, Math.PI / 2); mk(8, 0, 12, Math.PI / 2);
-      mk(-3.5, 6, 9, 0, true); mk(5.5, 6, 5, 0, true); // front with door gap x∈[1,3]
-      box(worldGroup, 2, .08, .5, M(0x9b785e, .7), 2, .04, 6); // threshold
-      // roof frame (open cutaway): beams only, no roof surface
+      windowUnit(-7.88, 4.4, Math.PI / 2, 2);                            // bedroom side window
+      windowUnit(7.88, 4.9, -Math.PI / 2, 2);                            // living side window
+      mk(-3.5, 6, 9, 0, true); mk(5.5, 6, 5, 0, true);                  // front, door gap x in [1,3]
+      box(worldGroup, 2, .08, .5, M(0x9b785e, .75), 2, .04, 6);          // threshold
+      // open front door with a round window, porch roof and steps
+      {
+        const doorG = new T.Group(); doorG.position.set(1.02, 0, 6); doorG.rotation.y = -.85;
+        box(doorG, .96, 2.15, .07, M(0x2e7d74, .7), .48, 1.08, 0);
+        const porthole = cyl(doorG, .2, .2, .09, M(0xbfe3f2, .2), .48, 1.55, 0);
+        porthole.rotation.x = Math.PI / 2; porthole.castShadow = false;
+        noCast(sph(doorG, .05, M(0xd9a441, .4), .86, 1.05, .07));
+        noCast(box(doorG, .7, .8, .03, M(0x35907f, .75), .48, .55, .045));
+        worldGroup.add(doorG);
+        const porch = box(worldGroup, 3.4, .09, 1.7, M(0xb84a3a, .85), 2, 2.62, 6.95);
+        porch.rotation.x = .3;
+        for (const x of [.55, 3.45]) cyl(worldGroup, .06, .07, 2.35, M(0xf3ead9, .9), x, 1.18, 7.6);
+        box(worldGroup, 2.6, .14, 1.1, M(0xd8cfbc, .92), 2, .07, 6.75);
+        box(worldGroup, 2.2, .14, .8, M(0xe4dbc6, .92), 2, .2, 6.5);
+        noCast(sph(worldGroup, .09, new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .9, roughness: .4 }), 3.3, 2.15, 6.25));
+        flatTop(worldGroup, 1.5, .85, texMat(kilimTexture(), .98), 2, .03, 5.35); // doormat
+      }
+      // entry: shoe rack + umbrella stand
+      {
+        const rack = new T.Group(); rack.position.set(-.15, 0, 5.6);
+        for (const y of [.14, .48]) box(rack, 1.15, .05, .34, WOOD(), 0, y, 0);
+        for (const x of [-.52, .52]) box(rack, .05, .62, .32, WOOD(), x, .31, 0);
+        const shoeCols = [0xc23b4e, 0x2e5f8a, 0xf2b134, 0x2e7d74];
+        shoeCols.forEach((c, i) => {
+          const shoe = sph(rack, .11, M(c, .75), -.36 + (i % 2) * .62, i < 2 ? .22 : .56, .02);
+          shoe.scale.set(.8, .5, 1.5); shoe.castShadow = false;
+        });
+        worldGroup.add(rack);
+        cyl(worldGroup, .17, .14, .55, M(0x2e5f8a, .7), 3.85, .28, 5.62);
+        for (const [dx, c] of [[-.05, 0xc23b4e], [.07, 0xf2b134]]) {
+          const umb = new T.Mesh(new T.ConeGeometry(.09, .75, 12), M(c, .85));
+          umb.position.set(3.85 + dx, .85, 5.62); umb.rotation.z = dx * 2.2; worldGroup.add(umb);
+        }
+      }
+      // ---- kitchen: tile backsplash, wall cabinets, hood, hanging pans ----
+      {
+        const tileTex = tileWallTexture("kitchen").clone();
+        tileTex.wrapS = tileTex.wrapT = T.RepeatWrapping; tileTex.repeat.set(6, 1); tileTex.needsUpdate = true;
+        plane(worldGroup, 6.3, .95, texMat(tileTex, .65), -4.75, 1.42, -5.89);
+        for (const x of [-7.05, -3.15]) {                               // wall cabinets
+          box(worldGroup, 1.55, .95, .38, M(0x87a982, .8), x, 2.28, -5.72);
+          for (const dx of [-.39, .39]) {
+            noCast(box(worldGroup, .68, .8, .03, M(0x7d9b76, .85), x + dx, 2.28, -5.52));
+            noCast(sph(worldGroup, .03, METAL(), x + dx * .35, 2.05, -5.49));
+          }
+          noCast(box(worldGroup, 1.45, .035, .05,
+            new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .9, roughness: .5 }), x, 1.79, -5.58));
+        }
+        const hood = box(worldGroup, 1.05, .14, .72, METAL(), -5.6, 2.02, -5.55); // range hood
+        box(worldGroup, .72, .5, .5, M(0xb9c2cb, .45), -5.6, 2.32, -5.68);
+        box(worldGroup, .4, .75, .34, M(0xaab6bf, .5), -5.6, 2.9, -5.78);
+        const rail = cyl(worldGroup, .02, .02, 1.7, METAL(), -2.1, 1.78, -5.8);
+        rail.rotation.z = Math.PI / 2; noCast(rail);
+        for (const [x, c] of [[-2.7, 0x8a5a3b], [-2.15, 0x3c434c], [-1.6, 0xb56545]]) {
+          const pan = cyl(worldGroup, .17, .15, .045, M(c, .55), x, 1.48, -5.8);
+          pan.rotation.x = Math.PI / 2; noCast(pan);
+          noCast(box(worldGroup, .045, .22, .03, DARK(), x, 1.72, -5.8));
+        }
+        flatTop(worldGroup, 3.6, 1.05, texMat(kilimTexture(), .98), -4.7, .02, -3.55); // kitchen runner
+        cyl(worldGroup, .2, .17, .52, M(0x9db8a4, .8), -1.95, .27, -5.45); // bin
+        noCast(cyl(worldGroup, .21, .21, .05, M(0x87a982, .8), -1.95, .55, -5.45));
+      }
+      // ---- bathroom: wall tiles, towels, bath mat, laundry ----
+      {
+        const tileTex = tileWallTexture("bath").clone();
+        tileTex.wrapS = tileTex.wrapT = T.RepeatWrapping; tileTex.repeat.set(3, 2); tileTex.needsUpdate = true;
+        plane(worldGroup, 2.44, 1.9, texMat(tileTex, .6), 6.75, 1.35, -5.89);
+        plane(worldGroup, 3.44, 1.9, texMat(tileTex, .6), 7.89, 1.35, -4.25, 0, -Math.PI / 2);
+        const rail = cyl(worldGroup, .02, .02, 1.1, METAL(), 6.1, 1.62, -5.8);
+        rail.rotation.z = Math.PI / 2; noCast(rail);
+        for (const [x, c] of [[5.85, 0x87b5c9], [6.35, 0xf2b8c6]]) {
+          noCast(box(worldGroup, .4, .72, .035, M(c, .98), x, 1.24, -5.78));
+          noCast(box(worldGroup, .4, .09, .04, M(0xffffff, .98), x, .95, -5.78));
+        }
+        flatTop(worldGroup, 1.5, .62, texMat(kilimTexture(), .98), 6.75, .02, -4.35); // bath mat
+        cyl(worldGroup, .27, .22, .5, M(0xe8d9b0, .9), 5.85, .26, -5.5);
+        noCast(sph(worldGroup, .2, M(0x87b5c9, .98), 5.85, .54, -5.5)).scale.y = .6;
+        noCast(box(worldGroup, .7, .045, .22, WOOD(), 7.55, 1.95, -5.8));   // shelf
+        noCast(cyl(worldGroup, .08, .065, .13, M(0xb56545, .9), 7.4, 2.04, -5.8));
+        noCast(sph(worldGroup, .13, GREEN(), 7.4, 2.2, -5.8));
+        for (const [x, c] of [[7.62, 0xd95f76], [7.76, 0x2e7d74]])
+          noCast(cyl(worldGroup, .04, .045, .17, M(c, .55), x, 2.06, -5.8));
+      }
+      // ---- living: sconces, radiator, poufs ----
+      for (const x of [-.2, 6.9]) {
+        noCast(box(worldGroup, .16, .34, .05, M(0xb08a3e, .5), x, 2.1, -5.88));
+        const shade = cyl(worldGroup, .09, .17, .22,
+          new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .65, roughness: .8 }), x, 2.14, -5.72);
+        shade.castShadow = false;
+      }
+      {
+        noCast(box(worldGroup, 1.9, .62, .14, M(0xf4f6f7, .7), 3, .45, -5.8)); // radiator
+        for (let i = 0; i < 9; i++) noCast(box(worldGroup, .07, .54, .05, M(0xd7dde3, .7), 2.2 + i * .2, .45, -5.71));
+      }
+      for (const [x, z, c] of [[.55, 3.5, 0xc96f4a], [4.85, .15, 0x2e7d74]]) {
+        const pouf = sph(worldGroup, .42, M(c, .98), x, .3, z);
+        pouf.scale.set(1, .72, 1);
+        noCast(sph(worldGroup, .05, M(0xf3ead9, .9), x, .6, z));
+      }
+      // ---- bedroom: toy box, star decals, reading nook cushion ----
+      {
+        box(worldGroup, 1.05, .52, .55, M(0x2e5f8a, .85), -6.95, .27, 5.35);
+        box(worldGroup, 1.12, .07, .6, M(0xf2b134, .85), -6.95, .56, 5.35);
+        for (const [x, c] of [[-7.25, 0xc23b4e], [-6.95, 0x7cb342], [-6.65, 0xd95f76]])
+          noCast(sph(worldGroup, .13, M(c, .7), x, .68, 5.35));
+        for (let i = 0; i < 8; i++) {
+          const star = sph(worldGroup, .055,
+            new T.MeshStandardMaterial({ color: 0xffe9a8, emissive: 0xffc46b, emissiveIntensity: .7, roughness: .6 }),
+            -7.88, 2.05 + (i % 3) * .32, 1.6 + i * .34);
+          star.scale.x = .35; star.castShadow = false;
+        }
+        const cushionSeat = sph(worldGroup, .5, M(0x8d7bb8, .98), -2.35, .28, 4.35);
+        cushionSeat.scale.set(1, .55, 1);
+      }
+      // ---- pitched suburban roof, cut away so the plan stays open:
+      // gable ends, ridge, eave strips with shingles, chimney ----
       for (const x of [-8, 8]) box(worldGroup, .22, .22, 12.4, WOOD(), x, 3.25, 0);
       for (const z of [-6, 6]) box(worldGroup, 16.4, .22, .22, WOOD(), 0, 3.25, z);
+      const ridge = cyl(worldGroup, .13, .13, 16.6, M(0x9c4a3a, .85), 0, 4.62, 0, 14);
+      ridge.rotation.z = Math.PI / 2;
+      for (const s of [-1, 1]) {
+        const shape = new T.Shape();
+        shape.moveTo(-6.1, 3.18); shape.lineTo(6.1, 3.18); shape.lineTo(0, 4.62); shape.closePath();
+        const gable = new T.Mesh(new T.ShapeGeometry(shape),
+          new T.MeshStandardMaterial({ color: 0xf3e3cf, roughness: .92, side: T.DoubleSide }));
+        gable.rotation.y = Math.PI / 2; gable.position.x = s * 8.02;
+        gable.castShadow = true; worldGroup.add(gable);
+        const attic = cyl(worldGroup, .34, .34, .08, M(0xbfe3f2, .25), s * 8.06, 3.85, 0, 22);
+        attic.rotation.z = Math.PI / 2; attic.castShadow = false;
+        const atticRing = new T.Mesh(new T.TorusGeometry(.36, .045, 8, 24), M(0xffffff, .85));
+        atticRing.position.set(s * 8.08, 3.85, 0); atticRing.rotation.y = Math.PI / 2; worldGroup.add(atticRing);
+        for (const e of [-1, 1]) {                                      // gable rafter edges
+          const rafter = box(worldGroup, .14, .16, 6.9, M(0xb84a3a, .85), s * 8.05, 3.9, e * 3.02);
+          rafter.rotation.x = e * .235;
+        }
+      }
+      for (const e of [-1, 1]) {                                        // eave strips + shingle lines
+        const eave = box(worldGroup, 16.7, .09, 1.55, M(0xb84a3a, .88), 0, 3.32, e * 6.62);
+        eave.rotation.x = e * .235;
+        for (let i = 0; i < 3; i++) {
+          const line = box(worldGroup, 16.7, .035, .09, M(0x9c4a3a, .9), 0, 3.42 - i * .11, e * (6.25 + i * .42));
+          line.rotation.x = e * .235; line.castShadow = false;
+        }
+        const gutter = cyl(worldGroup, .07, .07, 16.7, M(0xe8edf0, .6), 0, 3.08, e * 7.32, 12);
+        gutter.rotation.z = Math.PI / 2; gutter.castShadow = false;
+      }
+      { // chimney with soft smoke puffs
+        box(worldGroup, .62, 1.5, .62, M(0xa85a48, .92), -6, 3.9, -5.6);
+        box(worldGroup, .78, .14, .78, M(0x8a4a3a, .9), -6, 4.68, -5.6);
+        for (let i = 0; i < 3; i++) {
+          const puff = sph(worldGroup, .17 + i * .07,
+            new T.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .65 - i * .15, roughness: 1 }),
+            -6 + i * .14, 4.95 + i * .3, -5.6);
+          puff.castShadow = false;
+        }
+      }
+      // string lights under the front eave
+      for (let x = -7.2; x <= 7.2; x += .9) {
+        const sag = Math.abs(Math.sin(x * 1.4)) * .16;
+        noCast(sph(worldGroup, .055,
+          new T.MeshStandardMaterial({ color: 0xffe6ae, emissive: 0xffc46b, emissiveIntensity: .9, roughness: .4 }),
+          x, 3.02 - sag, 6.35));
+      }
     }
 
     function rebuildWalls() {
@@ -728,7 +2337,13 @@
     }
 
     /* ----- avatar + plumbob + family ----- */
-    const avatar = character({ top: 0x0e7c86, pants: 0x33415c, scale: .94 });
+    // the player is the character built in the character creator,
+    // scaled by the child's current age (city-age.js)
+    const creator = creatorLook();
+    let playerAge = ageInfo();
+    const playerScale = () => playerAge.scale * (creator.heightFactor || 1);
+    const avatar = character(creator.look);
+    avatar.scale.setScalar(playerScale());
     avatar.position.set(isVenue ? 0 : 2, 0, 4.6);
     scene.add(avatar);
     const plumbob = new T.Mesh(new T.OctahedronGeometry(.17),
@@ -752,8 +2367,22 @@
     if (isVenue) addNpc({ id: "staff", name: venue.staff.name, role: venue.staff.role, x: 0, z: -3.2, look: venue.staff, lines: venue.lines });
     else FAMILY.forEach(addNpc);
     const myTag = el("span", "simsNameTag simsMyTag");
-    myTag.innerHTML = "<b>من</b><em hidden></em>";
+    myTag.innerHTML = "<b></b><em hidden></em>";
     labels.append(myTag);
+    const renderPlayerLabel = () => {
+      const age = playerAge.age;
+      myTag.querySelector("b").textContent = creator.name +
+        (age !== null && Number.isFinite(age) ? " · " + fa(Math.floor(age)) + " ساله" : "");
+      root.dataset.playerAge = age === null ? "" : String(Math.floor(age));
+      root.dataset.playerName = creator.name;
+    };
+    renderPlayerLabel();
+    const onAgeEvent = () => {
+      playerAge = ageInfo();
+      avatar.scale.setScalar(playerScale());
+      renderPlayerLabel();
+    };
+    window.addEventListener("ema-junior-age", onAgeEvent);
     const myBubble = myTag.querySelector("em");
     let myBubbleUntil = 0;
     const sayMine = (text) => { myBubble.textContent = text; myBubble.hidden = false; myBubbleUntil = performance.now() + 2400; };
@@ -971,7 +2600,10 @@
     }
     function updateCamera(dt) {
       if (cameraMode === "plan") {
-        const d = cam.planDist;
+        // isometric-style plan; pull back on narrow/portrait screens so
+        // the whole house stays in frame
+        const fit = camera.aspect >= 1.3 ? 1 : Math.min(1.85, 1.3 / Math.max(.45, camera.aspect));
+        const d = cam.planDist * fit;
         camera.position.set(cam.planX, d * .92, cam.planZ + d * .52);
         camera.lookAt(cam.planX, 0, cam.planZ - .6);
       } else {
@@ -1143,7 +2775,7 @@
       avatar.position.x = avatarState.x; avatar.position.z = avatarState.z;
       avatar.rotation.y = avatarState.angle;
       avatar.userData.pose(avatarState.phase, Math.min(1, speedNow / 3));
-      plumbob.position.set(avatarState.x, 2.25 + Math.sin(performance.now() / 420) * .07, avatarState.z);
+      plumbob.position.set(avatarState.x, 2.32 * playerScale() + Math.sin(performance.now() / 420) * .07, avatarState.z);
       plumbob.rotation.y += dt * 2.4;
     }
     function moveNpcs(dt, now) {
@@ -1195,8 +2827,8 @@
         if (cameraMode !== "plan") { tag.hidden = true; continue; }
         place(tag, Number(tag.dataset.x), .1, Number(tag.dataset.z));
       }
-      for (const npc of npcs) place(npc.tag, npc.mesh.position.x, 2.05, npc.mesh.position.z);
-      place(myTag, avatarState.x, 2.05, avatarState.z);
+      for (const npc of npcs) place(npc.tag, npc.mesh.position.x, 2.32, npc.mesh.position.z);
+      place(myTag, avatarState.x, 2.18 * playerScale(), avatarState.z);
     }
     function updateContext() {
       let best = null, bestDist = 2.6;
@@ -1233,7 +2865,11 @@
     rebuildWalls();
     rebuildItems();
     renderNeeds();
+    // explicit: a fresh visit always opens in plan view from above
+    cam.planX = 0; cam.planZ = 0; cam.planDist = 19;
     setCamera("plan");
+    root.dataset.camera = "plan";
+    updateCamera(0);
     if (panel) setPanel(panel);
     let last = performance.now(), frame = 0, needTick = 0;
     const loop = (now) => {
@@ -1288,7 +2924,7 @@
       home, wallet, root,
       setCamera, setBuild, setPanel, buyItem, startPlacing, placePending,
       avatar: avatarState,
-      state: () => ({ cameraMode, buildMode, panel, walls: home.walls.length, placements: home.placements.length, balance: wallet.get() }),
+      state: () => ({ cameraMode, buildMode, panel, walls: home.walls.length, placements: home.placements.length, balance: wallet.get(), playerName: creator.name, playerAge: playerAge.age, playerScale: playerScale() }),
     };
     return () => {
       dead = true;
@@ -1297,6 +2933,7 @@
       offWallet();
       window.removeEventListener("keydown", keyDown);
       window.removeEventListener("keyup", keyUp);
+      window.removeEventListener("ema-junior-age", onAgeEvent);
       save();
       renderer.dispose();
       root.remove();

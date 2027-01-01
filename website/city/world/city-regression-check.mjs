@@ -223,11 +223,11 @@ if (js.includes('location.replace("/city#login")') || js.includes('برای ور
 // Door button must not be overridden by the site frame, splash must not hang,
 // and graphics quality values must stay at the restored high-quality settings.
 if (!js.includes('button.dataset.context!=="door"') || !js.includes('window.__emaJuniorCity') ||
-    !html.includes('شهر دیر باز شد') || !html.includes('city-v51.js?v=119') ||
+    !html.includes('شهر دیر باز شد') || !html.includes('city-v51.js?v=120') ||
     !js.includes('HemisphereLight(16777211,16769003,1.975)') ||
     !js.includes('DirectionalLight(16774108,2.04)') ||
-    !js.includes('FogExp2(12118271,.0027)') ||
-    !js.includes('toneMappingExposure=1.06') ||
+    !js.includes('FogExp2(12118271,.0018)') ||
+    !js.includes('toneMappingExposure=1.12') ||
     !js.includes('antialias:!0') ||
     !js.includes('r.anisotropy=8') ||
     !js.includes('e.setAttribute("uv"')) {
@@ -240,7 +240,7 @@ if (!js.includes('button.dataset.context!=="door"') || !js.includes('window.__em
 // material on shader errors, and recover from WebGL context loss.
 for (const marker of ['EXT_color_buffer_half_float', 'EXT_float_blend',
     'type:halfFloatOK?$.HalfFloatType:$.UnsignedByteType',
-    'safeRender?o.render(i,r):a.render()',
+    'safeRender||g.prefs.render!=="high"?o.render(i,r):a.render()',
     'o.debug.onShaderError', 'webglcontextlost', 'webglcontextrestored',
     'loseCtx.restoreContext()', 'ema.ctxReload', 'lowPowerDevice?1.25:safeRender?1.5:2']) {
   if (!js.includes(marker)) throw new Error('Blue-screen render fallback is missing: ' + marker);
@@ -252,7 +252,7 @@ for (const marker of ['EXT_color_buffer_half_float', 'EXT_float_blend',
 const sims = fs.readFileSync('website/city/world/city-sims.js', 'utf8');
 const simsCss = fs.readFileSync('website/city/world/city-sims.css', 'utf8');
 new vm.Script(sims, { filename: 'city-sims.js' });
-if (!html.includes('./city-sims.css?v=1') || !html.includes('./city-sims.js?v=1') ||
+if (!html.includes('./city-sims.css?v=1') || !html.includes('./city-sims.js?v=2') ||
     !sims.includes('window.emaJuniorFurnitureStoreScene = function') ||
     !sims.includes('ema.sims.home.v2') || !sims.includes('emaJunior.localCredits.v1') ||
     !sims.includes('window.emaJuniorLocalCredits') ||
@@ -270,4 +270,23 @@ if (!html.includes('./city-sims.css?v=1') || !html.includes('./city-sims.js?v=1'
     !quests.includes('dailyQuestCredit') || !quests.includes('root.hidden = true') ||
     quests.includes('ستاره‌های اینجا فقط برای تشویق‌اند')) {
   throw new Error('Sims home / joystick / bubble / quest-credit redesign is not wired');
+}
+
+// Sims 3 clean 3D style, detailed home/street/furniture, plan-default home
+// entry, Create-a-Sim traits, and the age/growth system.
+const ageJs = fs.readFileSync('website/city/world/city-age.js', 'utf8');
+const ageCss = fs.readFileSync('website/city/world/city-age.css', 'utf8');
+new vm.Script(ageJs, { filename: 'city-age.js' });
+if (!html.includes('./city-v51.js?v=120') ||
+    !html.includes('./city-age.css?v=1') || !html.includes('./city-age.js?v=1') ||
+    !ageJs.includes('ema.junior.age.v1') || !ageJs.includes('emaAgePicker') ||
+    !ageJs.includes('emaAgeBadge') || !ageJs.includes('window.emaJuniorAge') ||
+    !ageJs.includes('ema-junior-age') || !ageJs.includes('نوجوان شهر') ||
+    !ageCss.includes('#emaAgePicker') ||
+    !sims.includes('let cameraMode = "plan"') || !sims.includes('setCamera("plan")') ||
+    !sims.includes('detailModel') || !sims.includes('"calligraphy"') ||
+    !sims.includes('ema.junior.character.v1') || !sims.includes('ema.junior.age.v1') ||
+    !sims.includes('ema-junior-age') ||
+    !js.includes('ویژگی‌های شخصیتی') || !js.includes('traits')) {
+  throw new Error('Sims 3 style / age system is not wired');
 }
