@@ -252,7 +252,7 @@ for (const marker of ['EXT_color_buffer_half_float', 'EXT_float_blend',
 const sims = fs.readFileSync('website/city/world/city-sims.js', 'utf8');
 const simsCss = fs.readFileSync('website/city/world/city-sims.css', 'utf8');
 new vm.Script(sims, { filename: 'city-sims.js' });
-if (!html.includes('./city-sims.css?v=10') || !html.includes('./city-sims.js?v=17') ||
+if (!html.includes('./city-sims.css?v=11') || !html.includes('./city-sims.js?v=18') ||
     !sims.includes('window.emaJuniorFurnitureStoreScene = function') ||
     !sims.includes('ema.sims.home.v2') || !sims.includes('emaJunior.localCredits.v1') ||
     !sims.includes('window.emaJuniorLocalCredits') ||
@@ -348,7 +348,7 @@ if (!js.includes('m.studyWeek=Array.isArray(m.studyWeek)?m.studyWeek:[]') ||
     !js.includes('گوشی و شهر فعلاً باز نشد') ||
     !js.includes('برگشت به شهر') ||
     !js.includes('function A2(){') ||
-    !html.includes('./city-v51.js?v=126') || !html.includes('./city-sims.js?v=17')) {
+    !html.includes('./city-v51.js?v=126') || !html.includes('./city-sims.js?v=18')) {
   throw new Error('Life (گوشی و شهر) error resilience is not wired');
 }
 
@@ -390,7 +390,7 @@ if (!sims.includes('openFoodMenu') || !sims.includes('چلوکباب') ||
     !sims.includes('previewFor(item.item_key)') || !sims.includes('simsCardPreview') ||
     !sims.includes('"dishwasher"') || !sims.includes('"coffee_maker"') ||
     !sims.includes('tickActivity(now)') ||
-    !html.includes('./city-sims.js?v=17')) {
+    !html.includes('./city-sims.js?v=18')) {
   throw new Error('Life-mode actions / shop previews are not wired');
 }
 
@@ -407,6 +407,13 @@ if (!js.includes('"bank","pharmacy","gym","municipality","market","garage","icec
     !sims.includes('card slot') || !sims.includes('dumbbell curls') ||
     !sims.includes('bench press') || !sims.includes('blackboard')) {
   throw new Error('Building interiors / destinations are not wired');
+}
+
+// No Iranian flag anywhere in city, park, school or town map.
+if (sims.includes('Iranian tricolour') || sims.includes('0x239f40') ||
+    sims.includes('0xda0000') ||
+    fs.readFileSync('website/city/world/city-map.js', 'utf8').includes('flagPole')) {
+  throw new Error('Iranian flag still present in city/park/school/map');
 }
 
 // Modern minimal redesign, simple playground park without flag,
@@ -484,7 +491,7 @@ for (const marker of ['.simsNotifyStack', '.simsNotify-credit', '.simsNotify-gar
 const townMap = fs.readFileSync('website/city/world/city-map.js', 'utf8');
 const townMapCss = fs.readFileSync('website/city/world/city-map.css', 'utf8');
 new vm.Script(townMap, { filename: 'city-map.js' });
-if (!html.includes('./city-map.css?v=5') || !html.includes('./city-map.js?v=7') || !html.includes('./city-v5.js?v=1')) {
+if (!html.includes('./city-map.css?v=5') || !html.includes('./city-map.js?v=8') || !html.includes('./city-v5.js?v=2')) {
   throw new Error('3D town map assets not versioned in index.html');
 }
 for (const marker of ['WebGLRenderer', 'OrthographicCamera', 'PCFSoftShadowMap',
@@ -586,8 +593,9 @@ for (const marker of ['simsMissionBtn', 'simsLeftRail', 'NEED_ICONS', '"bladder"
                       'setAvatarTarget', 'simsAvatarBadge']) {
   if (!sims.includes(marker)) throw new Error('Sims reference-UI/collision marker missing: ' + marker);
 }
-for (const marker of ['.simsNeeds', 'grid-template-columns: 54px repeat(3, 42px)',
-                      '.simsDockBuild', '.simsSeedNote', 'left: 128px']) {
+for (const marker of ['.simsNeeds', 'grid-template-columns: 42px repeat(3, 34px) !important',
+                      '.simsDockBuild', '.simsSeedNote', 'left: 99px !important',
+                      'delicate UI pass', '#studio .railBtn']) {
   if (!simsCss.includes(marker)) throw new Error('Sims reference-UI CSS missing: ' + marker);
 }
 for (const marker of ['emaCityNeeds', 'emaCityFriends', 'emaHomeBtn', 'dataset.pad = "analog"']) {
@@ -626,3 +634,25 @@ for (const [file, needle] of [
   if (src.includes('el("span", "simsRoomTag", label)')) throw new Error("room sentence tag still present");
 }
 console.log("EMA Junior Sims-clean home/garden checks passed.");
+
+// Delicate UI + orientation guard (user, 1-2 Jan 2027): slim top toolbar,
+// every key finer, portrait overlay, landscape lock, no reset on rotation.
+{
+  const simsCss2 = fs.readFileSync('website/city/world/city-sims.css', 'utf8');
+  const v5js = fs.readFileSync('website/city/world/city-v5.js', 'utf8');
+  const manifest = fs.readFileSync('ema-junior/src/main/AndroidManifest.xml', 'utf8');
+  const activity = fs.readFileSync('ema-junior/src/main/java/com/naeem/ai/junior/MainActivity.java', 'utf8');
+  for (const marker of ['delicate UI pass', 'orientation guard', '#portraitPrompt',
+                        'grid-template-columns: 42px repeat(3, 34px) !important']) {
+    if (!simsCss2.includes(marker)) throw new Error('Delicate/orientation CSS missing: ' + marker);
+  }
+  if (!v5js.includes('orientationchange') || !v5js.includes("lock('landscape')")) {
+    throw new Error('Orientation guard JS missing');
+  }
+  if (!manifest.includes('sensorLandscape') || !manifest.includes('screenLayout') ||
+      !activity.includes('SCREEN_ORIENTATION_SENSOR_LANDSCAPE') ||
+      !activity.includes('onConfigurationChanged')) {
+    throw new Error('APK landscape lock missing');
+  }
+}
+console.log('EMA Junior delicate UI + orientation lock checks passed.');

@@ -504,3 +504,35 @@
   else document.addEventListener('DOMContentLoaded', buildUI);
   startLoop();
 })();
+
+/* Orientation guard (user, 2 Jan 2027): keep the game alive across
+   rotation. On orientation/resize, re-notify renderers after the new
+   size settles so camera, canvas and joystick stay correct; try to lock
+   landscape where the platform allows it (fullscreen/PWA/APK shell).
+   Nothing here reloads or resets game state. */
+(function () {
+  var timers = [];
+  function settle() {
+    timers.forEach(clearTimeout); timers = [];
+    [60, 300, 700].forEach(function (ms) {
+      timers.push(setTimeout(function () {
+        try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+      }, ms));
+    });
+    document.documentElement.dataset.emaOrientation =
+      window.innerWidth >= window.innerHeight ? 'landscape' : 'portrait';
+  }
+  window.addEventListener('orientationchange', settle);
+  window.addEventListener('resize', settle);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', settle);
+  document.addEventListener('pointerdown', function lockOnce() {
+    document.removeEventListener('pointerdown', lockOnce);
+    try {
+      if (screen.orientation && screen.orientation.lock) {
+        var p = screen.orientation.lock('landscape');
+        if (p && p.catch) p.catch(function () {});
+      }
+    } catch (e) {}
+  });
+  settle();
+})();

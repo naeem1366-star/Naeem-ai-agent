@@ -398,7 +398,7 @@
     };
     bicycle(11.8, 12.6, .4, 0xc23b4e);
     bicycle(-11.8, -13.6, Math.PI + .4, 0x2e5f8a);
-    // flower planters + extra lamps + flag poles at the corners
+    // flower planters + extra lamps at the corners
     for (const [x, z] of [[6, 14.8], [-6, 14.8], [6, -15.3], [-6, -15.3], [15.8, 7], [-15.8, -8]]) {
       const g = new T.Group(); g.position.set(x, 0, z);
       box(g, 1.7, .5, .6, M(0xb56545, .9), 0, .25, 0);
@@ -415,16 +415,6 @@
       const bulb = sph(g, .17, new T.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffb84d, emissiveIntensity: .6, roughness: .3 }),
         x > 0 ? -1 : 1, 4.22, 0);
       bulb.castShadow = false;
-      scene.add(g);
-    }
-    for (const [x, z] of [[4.6, 14.6], [-4.6, 14.6]]) {
-      const g = new T.Group(); g.position.set(x, 0, z);
-      cyl(g, .05, .07, 5.2, M(0xd7dde3, .4), 0, 2.6, 0, 10);
-      sph(g, .09, M(0xd9a441, .4), 0, 5.28, 0).castShadow = false;
-      // Iranian tricolour as three flat bands
-      box(g, 1.5, .3, .03, M(0x239f40, .9), .78, 4.92, 0).castShadow = false;
-      box(g, 1.5, .3, .03, M(0xffffff, .9), .78, 4.62, 0).castShadow = false;
-      box(g, 1.5, .3, .03, M(0xda0000, .9), .78, 4.32, 0).castShadow = false;
       scene.add(g);
     }
     // string lights along the south and north edges (small emissive dots)
@@ -3255,7 +3245,7 @@
           mirror.castShadow = false;
           for (const x of [-6.8, 6.8]) sph(worldGroup, .42, M([0xe85d75, 0x2e9db8][x > 0 ? 1 : 0], .6), x, .42, 4.6);
         } else if (venueKey === "school") {
-          // blackboard with chalk writing, teacher desk, pupil desks, flag
+          // blackboard with chalk writing, teacher desk, pupil desks
           box(worldGroup, 5.4, 1.9, .08, M(0x2e5a4a, .9), 0, 1.95, -5.82);
           box(worldGroup, 5.6, .1, .12, wood, 0, 2.95, -5.82); box(worldGroup, 5.6, .1, .16, wood, 0, .95, -5.8);
           for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++)
@@ -3267,10 +3257,6 @@
             const ch = model("dining_chair"); ch.position.set(x, 0, z + .72); ch.rotation.y = Math.PI; ch.scale.setScalar(.82); worldGroup.add(ch);
             box(worldGroup, .34, .05, .26, M([0xe85d75, 0x87b5c9, 0xffd97a][(x + z) % 3 < 0 ? 0 : 1], .8), x + .15, .75, z);
           }
-          cyl(worldGroup, .035, .045, 3.2, DARK(), 7.8, 1.6, -5.2);
-          box(worldGroup, .95, .55, .03, M(0x2e9e5b, .8), 8.3, 2.85, -5.2);
-          box(worldGroup, .95, .18, .035, cream, 8.3, 2.85, -5.2);
-          box(worldGroup, .95, .18, .03, M(0xd63a3a, .8), 8.3, 2.66, -5.2);
         } else if (venueKey === "municipality") {
           for (const x of [-5.5, 0, 5.5]) {
             box(worldGroup, 2.6, .85, .9, wood, x, .43, -3.6);

@@ -727,3 +727,170 @@ body.simsOpen #content { padding: 0; margin: 0; height: 100%; overflow: hidden; 
 /* zoom column beside the left rail: never over the joystick */
 .simsZoom { left: 56px; top: 118px; }
 .simsRoot[data-focus='garden'] .simsAction { display: none !important; }
+
+/* ===== delicate UI pass (user, 1 Jan 2027): every key smaller and finer,
+   top toolbar in the same reference format — a slim pill of tiny readable
+   icons, no chunky buttons, scene stays visible, nothing overlaps. ===== */
+/* city top toolbar: slim translucent pill, tiny icons only */
+#studio .rail {
+  top: max(5px, env(safe-area-inset-top)) !important; bottom: auto !important;
+  left: 50% !important; right: auto !important; transform: translateX(-50%) !important;
+  flex-direction: row !important; align-items: center !important; justify-content: center !important;
+  width: max-content !important; max-width: calc(100vw - 190px) !important;
+  overflow-x: auto !important; overflow-y: hidden !important; scrollbar-width: none;
+  gap: 1px !important; padding: 3px 5px !important; border-radius: 999px !important;
+  background: rgba(255,255,255,.82) !important; border: 1px solid rgba(255,255,255,.75) !important;
+  box-shadow: 0 3px 10px rgba(20,40,70,.18) !important; z-index: 8 !important;
+  backdrop-filter: blur(8px) saturate(1.2); -webkit-backdrop-filter: blur(8px) saturate(1.2);
+}
+#studio .rail::-webkit-scrollbar { display: none; }
+#studio .railBtn {
+  flex: 0 0 31px !important; width: 31px !important; min-width: 31px !important;
+  height: 31px !important; min-height: 31px !important; padding: 0 !important;
+  border-radius: 50% !important; font-size: 0 !important; gap: 0 !important;
+}
+#studio .railBtn span, #studio .rail i { display: none !important; }
+#studio .railBtn svg, #studio .railBtn .schoolEmoji { width: 16px !important; height: 16px !important; font-size: 14px !important; }
+#studio .rail > .circle, #studio .camera button, #studio .history button {
+  flex: 0 0 29px !important; width: 29px !important; min-width: 29px !important;
+  height: 29px !important; min-height: 29px !important; padding: 0 !important; border-radius: 50% !important;
+}
+#studio .camera, #studio .history, #studio .camera .pair {
+  position: relative !important; inset: auto !important; transform: none !important;
+  display: flex !important; flex-direction: row !important; gap: 1px !important;
+  padding: 0 !important; box-shadow: none !important; background: none !important;
+}
+#studio .camera svg, #studio .history svg, #studio .circle svg { width: 15px !important; height: 15px !important; }
+#myWallet { min-height: 29px !important; height: 29px !important; padding: 0 7px !important; font-size: 10px !important; border-radius: 999px !important; }
+/* city header brand / profile / location: compact */
+#studio header { top: 5px !important; left: 8px !important; right: 8px !important; }
+#studio header .brand { padding: 3px 8px 3px 10px !important; gap: 6px !important; border-radius: 999px !important; }
+#studio header .emblem { width: 24px !important; height: 24px !important; }
+#studio header .brand h1 { font-size: 12px !important; line-height: 1.1 !important; }
+#studio header .brand button { font-size: 9.5px !important; gap: 4px !important; padding: 0 !important; min-height: 0 !important; }
+#studio header .person { padding: 3px 7px 3px 3px !important; gap: 6px !important; border-radius: 999px !important; }
+#studio header .person img { width: 26px !important; height: 26px !important; border-radius: 50% !important; }
+#studio header .person b { font-size: 11px !important; }
+#studio header .person small { font-size: 9px !important; }
+#studio .loc { top: 46px !important; padding: 3px 10px !important; gap: 8px !important; font-size: 11px !important; border-radius: 999px !important; }
+#studio .loc svg { width: 14px !important; height: 14px !important; }
+/* city side chips: journey, clock, radar, age, quest, gear, map */
+#journey, #cityClock, #fly {
+  min-height: 30px !important; height: 30px !important; padding: 0 9px !important;
+  border-radius: 999px !important; font-size: 10.5px !important; gap: 5px !important;
+}
+#journey svg, #cityClock svg, #fly svg { width: 15px !important; height: 15px !important; }
+#journey small { font-size: 9px !important; }
+#radar { width: 52px !important; height: 52px !important; padding: 2px !important; border-radius: 50% !important; }
+#radar canvas { width: 100% !important; height: 100% !important; border-radius: 50%; }
+#emaAgeBadge { top: 52px !important; min-width: 96px !important; min-height: 0 !important; padding: 4px 10px 5px !important; border-radius: 13px !important; gap: 2px !important; }
+.emaAgeBadgeMain { font-size: 12px !important; }
+.emaAgeBadgeBar { height: 4px !important; }
+.emaAgeBadgeSub { font-size: 9px !important; }
+#dailyQuest { top: 48px !important; }
+#dailyQuestPill { min-height: 32px !important; padding: 4px 12px !important; font-size: 11.5px !important; gap: 5px !important; }
+.ema-v5-gear { width: 31px !important; height: 31px !important; font-size: 15px !important; top: 6px !important; left: 6px !important; }
+#emaTownMapBtn { width: 34px !important; height: 34px !important; font-size: 16px !important; }
+#greetCard { padding: 5px 10px !important; border-radius: 999px !important; font-size: 11px !important; }
+#greetSay, #greetClose { min-height: 28px !important; height: 28px !important; padding: 0 10px !important; font-size: 11px !important; border-radius: 999px !important; }
+/* joystick: smaller ring, smaller knob (home + city) */
+.simsStick, #stick { width: 82px !important; height: 82px !important; left: 9px !important; bottom: 9px !important; border-width: 2px !important; }
+.simsKnob, #knob { width: 30px !important; height: 30px !important; }
+/* friends + six green needs beside the joystick (home + city) */
+.simsNeeds, #emaCityNeeds {
+  left: 99px !important; bottom: 9px !important;
+  grid-template-columns: 42px repeat(3, 34px) !important;
+  grid-template-rows: 28px 28px !important; gap: 3px !important;
+}
+.simsAvatarBadge, .emaCityFriends { width: 42px !important; height: 59px !important; border-radius: 21px !important; border-width: 2px !important; padding: 3px 1px !important; }
+.simsAvatarBadge svg, .emaCityFriends svg { width: 21px !important; height: 21px !important; }
+.simsAvatarBadge small, .emaCityFriends small { font-size: 7px !important; max-width: 38px !important; }
+.simsNeedBtn, .emaCityNeed { width: 34px !important; height: 28px !important; border-radius: 8px !important; padding: 2px 4px 4px !important; gap: 1px !important; border-width: 1px !important; }
+.simsNeedIcon svg, .emaCityNeed svg { width: 15px !important; height: 15px !important; }
+.simsNeedTrack, .emaCityNeed i { width: 23px !important; height: 3px !important; }
+/* home dock: five coloured squares, finer */
+.simsDock { right: 9px !important; bottom: 9px !important; gap: 2px !important; padding: 2px !important; border-radius: 11px !important; }
+.simsDock .simsIconBtn { width: 36px !important; height: 36px !important; border-radius: 9px !important; }
+.simsDock .simsIconGlyph svg { width: 20px !important; height: 20px !important; }
+.simsMoreMenu { bottom: 54px !important; right: 9px !important; }
+/* city right action squares + home/pass/interact pills, finer */
+#walkActions { right: 9px !important; bottom: 9px !important; grid-template-columns: repeat(2, 37px) !important; grid-template-rows: repeat(2, 37px) !important; gap: 4px !important; }
+#walkActions button { width: 37px !important; height: 37px !important; border-radius: 10px !important; border-width: 1px !important; padding: 1px !important; }
+#walkActions button svg { width: 16px !important; height: 16px !important; }
+#walkActions button span { font-size: 7px !important; }
+#emaHomeBtn { left: 262px !important; bottom: 9px !important; height: 37px !important; padding: 0 12px !important; border-radius: 11px !important; font-size: 11.5px !important; gap: 5px !important; border-width: 1.5px !important; }
+#emaHomeBtn svg { width: 17px !important; height: 17px !important; }
+#pass:not([hidden]) { left: 368px !important; bottom: 9px !important; height: 37px !important; max-width: 128px !important; font-size: 11px !important; padding: 0 10px !important; border-radius: 11px !important; }
+#pass svg { width: 16px !important; height: 16px !important; }
+#walkActions #interact[data-context="door"] { bottom: 76px !important; min-width: 154px !important; height: 40px !important; padding: 0 16px !important; border-radius: 20px !important; font-size: 13px !important; border-width: 2px !important; }
+#walkActions #interact[data-context="door"] span { font-size: 13px !important; }
+#walkActions #interact:not([data-context="door"]) { right: 9px !important; bottom: 128px !important; height: 34px !important; padding: 0 11px !important; border-radius: 17px !important; }
+#walkActions #interact:not([data-context="door"]) span { font-size: 10px !important; }
+/* home top badges + mission + left rail + zoom, finer */
+.simsTop { top: 5px !important; gap: 9px !important; padding: 0 8px !important; }
+.simsMissionBtn { top: 6px !important; left: 8px !important; width: 34px !important; height: 34px !important; border-radius: 9px !important; }
+.simsMissionBtn .simsIconGlyph svg, .simsBankBtn .simsIconGlyph svg { width: 20px !important; height: 20px !important; }
+.simsAgeBadge, .simsWallet, .simsClock { min-width: 34px !important; height: 34px !important; border-width: 1.5px !important; font-size: 10px !important; padding: 1px 3px !important; }
+.simsAgeBadge i, .simsWallet i, .simsClock i { font-size: 11px !important; }
+.simsAgeBadge b, .simsWallet b, .simsClock b { font-size: 10.5px !important; }
+.simsWallet small, .simsClock small { font-size: 6.5px !important; }
+.simsBankBtn, .simsTopIcon { width: 33px !important; height: 33px !important; border-width: 1.5px !important; }
+.simsTopIcon .simsIconGlyph { font-size: 13px !important; }
+.simsLeftRail { left: 8px !important; top: 92px !important; gap: 6px !important; }
+.simsLeftRail .simsIconBtn { width: 31px !important; height: 31px !important; border-radius: 9px !important; }
+.simsLeftRail .simsIconGlyph svg { width: 17px !important; height: 17px !important; }
+.simsZoom { left: 45px !important; top: 92px !important; gap: 5px !important; }
+.simsZoomBtn { width: 28px !important; height: 28px !important; font-size: 14px !important; }
+.simsAction { bottom: 76px !important; font-size: 11px !important; padding: 6px 12px !important; }
+.simsBuildBar { bottom: 56px !important; left: 99px !important; right: 9px !important; }
+.simsNotifyStack { top: 48px !important; }
+.simsSeedBar { bottom: 74px !important; }
+.simsGardenTag { width: 22px !important; height: 22px !important; font-size: 12px !important; }
+@media (max-width: 700px) {
+  .simsStick, #stick { width: 78px !important; height: 78px !important; left: 8px !important; bottom: 8px !important; }
+  .simsNeeds, #emaCityNeeds { left: 94px !important; bottom: 8px !important; }
+  #emaHomeBtn { left: 252px !important; bottom: 8px !important; }
+  #pass:not([hidden]) { left: 356px !important; bottom: 8px !important; }
+  #studio .rail { max-width: calc(100vw - 150px) !important; }
+}
+
+/* ===== orientation guard (user, 2 Jan 2027): portrait shows a delicate
+   «گوشی را افقی کن» overlay over the running game; landscape removes it.
+   Game state is never reset by rotation. ===== */
+#portraitPrompt { display: none !important; }
+@media (orientation: portrait) and (pointer: coarse) {
+  #portraitPrompt {
+    position: fixed !important; inset: 0 !important; z-index: 99980 !important;
+    display: grid !important; place-items: center !important;
+    padding: calc(18px + env(safe-area-inset-top)) 20px calc(18px + env(safe-area-inset-bottom)) !important;
+    background: rgba(9,22,41,.55) !important;
+    backdrop-filter: blur(7px) saturate(1.15); -webkit-backdrop-filter: blur(7px) saturate(1.15);
+    color: #f4f8ff !important; text-align: center !important; direction: rtl !important;
+  }
+  body:has(dialog[open]) #portraitPrompt { display: none !important; }
+  #portraitPrompt .portraitPromptCard {
+    width: min(300px, 88vw) !important; display: flex !important; flex-direction: column !important;
+    align-items: center !important; gap: 10px !important; padding: 20px 18px !important;
+    border: 1px solid rgba(155,202,255,.55) !important; border-radius: 20px !important;
+    background: linear-gradient(145deg, rgba(16,39,68,.92), rgba(9,23,44,.92)) !important;
+    box-shadow: 0 16px 44px rgba(0,0,0,.45) !important;
+  }
+  #portraitPrompt strong { font-size: 19px !important; line-height: 1.7 !important; }
+  #portraitPrompt p { margin: 0 !important; color: #c3d6ec !important; font-size: 12.5px !important; line-height: 1.9 !important; }
+  #portraitPrompt .portraitPhone {
+    width: 46px !important; height: 74px !important; border: 3px solid #9bcaff !important;
+    border-radius: 11px !important; position: relative !important; display: grid !important;
+    place-items: center !important; transform: rotate(90deg) !important;
+    box-shadow: 0 0 22px rgba(76,159,233,.4) !important;
+    animation: emaRotateHint 1.8s ease-in-out infinite;
+  }
+  #portraitPrompt .portraitPhone span { width: 20px !important; height: 3px !important; border-radius: 9px !important; background: #9bcaff !important; }
+  #portraitPrompt .portraitPhone i {
+    position: absolute !important; right: 4px !important; top: 50% !important;
+    width: 4px !important; height: 4px !important; border-radius: 50% !important; background: #9bcaff !important;
+  }
+}
+@keyframes emaRotateHint {
+  0%, 100% { transform: rotate(0deg); }
+  45%, 70% { transform: rotate(90deg); }
+}

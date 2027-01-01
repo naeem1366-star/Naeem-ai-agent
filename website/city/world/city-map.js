@@ -986,15 +986,6 @@
       }
       return g;
     }
-    function flagPole(parent, x, z, colors = [0x2e9e5b, 0xffffff, 0xd64545], hgt = 6.4) {
-      cyl(parent, .06, .09, hgt, M(0xd7dde2, .35, { metalness: .7 }), x, hgt / 2 + .35, z, 10);
-      sph(parent, .14, M(0xf2c94c, .35, { metalness: .7 }), x, hgt + .48, z);
-      cyl(parent, .42, .55, .5, M(0xd9d4c6, .9), x, .6, z, 14);
-      colors.forEach((c, i) => {
-        const f = box(parent, 1.85 - i * .12, .42, .05, M(c, .85), x + .98, hgt - .28 - i * .43, z, false);
-        f.rotation.y = .12 - i * .05;
-      });
-    }
     function stringLights(parent, x1, y1, z1, x2, y2, z2) {
       const n = 9;
       for (let i = 0; i <= n; i++) {
@@ -1472,7 +1463,6 @@
         cyl(g, .08, .08, 2.9, trunkM, 6.35, 1.85, front + 1.1, 8);
         parkingPad(g, 4.85, 5.0, 4.5, 4.9, 2);
         car(g, 3.75, 4.92, 0xe8edf1, 0, { y: .48 });
-        flagPole(g, -6.5, 5.9);
         person(g, -2.2, 5.4, 0x37424a, 0x23262b, Math.PI, .98);
         yardDress(g, it, { treeSide: "left", skipBed: "right", drivewaySide: 1, pathFrom: front + 3.2 });
       } else if (kind === "hospital") {
@@ -1499,7 +1489,7 @@
         planter(g, -6.1, front + 1.4, 0x2e9e7b);
         yardDress(g, it, { pathX: -1.6, treeSide: "left", skipBed: "right", drivewaySide: 1, pathFrom: front + 3.4 });
       } else if (kind === "school") {
-        // clock tower, flag, playground yard
+        // clock tower, playground yard
         box(g, 2.6, 5.4, 2.6, wallMat(st.wall, st.tex), -w / 2 + 1.45, base + h + 1.9, front - 1.45);
         cone(g, 2.25, 2.5, roofMat(st.roof), -w / 2 + 1.45, base + h + 5.85, front - 1.45, 4).rotation.y = Math.PI / 4;
         const clock = cyl(g, .88, .88, .18, M(0xffffff, .55), -w / 2 + 1.45, base + h + 3.3, front - .1, 26);
@@ -1516,7 +1506,6 @@
         playgroundSlide(g, 5.3, 5.5, Math.PI, 0xe85d75);
         swingSet(g, -4.5, 5.9, 0);
         seesaw(g, .2, 6.35, .25);
-        flagPole(g, -6.55, 3.2);
         person(g, -2.4, 5.2, 0xf2b134, 0x2e6da8, .5, .76);
         person(g, 2.5, 6.5, 0x2e9db8, 0x4a3b52, -.6, .76, { scarf: 0xe85d75 });
         person(g, -6.1, 6.6, 0xe8734a, 0x2b2f36, .9, .92);
@@ -1670,7 +1659,6 @@
         sph(g, 2.65, M(0x2e9db8, .38, { metalness: .3, envMapIntensity: 1.2 }), 0, base + h + 3.0, bz, 1, .84, 1);
         cone(g, .52, 1.8, M(0xf2c94c, .35, { metalness: .65 }), 0, base + h + 5.55, bz, 12);
         sph(g, .32, M(0xf2c94c, .35, { metalness: .65 }), 0, base + h + 6.55, bz);
-        flagPole(g, -5.6, 5.6);
         for (const s of [-1, 1]) cyl(g, .06, .06, 1.7, trunkM, -6.3 + s * .85, 1.25, front + 1.2, 8);
         box(g, 2.2, 1.6, .16, M(0x37424a, .7), -6.3, 1.95, front + 1.2); // notice board
         box(g, 1.9, 1.3, .06, M(0xfff7e0, .85), -6.3, 1.95, front + 1.31, false);
