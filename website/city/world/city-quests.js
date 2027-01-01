@@ -194,6 +194,6 @@
   }
 
   render();
-  if (!state.opened) setOpen(true);
+  if (!state.opened) { const waitSplash=setInterval(()=>{const sp=document.getElementById("splash");if(!sp||sp.hidden){clearInterval(waitSplash);setOpen(true)}},600); setTimeout(()=>clearInterval(waitSplash),30000); }
   save();
 })();

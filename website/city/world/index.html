@@ -12,12 +12,12 @@
   <script defer src="./studio44/renderer.js?v=7"></script>
     <link rel="stylesheet" href="./home-store.css?v=3" />
     <link rel="stylesheet" href="./life-sim.css?v=1" />
-    <script defer src="./city-v51.js?v=116"></script>
-    <script defer src="./home-store.js?v=3"></script>
+    <script defer src="./city-v51.js?v=118"></script>
+    <script defer src="./home-store.js?v=4"></script>
     <script defer src="./life-sim.js?v=1"></script>
     <script defer src="./city-ambience.js?v=5"></script>
     <link rel="stylesheet" href="./city-quests.css?v=1" />
-    <script defer src="./city-quests.js?v=1"></script>
+    <script defer src="./city-quests.js?v=2"></script>
     <link rel="stylesheet" href="./city-greet.css?v=1" />
     <script defer src="./city-greet.js?v=1"></script>
   </head>
@@ -1035,6 +1035,10 @@ window.addEventListener("load",()=>{
   const camera=document.querySelector("#studio .camera"),history=document.querySelector("#studio .history");
   if(camera)rail.append(camera);if(history)rail.append(history);
 });
+</script>
+<script>
+setTimeout(()=>{const sp=document.getElementById("splash");if(sp&&!sp.hidden){const tx=document.getElementById("splashText");if(tx)tx.textContent="شهر دیر باز شد. اینترنت را بررسی کن و دوباره امتحان کن؛ اگر باز هم نشد، صفحه را با Chrome باز کن.";const rt=document.getElementById("retry");if(rt){rt.hidden=false;rt.onclick=()=>location.reload()}}},15000);
+window.addEventListener("error",()=>{const sp=document.getElementById("splash");if(sp&&!sp.hidden){const tx=document.getElementById("splashText");if(tx)tx.textContent="در باز شدن شهر مشکلی پیش آمد. دوباره امتحان کن.";const rt=document.getElementById("retry");if(rt){rt.hidden=false;rt.onclick=()=>location.reload()}}});
 </script>
 </body>
 </html>

@@ -42,9 +42,9 @@ if (!lifeSim.includes('نیازهای شخصیت') || !lifeSim.includes('شغل 
 }
 
 new vm.Script(store, { filename: 'home-store.js' });
-if (!html.includes('./home-store.css?v=3') || !html.includes('./home-store.js?v=3') ||
+if (!html.includes('./home-store.css?v=3') || !html.includes('./home-store.js?v=4') ||
     !html.includes('data-open="homeInterior"') ||
-    !js.includes('window.emaJuniorFurnitureStoreScene') || !js.includes('autoEntryKey') || !js.includes('e.atlas?.lots') || !js.includes('designs.get(id)') || js.includes('c.land?.forEach') || !js.includes('doorPoint(item,id)') || !js.includes('front=depth-.69') || !js.includes('roomDoorPoint=best.door') || !js.includes('distance<=5.4') || !js.includes('distance=Math.hypot(roomDoorPoint.x-c.pos.x,roomDoorPoint.z-c.pos.z)') || !js.includes('if(!roomTarget||!roomDoorPoint||c.build') || !js.includes('e.load(missing)') || !js.includes('async function G(){if(!h)return;f.hidden=!1,d.onclick=') || !js.includes('!n.perm.academy&&(i=Fx(') || !js.includes('mobileDevice?1.35') || !js.includes('lowPowerDevice') || !js.includes('navigator.deviceMemory') || !js.includes('powerPreference:mobileDevice?"low-power":"high-performance"') ||
+    !js.includes('window.emaJuniorFurnitureStoreScene') || !js.includes('autoEntryKey') || !js.includes('e.atlas?.lots') || !js.includes('designs.get(id)') || js.includes('c.land?.forEach') || !js.includes('doorPoint(item,id)') || !js.includes('front=depth-.69') || !js.includes('roomDoorPoint=best.door') || !js.includes('distance<=7.2') || !js.includes('distance=Math.hypot(roomDoorPoint.x-c.pos.x,roomDoorPoint.z-c.pos.z)') || !js.includes('if(!roomTarget||!roomDoorPoint||c.build') || !js.includes('e.load(missing)') || !js.includes('async function G(){if(!h)return;f.hidden=!1,d.onclick=') || !js.includes('i=Fx(r,n,{host:on') || !js.includes('mobileDevice?1.75') || !js.includes('lowPowerDevice') || !js.includes('navigator.deviceMemory') || !js.includes('powerPreference:mobileDevice?"low-power":"high-performance"') ||
     !js.includes('action.hidden=true') || !js.includes('n("furnitureStore",') ||
     !store.includes('function roomShell(size)') || !store.includes('function roomDetails(size)') ||
     !store.includes('window opening') || !store.includes('front entry opening') ||
@@ -187,7 +187,7 @@ if (!/\.\/skin\.css\?v=\d+/.test(html) || !/\.\/city-v51\.js\?v=\d+/.test(html) 
 const quests = fs.readFileSync('website/city/world/city-quests.js', 'utf8');
 const questsCss = fs.readFileSync('website/city/world/city-quests.css', 'utf8');
 new vm.Script(quests, { filename: 'city-quests.js' });
-if (!html.includes('./city-quests.css?v=1') || !html.includes('./city-quests.js?v=1') ||
+if (!html.includes('./city-quests.css?v=1') || !html.includes('./city-quests.js?v=2') ||
     !quests.includes('هدف‌های امروز') || !quests.includes('دنیای واقعی') ||
     !quests.includes('برای بزرگ‌تر شدن در دنیای مجازی، باید در دنیای واقعی رشد کنی') ||
     !quests.includes('بازی برای زندگی، نه زندگی برای بازی') ||
@@ -218,4 +218,30 @@ for (const marker of ['function makeGuest()', 'function guestCall(M,b={})', 'gue
 }
 if (js.includes('location.replace("/city#login")') || js.includes('برای ورود به شهر ابتدا وارد حساب شو')) {
   throw new Error('City boot must not redirect/throw when there is no session; guest mode must open');
+}
+
+// Door button must not be overridden by the site frame, splash must not hang,
+// and graphics quality values must stay at the restored high-quality settings.
+if (!js.includes('button.dataset.context!=="door"') || !js.includes('window.__emaJuniorCity') ||
+    !html.includes('شهر دیر باز شد') || !html.includes('city-v51.js?v=118') ||
+    !js.includes('HemisphereLight(16777211,16769003,1.975)') ||
+    !js.includes('DirectionalLight(16774108,2.04)') ||
+    !js.includes('FogExp2(12118271,.0027)') ||
+    !js.includes('toneMappingExposure=1.06') ||
+    !js.includes('antialias:!0') ||
+    !js.includes('r.anisotropy=8') ||
+    !js.includes('e.setAttribute("uv"')) {
+  throw new Error('Door/splash/graphics regression guards are missing');
+}
+
+// Blue-screen guard: devices without half-float render targets must not get an
+// incomplete EffectComposer framebuffer (uniform blue page, UI only). The city
+// must fall back to byte targets + direct rendering, simplify the physical
+// material on shader errors, and recover from WebGL context loss.
+for (const marker of ['EXT_color_buffer_half_float', 'EXT_float_blend',
+    'type:halfFloatOK?$.HalfFloatType:$.UnsignedByteType',
+    'safeRender?o.render(i,r):a.render()',
+    'o.debug.onShaderError', 'webglcontextlost', 'webglcontextrestored',
+    'loseCtx.restoreContext()', 'ema.ctxReload', 'safeRender?1:lowPowerDevice?1.25']) {
+  if (!js.includes(marker)) throw new Error('Blue-screen render fallback is missing: ' + marker);
 }
